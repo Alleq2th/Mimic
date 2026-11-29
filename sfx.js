@@ -1,5 +1,77 @@
-const SFX=(()=>{let c,d;const init=()=>{if(!c){c=new AudioContext();d=c.createMediaStreamDestination()}c.resume()};
-const out=g=>{g.connect(c.destination);g.connect(d)};
-const tone=(f,dur,type,v,f2)=>{const o=c.createOscillator(),g=c.createGain(),n=c.currentTime;o.type=type;o.frequency.setValueAtTime(f,n);if(f2)o.frequency.exponentialRampToValueAtTime(f2,n+dur);g.gain.setValueAtTime(v,n);g.gain.exponentialRampToValueAtTime(.001,n+dur);o.connect(g);out(g);o.start();o.stop(n+dur)};
-const noise=(dur,f0,f1,v)=>{const n=c.currentTime,b=c.createBuffer(1,c.sampleRate*dur,c.sampleRate),a=b.getChannelData(0);for(let i=0;i<a.length;i++)a[i]=Math.random()*2-1;const s=c.createBufferSource(),fl=c.createBiquadFilter(),g=c.createGain();s.buffer=b;fl.type='bandpass';fl.frequency.setValueAtTime(f0,n);fl.frequency.exponentialRampToValueAtTime(f1,n+dur);g.gain.setValueAtTime(v,n);g.gain.exponentialRampToValueAtTime(.001,n+dur);s.connect(fl);fl.connect(g);out(g);s.start()};
-return{tone,init,kick:()=>tone(110,.2,'sine',.3,40),hat:()=>noise(.04,6000,9000,.05),creak:()=>tone(180,.6,'sawtooth',.08,330),click:()=>{tone(220,.03,'square',.3);setTimeout(()=>tone(160,.05,'square',.25),90)},coin:()=>{tone(1568,.12,'square',.1);setTimeout(()=>tone(2093,.3,'square',.1),80)},clank:()=>{tone(300,.2,'triangle',.3,120);noise(.1,1000,3000,.15)},alarm:()=>tone(880,.3,'square',.1,600),stream:()=>d.stream,whoosh:()=>noise(.35,300,3000,.25),pop:()=>tone(520,.12,'sine',.25,900),tick:()=>tone(1400,.04,'square',.05),ding:()=>{tone(988,.4,'sine',.2);tone(1319,.5,'sine',.15)},hit:()=>{tone(120,.25,'sine',.5,40);noise(.15,200,800,.2)}}})();
+// Web Audio Procedural SFX Engine (v2) - High-fidelity tactile sound design
+const SFX = (() => {
+  let ctx, dest, masterGain;
+  const init = () => {
+    if (!ctx) {
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      ctx = new AudioCtx();
+      dest = ctx.createMediaStreamDestination();
+      masterGain = ctx.createGain();
+      masterGain.gain.setValueAtTime(0.85, ctx.currentTime);
+      masterGain.connect(ctx.destination);
+      masterGain.connect(dest);
+    }
+    if (ctx.state === 'suspended') ctx.resume();
+  };
+
+  const out = (node) => {
+    node.connect(masterGain);
+  };
+
+  const tone = (f, dur, type, vol, f2) => {
+    if (!ctx) init();
+    const o = ctx.createOscillator(), g = ctx.createGain(), now = ctx.currentTime;
+    o.type = type || 'sine';
+    o.frequency.setValueAtTime(f, now);
+    if (f2) o.frequency.exponentialRampToValueAtTime(Math.max(10, f2), now + dur);
+    g.gain.setValueAtTime(vol, now);
+    g.gain.exponentialRampToValueAtTime(0.001, now + dur);
+    o.connect(g);
+    out(g);
+    o.start();
+    o.stop(now + dur);
+  };
+
+  const noise = (dur, f0, f1, vol) => {
+    if (!ctx) init();
+    const now = ctx.currentTime,
+          buf = ctx.createBuffer(1, ctx.sampleRate * dur, ctx.sampleRate),
+          data = buf.getChannelData(0);
+    for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+
+    const src = ctx.createBufferSource();
+    src.buffer = buf;
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'bandpass';
+    filter.frequency.setValueAtTime(f0, now);
+    filter.frequency.exponentialRampToValueAtTime(f1, now + dur);
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(vol, now);
+    g.gain.exponentialRampToValueAtTime(0.001, now + dur);
+
+    src.connect(filter);
+    filter.connect(g);
+    out(g);
+    src.start();
+  };
+
+  return {
+    init,
+    stream: () => (dest ? dest.stream : null),
+    setVolume: (v) => { if (masterGain) masterGain.gain.setValueAtTime(v, ctx.currentTime); },
+    // Tactile Core SFX
+    click: () => { tone(240, 0.03, 'square', 0.25); setTimeout(() => tone(180, 0.04, 'square', 0.2), 60); },
+    creak: () => tone(160, 0.55, 'sawtooth', 0.09, 320),
+    coin: () => { tone(1568, 0.12, 'square', 0.12); setTimeout(() => tone(2093, 0.35, 'square', 0.15), 70); },
+    clank: () => { tone(320, 0.18, 'triangle', 0.35, 100); noise(0.12, 1200, 3200, 0.2); },
+    alarm: () => tone(880, 0.3, 'sawtooth', 0.12, 580),
+    pop: () => tone(520, 0.12, 'sine', 0.28, 920),
+    tick: () => tone(1500, 0.03, 'square', 0.06),
+    ding: () => { tone(1046, 0.45, 'sine', 0.2); setTimeout(() => tone(1567, 0.6, 'sine', 0.15), 50); },
+    hit: () => { tone(110, 0.28, 'sine', 0.5, 35); noise(0.18, 150, 700, 0.25); },
+    whoosh: () => noise(0.32, 250, 3200, 0.28),
+    type: () => tone(750 + Math.random() * 200, 0.02, 'square', 0.05),
+    kick: () => tone(120, 0.2, 'sine', 0.32, 38),
+    hat: () => noise(0.035, 6500, 9500, 0.05)
+  };
+})();
