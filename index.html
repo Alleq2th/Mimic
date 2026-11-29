@@ -284,7 +284,7 @@
             </label>
           </div>
           <div style="display:flex;gap:8px;margin-top:6px;">
-            <input type="text" id="backend-url" placeholder="https://mimic-video-api.onrender.com" style="flex:1;font-size:12px;padding:8px;background:#0d1117;border:1px solid #30363d;border-radius:6px;color:#fff;">
+            <input type="text" id="backend-url" placeholder="https://mimic-ggt5.onrender.com" style="flex:1;font-size:12px;padding:8px;background:#0d1117;border:1px solid #30363d;border-radius:6px;color:#fff;">
             <button id="backend-test-btn" style="font-size:11px;padding:6px 12px;">Ping</button>
           </div>
           <button id="backend-render-btn" class="primary" style="width:100%;margin-top:10px;background:linear-gradient(90deg, #00f0ff, #7000ff);font-weight:700;border:none;">
@@ -581,7 +581,7 @@
     const backendDownloadLink = $('backend-download-link');
 
     // Load saved URL or default
-    const savedBackend = localStorage.getItem('mimic_backend_url') || 'https://mimic-video-api.onrender.com';
+    const savedBackend = localStorage.getItem('mimic_backend_url') || 'https://mimic-ggt5.onrender.com';
     backendUrlInput.value = savedBackend;
 
     backendUrlInput.addEventListener('change', () => {
