@@ -274,6 +274,37 @@
           </div>
         </div>
 
+        
+        <!-- Render Backend Connection (High-Performance MP4) -->
+        <div class="card" style="border:1px solid rgba(0, 240, 255, 0.4);background:linear-gradient(180deg, #161c28 0%, #0d121c 100%);">
+          <div style="display:flex;justify-content:space-between;align-items:center;">
+            <label class="card-title" style="color:var(--accent);display:flex;align-items:center;gap:6px;">
+              <span>⚡ Render Backend Engine</span>
+              <span id="backend-status-badge" style="font-size:10px;padding:2px 6px;border-radius:4px;background:#334155;color:#94a3b8;">DISCONNECTED</span>
+            </label>
+          </div>
+          <div style="display:flex;gap:8px;margin-top:6px;">
+            <input type="text" id="backend-url" placeholder="https://mimic-video-api.onrender.com" style="flex:1;font-size:12px;padding:8px;background:#0d1117;border:1px solid #30363d;border-radius:6px;color:#fff;">
+            <button id="backend-test-btn" style="font-size:11px;padding:6px 12px;">Ping</button>
+          </div>
+          <button id="backend-render-btn" class="primary" style="width:100%;margin-top:10px;background:linear-gradient(90deg, #00f0ff, #7000ff);font-weight:700;border:none;">
+            🚀 Render Production Video (Render.com MP4)
+          </button>
+          <div id="backend-progress" style="display:none;margin-top:8px;">
+            <div style="display:flex;justify-content:space-between;font-size:11px;color:var(--muted);font-family:'JetBrains Mono',monospace;">
+              <span id="backend-msg">Starting render...</span>
+              <span id="backend-pct">0%</span>
+            </div>
+            <div style="height:6px;background:#202838;border-radius:3px;overflow:hidden;margin-top:4px;">
+              <div id="backend-bar-fill" style="width:0%;height:100%;background:linear-gradient(90deg,#00f0ff,#7000ff);transition:width 0.2s;"></div>
+            </div>
+          </div>
+          <div id="backend-player-box" style="display:none;margin-top:12px;">
+            <video id="backend-video-player" controls style="width:100%;border-radius:8px;border:1px solid var(--accent);background:#000;"></video>
+            <a id="backend-download-link" href="#" download="mimic_render.mp4" style="display:block;text-align:center;margin-top:6px;color:var(--accent);font-size:12px;text-decoration:none;font-weight:bold;">⬇ Download MP4</a>
+          </div>
+        </div>
+
         <!-- Theme & Audio Style Settings -->
         <div class="card">
           <label class="card-title">Motion Style</label>
@@ -535,6 +566,133 @@
 
     // Initial load
     $('g').click();
-  </script>
+  
+    // Render.com Backend Engine Handler
+    const backendUrlInput = $('backend-url');
+    const backendStatusBadge = $('backend-status-badge');
+    const backendTestBtn = $('backend-test-btn');
+    const backendRenderBtn = $('backend-render-btn');
+    const backendProgress = $('backend-progress');
+    const backendMsg = $('backend-msg');
+    const backendPct = $('backend-pct');
+    const backendBarFill = $('backend-bar-fill');
+    const backendPlayerBox = $('backend-player-box');
+    const backendVideoPlayer = $('backend-video-player');
+    const backendDownloadLink = $('backend-download-link');
+
+    // Load saved URL or default
+    const savedBackend = localStorage.getItem('mimic_backend_url') || 'https://mimic-video-api.onrender.com';
+    backendUrlInput.value = savedBackend;
+
+    backendUrlInput.addEventListener('change', () => {
+      localStorage.setItem('mimic_backend_url', backendUrlInput.value.trim());
+    });
+
+    const checkBackendHealth = async () => {
+      const url = backendUrlInput.value.trim().replace(/\/+$/, '');
+      if (!url) return;
+      backendStatusBadge.textContent = 'CHECKING...';
+      backendStatusBadge.style.background = '#334155';
+      backendStatusBadge.style.color = '#94a3b8';
+      try {
+        const res = await fetch(`${url}/health`, { method: 'GET' });
+        if (res.ok) {
+          const data = await res.json();
+          backendStatusBadge.textContent = 'ONLINE (v' + (data.version || '2') + ')';
+          backendStatusBadge.style.background = 'rgba(16, 185, 129, 0.2)';
+          backendStatusBadge.style.color = '#10b981';
+          return true;
+        } else {
+          throw new Error('Status ' + res.status);
+        }
+      } catch (e) {
+        backendStatusBadge.textContent = 'OFFLINE';
+        backendStatusBadge.style.background = 'rgba(239, 68, 68, 0.2)';
+        backendStatusBadge.style.color = '#ef4444';
+        return false;
+      }
+    };
+
+    backendTestBtn.onclick = checkBackendHealth;
+
+    backendRenderBtn.onclick = async () => {
+      const url = backendUrlInput.value.trim().replace(/\/+$/, '');
+      if (!url) {
+        alert('Please enter your Render Backend URL first.');
+        return;
+      }
+      
+      localStorage.setItem('mimic_backend_url', url);
+      backendProgress.style.display = 'block';
+      backendPlayerBox.style.display = 'none';
+      backendMsg.textContent = 'Sending job to Render...';
+      backendPct.textContent = '0%';
+      backendBarFill.style.width = '5%';
+
+      try {
+        const payload = {
+          topic: $('pr').value.trim(),
+          voice: "en-US-ChristopherNeural",
+          accent_color: currentStyle === 'luxury' ? '#F59E0B' : (currentStyle === 'neon' ? '#00F0FF' : '#10B981'),
+          scenes: (proj && proj.scenes) ? proj.scenes.map(s => ({
+            id: s.id,
+            badge: s.badge || "BEAT",
+            title: s.title || "Scene",
+            narration: s.narration || s.title || "",
+            metaphor: s.metaphor || "terminal",
+            keyphrase: s.keyphrase || ""
+          })) : null
+        };
+
+        const res = await fetch(`${url}/api/generate`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+
+        if (!res.ok) {
+          throw new Error(`Server returned status ${res.status}`);
+        }
+
+        const data = await res.json();
+        const jobId = data.job_id;
+
+        // Poll job status
+        const pollInterval = setInterval(async () => {
+          try {
+            const pollRes = await fetch(`${url}/api/jobs/${jobId}`);
+            if (!pollRes.ok) return;
+            const jobData = await pollRes.json();
+
+            backendMsg.textContent = jobData.status_message || jobData.status;
+            backendPct.textContent = `${Math.round(jobData.progress)}%`;
+            backendBarFill.style.width = `${Math.min(100, Math.max(5, jobData.progress))}%`;
+
+            if (jobData.status === 'completed') {
+              clearInterval(pollInterval);
+              const downloadUrl = `${url}${jobData.download_url}`;
+              backendMsg.textContent = 'Render complete!';
+              backendBarFill.style.width = '100%';
+              backendPlayerBox.style.display = 'block';
+              backendVideoPlayer.src = downloadUrl;
+              backendDownloadLink.href = downloadUrl;
+              backendVideoPlayer.play();
+            } else if (jobData.status === 'failed') {
+              clearInterval(pollInterval);
+              backendMsg.textContent = 'Failed: ' + (jobData.error || 'Unknown error');
+              backendBarFill.style.background = '#ef4444';
+            }
+          } catch (pollErr) {
+            console.error('Polling error', pollErr);
+          }
+        }, 1500);
+
+      } catch (err) {
+        backendMsg.textContent = 'Error: ' + err.message;
+        backendBarFill.style.background = '#ef4444';
+      }
+    };
+
+</script>
 </body>
 </html>

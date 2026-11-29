@@ -1,59 +1,115 @@
-# MIMIC: AI Motion Graphics & Video Cloning Engine (v3.0)
+# ⚡ Mimic Studio v3.0
 
-> **Live In-Browser Studio:** [alleq2th.github.io/Mimic](https://alleq2th.github.io/Mimic/)  
-> Zero-dependency, pure HTML5 Canvas + Web Audio API + Web MediaStream Pipeline. Runs 100% in the browser or on any static host.
-
----
-
-## 🚀 What's New in v3.0
-
-1. **Per-Scene Timeline Audio & SFX Controls:**
-   - Visual SFX track on every scene card. Add, adjust timestamps, and delete tactile sound cues (`whoosh`, `creak`, `coin`, `clank`, `pop`, `type`, `ding`, `alarm`, `hit`).
-   - Generative soundtrack beat selector: Sub-bass Tension, Cyber Arp, or Lo-Fi Pulse.
-
-2. **Multi-Voice Narration Engine (`tts.js`):**
-   - Independent voice actor selection per scene:
-     - 🎙️ **Alex (Authoritative Lead)**
-     - ⚡ **Marcus (Fast & Energetic)**
-     - 🎬 **Morgan (Deep Cinematic)**
-     - 💻 **Cyber Narrator**
-   - Per-scene speech speed (rate), pitch, and start delay controls for dramatic pacing.
-
-3. **Live AI Video Generation & Footage Compositor (`videogen.js`):**
-   - Generate AI b-roll footage directly from each scene's script.
-   - Canvas composites generated video footage as background layers underneath kinetic typography, metaphors, and progress docks.
-   - Supports plug-and-play AI video endpoints (Fal / Replicate / Runway / Luma / Sora) with automatic procedural fallbacks.
-
-4. **Frame-Accurate Video Render Pipeline (`engine.js`):**
-   - **Per-Scene Clip Export:** One-click download of individual scene clips (`scene_01.webm`, `scene_02.webm`).
-   - **Full Storyboard Render:** High-bitrate 6000 kbps export of the entire storyboard with real-time percentage progress bar.
+> Intelligent AI Video Replication & Motion Graphics Generation Studio.
+> Recreates viral, high-production 9:16 vertical educational motion graphics bar-for-bar.
 
 ---
 
-## 🛠️ Monorepo Architecture
+## 🏛 Architecture
 
-| File | Concern | Description |
-| :--- | :--- | :--- |
-| `index.html` | **Studio UI** | Dark-mode timeline editor, scene cards, audio rack, video preview, and progress bar. |
-| `engine.js` | **Renderer & Timeline** | 60 FPS canvas loop, video footage layer, kinetic subtitles, progress dock, and offline render pipeline. |
-| `tts.js` | **Multi-Voice Engine** | Per-scene voice actor sequencing, pitch/rate modulation, and turn-taking narration. |
-| `videogen.js` | **AI Video Compositor** | Generates scene video footage and connects video elements to the canvas renderer. |
-| `metaphors.js` | **Visual Metaphors** | 25+ animated SVG/Canvas vector graphics with keyword resolution rules and SFX hooks. |
-| `director.js` | **Script & Scene Planner** | NLP parser translating prompts into timed scene objects with metric and metaphor detection. |
-| `extractor.js` | **Brand & Video Ingestion**| Real-time color extraction from logos (PNG/SVG) and pacing analysis from reference videos. |
-| `sfx.js` | **Procedural SFX** | Web Audio API synthesizer for tactile clicks, whooshes, coins, and mechanical impacts. |
-| `music.js` | **Generative Scores** | Dynamic tension, cyber, and lo-fi background beats. |
-| `MIMIC_HANDOVER.md` | **Master Architecture** | Comprehensive monorepo architecture and developer roadmap. |
+Mimic is split into two coordinated layers:
+
+1. **Frontend Studio (`index.html`)**: Interactive web editor hosted on GitHub Pages. Allows storyboard planning, visual metaphor selection, multi-voice narration configuration, SFX track placement, and offline WebM previewing.
+2. **Backend Video Engine (`backend/`)**: High-performance FastAPI server running in a Docker container with **FFmpeg**, **Edge-TTS** (neural voice synthesis), and **Pillow** (procedural 720x1280 30fps vector animation). Mixes ducked synth audio, timed UI SFX, and encodes broadcast-ready H.264/AAC `.mp4` videos.
 
 ---
 
-## 🌐 Launch on GitHub Pages
+## 🚀 Deploying to Render.com (5-Minute Setup)
 
-1. In this repository, go to **Settings** → **Pages**.
-2. Under **Build and deployment**, set Source to **Deploy from a branch**.
-3. Choose branch `main` and folder `/ (root)`.
-4. Click **Save**. Within 60 seconds, your studio is live at:  
-   `https://alleq2th.github.io/Mimic/`
+Deploying Mimic to [Render](https://render.com) turns your repository into a cloud rendering powerhouse.
+
+### Option A: One-Click Blueprint (Recommended)
+1. Sign in to your **[Render.com](https://render.com)** dashboard.
+2. Click **New +** in the top right and select **Blueprint**.
+3. Connect your GitHub repository: `Alleq2th/Mimic`.
+4. Render will automatically read `render.yaml` and set up the `mimic-video-api` web service using Docker.
+5. Click **Apply**. Render will build the container with FFmpeg, install dependencies, and launch.
+6. Once deployed, copy your service URL (e.g., `https://mimic-video-api.onrender.com`).
+
+### Option B: Manual Web Service
+1. On Render, click **New +** -> **Web Service**.
+2. Select your repository `Alleq2th/Mimic`.
+3. Choose **Docker** as the Environment.
+4. Set Dockerfile Path: `./backend/Dockerfile`
+5. Set Docker Context: `./backend`
+6. Set Port: `10000`
+7. Click **Create Web Service**.
 
 ---
-*Built for Greg Allen (Alleq2th). All rights reserved.*
+
+## 🔗 Connecting Frontend to Render
+
+1. Open your live GitHub Pages site: **`https://alleq2th.github.io/Mimic/`**
+2. In the right panel, find the **⚡ Render Backend Engine** card.
+3. Paste your Render service URL (e.g. `https://mimic-video-api.onrender.com`) and click **Ping**.
+4. The status badge will switch to **ONLINE**.
+5. Click **🚀 Render Production Video (Render.com MP4)**.
+6. Watch real-time progress as Render scripts, voices, composes SFX, renders vector motion graphics, and streams the finished 720x1280 `.mp4` into the player.
+
+---
+
+## 🛠 Local Backend Development
+
+To run the backend locally on your computer:
+
+```bash
+cd backend
+
+# Create virtualenv
+python3 -m venv venv
+source venv/bin/activate  # On Windows: venv\Scripts\activate
+
+# Install requirements
+pip install -r requirements.txt
+
+# Run FastAPI dev server
+uvicorn main:app --host 0.0.0.0 --port 10000 --reload
+```
+
+Then point your frontend or curl to `http://localhost:10000`.
+
+---
+
+## 📡 REST API Reference
+
+### `GET /health`
+Returns system status, active version, and voice count.
+
+### `GET /api/voices`
+Returns available neural voice models (`en-US-ChristopherNeural`, `en-US-GuyNeural`, `en-GB-RyanNeural`, etc.).
+
+### `POST /api/generate`
+Queues a video render job.
+
+**Request Payload:**
+```json
+{
+  "topic": "Zero Trust Security",
+  "voice": "en-US-ChristopherNeural",
+  "accent_color": "#00F0FF",
+  "scenes": [
+    {
+      "badge": "CONCEPT 01",
+      "title": "Default Deny",
+      "narration": "Never trust any packet by default. Verify identity every single request.",
+      "metaphor": "shield",
+      "keyphrase": "VERIFY ALWAYS"
+    }
+  ]
+}
+```
+
+**Response:**
+```json
+{
+  "job_id": "8f3e2b1a-...",
+  "status": "queued",
+  "check_status_url": "/api/jobs/8f3e2b1a-..."
+}
+```
+
+### `GET /api/jobs/{job_id}`
+Returns job status, percentage progress, and download link upon completion.
+
+### `GET /api/jobs/{job_id}/download`
+Streams the rendered H.264 MP4 file.

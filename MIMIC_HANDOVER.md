@@ -218,3 +218,27 @@ The incoming engineer should execute the following steps in sequence to launch a
 
 ---
 *Document prepared for the Mimic Engineering Team. All rights reserved.*
+
+
+---
+
+## 🚀 UPDATE: Render.com Backend Integration & Python Engine (v3.0)
+
+### 1. What Was Added
+- **`backend/Dockerfile`**: Production-ready Debian-slim image with FFmpeg, Liberation/DejaVu system fonts, and Python 3.11.
+- **`backend/requirements.txt`**: FastAPI, Uvicorn, Pillow, Edge-TTS, NumPy.
+- **`backend/main.py`**: Asynchronous job queue API with CORS enabled for all origins, live job polling (`/api/jobs/{id}`), healthcheck, and direct MP4 download.
+- **`backend/engine/`**:
+  - `director.py`: Automatic 5-beat viral script formatting and keyword-to-metaphor mapper.
+  - `tts.py`: Microsoft Neural speech synthesis via Edge-TTS with sub-millisecond audio duration measuring.
+  - `sfx_generator.py`: Algorithmic synth beats and UI audio effects (blips, whooshes, ambient lo-fi pulses).
+  - `renderer.py`: Frame-by-frame 720x1280 30fps PIL vector renderer (animated doors, shields, servers, radars, terminal windows, progress docks).
+  - `pipeline.py`: FFmpeg multiplexing with ducked ambient audio, timed visual transitions, and H.264/AAC MP4 encoding.
+- **`render.yaml`**: One-click Render Blueprint definition.
+- **`index.html`**: Integrated Render Backend card with health pinging, real-time job progress bar, and built-in MP4 player with one-click download.
+
+### 2. How the Next Developer Deploys to Render
+1. Go to [Render.com](https://render.com) -> New -> Blueprint.
+2. Select repo `Alleq2th/Mimic`.
+3. Click Apply. Render will automatically build the Docker container and expose the API.
+4. Copy the service URL into the Mimic web frontend to immediately render videos from the browser.
