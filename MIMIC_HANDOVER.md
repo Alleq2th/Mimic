@@ -1,0 +1,220 @@
+# MIMIC: AI Motion Graphics & Video Cloning Engine
+## Repository Handover & Master Engineering Specification
+**Target Repository:** `Mimic` (GitHub)  
+**Supersedes:** `FrameForge Studio` (Merged into Mimic)  
+**Document Purpose:** Complete architectural handover, codebase blueprint, video style analysis, visual metaphor engine specifications, and immediate developer tasks for the next engineer/agent.
+
+---
+
+## 1. Executive Summary & Strategic Directive
+
+### The Core Problem Mimic Solves
+Most AI video generation produces abstract, generic, or low-retention clips with disconnected visuals and bland text overlays. **Mimic** is engineered to build high-converting, high-retention short-form motion graphics videos (9:16 vertical) that match or exceed top-tier creators bar-for-bar.
+
+### Primary Directives
+1. **Visual Metaphors are Non-Negotiable:**
+   - If the script mentions a **"door"** (e.g., explaining an open network port), an actual animated door graphic must appear and swing open.
+   - If the script mentions **"chains"**, interlocking metal links must animate and shatter.
+   - If the script mentions **"money"** or **"billionaires"**, stacked cash or fluctuating financial meters must animate in real-time.
+   - Abstract circles, floating generic cards, and plain text bullet points are strictly prohibited for concrete concepts.
+2. **Dual Creation Workflows:**
+   - **Mode A (Video Clone / Reverse-Engineer):** Ingest any reference video, deconstruct its visual pacing, typography, layout, sound effects, and voice cadence, and generate a new video in that exact style on a new topic.
+   - **Mode B (Prompt + Brand Ingestion):** Ingest just a prompt/idea + a brand logo. Mimic auto-extracts brand colors, typography weights, and brand aesthetic, generating a tailored motion graphics video from scratch without requiring a reference video.
+3. **Stand-Alone & Overlay Capabilities:**
+   - **Full Canvas Motion Graphics:** 100% vector/SVG/3D motion graphics on minimalist dark-mode backgrounds.
+   - **Foreground Overlay Motion Graphics:** Dynamic HUDs, kinetic subtitles, floating icons, and visual metaphors composited over live human footage or background clips.
+4. **Tight Sound-Visual Synchronization:**
+   - Every on-screen motion cue has a dedicated, frame-accurate sound effect (whoosh, mechanical snap, UI pop, cash register chime, digital glitch).
+   - Voiceover is ducked automatically against subtle, tension-building background scores.
+
+---
+
+## 2. Reverse-Engineered Blueprint of Uploaded Video Styles
+
+Mimic incorporates six distinct visual engines based on the reference files analyzed in production:
+
+| Video Reference | Style Category | Visual Identity | Voice & Audio Blueprint | Best Use Case |
+| :--- | :--- | :--- | :--- | :--- |
+| **`007febe8`** | **Minimalist Edutainment Vector** | Pitch-black/charcoal canvas (`#0A0A0A`), crisp gold accents (`#EAB308`), clean white vector line art, centered concept diagrams, bottom 5-stage progress dock. | Calm, methodical narrator (140 WPM), tactile mechanical clicks, paper rustles, subtle sub-bass score. | Technical deep dives, "Day 1 from zero" series, educational explainers. |
+| **`2bfebd0a`** | **High-Contrast Tech & SaaS UI** | Crisp white rounded search bars, interactive toggles, live typing simulations, mouse pointer interactions, floating notification cards. | Energetic, modern tech voice (160 WPM), UI pop sounds, keyboard clatter, soft digital chimes. | Software demos, digital tools, productivity workflows, internet search concepts. |
+| **`19dee3ff`** | **Stylized 2D Persona / Character** | Minimalist silhouette character with glowing neon borders, vibrant hoodie accents (magenta/cyan), animated eye blinks, expressive head tilts. | Conversational, relatable, podcast/storyteller tone, subtle cloth swishes, lo-fi chillhop background beat. | Personal branding, creator narratives, mindset/productivity stories. |
+| **`9d56b1fc`** | **Isometric 3D Neon Tech** | 3D wireframe isometric diagrams on reflective glossy dark floors, glowing neon edge highlights (cyan/violet/amber), skyscraper background depth. | Fast-paced, high-conviction delivery (170 WPM), futuristic laser risers, metallic impacts, heavy synth pulses. | Web3, cybersecurity, finance systems, high-tech enterprise products. |
+| **`63bc632e`** | **Retro-Futuristic Wireframe & Grid** | Perspective grid corridors, zooming vector arches, bold gold impact typography, high-contrast money & power imagery. | Dramatic, hook-heavy documentary voice, cinematic risers, tension string swells, dramatic pause-to-reveal beats. | Business breakdowns, billionaire biographies, luxury & wealth analysis. |
+| **`47e81dd7`** | **Dynamic Brand Kinetic Motion** | Fluid brand typography, logo-to-interface morphs, multi-color palette switching, rapid-fire kinetic title sequences. | Upbeat commercial voice, crisp whoosh transitions, bright percussive beats. | Agency client deliverables, B2B brand campaigns, product launches. |
+
+---
+
+## 3. GitHub Repository Architecture (`Mimic`)
+
+To merge `FrameForge` cleanly and establish `Mimic` as a production-grade engine, the repository is structured as a high-performance monorepo using **pnpm workspaces**:
+
+```
+mimic/
+├── apps/
+│   ├── studio/                      # Next.js / React 18 / Tailwind Web Studio
+│   │   ├── src/
+│   │   │   ├── app/                 # Studio dashboard, creator studio, asset shelf
+│   │   │   ├── components/
+│   │   │   │   ├── studio/
+│   │   │   │   │   ├── reference-uploader.tsx    # Drag-and-drop reference video analysis
+│   │   │   │   │   ├── brand-ingestion.tsx       # Logo upload, palette extractor, font picker
+│   │   │   │   │   ├── prompt-creator.tsx        # Topic prompt, target duration, voice selector
+│   │   │   │   │   ├── storyboard-timeline.tsx   # Visual scene editor with timing & SFX triggers
+│   │   │   │   │   └── video-previewer.tsx       # Real-time WebGL/Remotion canvas player
+│   │   │   │   └── ui/              # Radix UI + Lucide iconography
+│   │   │   └── lib/
+│   │   │       ├── api.ts           # Client connectors to analysis & rendering backend
+│   │   │       └── state.ts         # Studio state store (Zustand)
+│   │   ├── package.json
+│   │   └── tsconfig.json
+│   │
+│   └── api-server/                  # Node.js / Express or FastAPI Backend Services
+│       ├── src/
+│       │   ├── routes/
+│       │   │   ├── analyze.ts       # Video decomposition (scenes, colors, voice, SFX)
+│       │   │   ├── generate.ts      # LLM Script + Visual Metaphor mapping pipeline
+│       │   │   ├── voice.ts         # TTS synthesis & voice cloning endpoints
+│       │   │   ├── render.ts        # Remotion batch renderer dispatcher
+│       │   │   └── publish.ts       # Social auto-posting endpoints
+│       │   └── index.ts
+│       └── package.json
+│
+├── packages/
+│   ├── motion-engine/               # Remotion Engine for Video Synthesis (9:16 Vertical)
+│   │   ├── src/
+│   │   │   ├── compositions/
+│   │   │   │   ├── MinimalistEdutainment.tsx  # 007febe8 style composition
+│   │   │   │   ├── TechUiExplainer.tsx        # 2bfebd0a style composition
+│   │   │   │   ├── PersonaStory.tsx           # 19dee3ff style composition
+│   │   │   │   ├── IsometricNeon.tsx          # 9d56b1fc style composition
+│   │   │   │   └── WireframeFinance.tsx       # 63bc632e style composition
+│   │   │   ├── layers/
+│   │   │   │   ├── ProgressDock.tsx           # Floating concept dock with active indicator
+│   │   │   │   ├── KineticSubtitles.tsx       # Word-by-word highlighted captions
+│   │   │   │   ├── BackgroundLayer.tsx        # Grids, isometric planes, particle fields
+│   │   │   │   └── VisualMetaphorContainer.tsx # Dynamic container rendering literal metaphors
+│   │   │   └── remotion.config.ts
+│   │   └── package.json
+│   │
+│   ├── visual-metaphors/            # Polished Vector/SVG Animation Library
+│   │   ├── src/
+│   │   │   ├── security/            # Door, Lock, Key, Firewall, Packet, Shield, Terminal
+│   │   │   ├── business/            # MoneyStack, CoinDrop, GrowthGraph, Handshake, ChainLink
+│   │   │   ├── tech/                # SearchBar, PhoneMockup, ServerRack, CloudNode, Database
+│   │   │   ├── concepts/            # Lightbulb, BrainSynapse, Hourglass, TargetCrosshair
+│   │   │   └── MetaphorRegistry.ts  # NLP Keyword-to-Component resolver
+│   │   └── package.json
+│   │
+│   └── audio-engine/                # Sound Design & Voiceover Engine
+│       ├── assets/
+│       │   ├── sfx/                 # Curated, tagged SFX (.wav / .mp3)
+│       │   │   ├── whoosh/          # fast_whoosh.wav, sub_whoosh.wav, snap_whoosh.wav
+│       │   │   ├── ui/              # pop_clean.wav, toggle_click.wav, type_click.wav
+│       │   │   ├── impact/          # metal_clink.wav, door_slam.wav, cash_ding.wav
+│       │   │   └── ambient/         # digital_hum.wav, riser_tension.wav
+│       │   └── bgm/                 # Royalty-free tension, synthwave, lo-fi stems
+│       ├── src/
+│       │   ├── sound-matrix.ts      # Mapping visual actions -> precise SFX timing
+│       │   ├── audio-ducking.ts     # Automated sidechain ducking (-14dB under voice)
+│       │   └── voice-cloner.ts      # ElevenLabs & Edge-TTS synthesis wrappers
+│       └── package.json
+│
+├── workflows/
+│   ├── github-actions.yml           # CI/CD pipeline
+│   └── render-docker/               # Dockerized headless Chromium for cloud rendering
+│
+├── README.md
+└── MIMIC_HANDOVER.md
+```
+
+---
+
+## 4. The Visual Metaphor Engine (Deep Dive)
+
+### Core Philosophy
+Every visual element must be **functional, metaphorical, and kinetic**. When a word is spoken, the brain processes the auditory trigger within 150ms; seeing the literal physical metaphor on screen between 0ms and +50ms creates dopamine-driven retention.
+
+### Metaphor Lookup Matrix (`MetaphorRegistry.ts`)
+| Spoken Keyword / Phrase | Generated Visual Metaphor Component | Animation Choreography | Triggered SFX Cue |
+| :--- | :--- | :--- | :--- |
+| **"Open port" / "Access point"** | `<AnimatedDoor open={true} />` | Door swings inward with light spill from inside; port number badge `#80` appears on doorplate. | `creak_open.wav` + `light_hum.wav` |
+| **"Firewall" / "Blocked"** | `<FortifiedWall state="impact" />` | Glowing brick wall deploys vertically from bottom; packet bounces off with spark particle burst. | `wall_thud.wav` + `spark_zap.wav` |
+| **"Packet" / "Data stream"** | `<DataPacket pulsing={true} />` | Hexagonal glowing packet traveling along dashed vector line at 60 FPS. | `digital_chirp.wav` |
+| **"Money" / "Revenue" / "Cost"** | `<CashCounter amount={value} />` | Isometric stack of bills with top bills counting upward; currency symbol flips into view. | `cash_shatter.wav` + `register_bell.wav` |
+| **"Broken" / "Constraint"** | `<ChainBreak links={5} />` | Interlocking steel chain pulled taut from left and right; center link snaps with metal shards flying. | `metal_stress.wav` + `chain_snap.wav` |
+| **"Search" / "Query"** | `<InteractiveSearchBar text={query} />` | Pill-shaped white bar expands; text types character-by-character; magnifying glass pulses. | `subtle_key_tap.wav` + `click_confirm.wav` |
+| **"Server" / "Host" / "Cloud"** | `<ServerRack blinkingLEDs={true} />` | Dark server chassis slides up; cascading green/amber LED status lights flicker down the rack. | `relay_switch.wav` + `server_whir.wav` |
+| **"Phone" / "Mobile App"** | `<PhoneFrame screenContent={app} />` | Bezel-less mobile device angles into frame with 3D gyroscopic tilt; interface scrolls fluidly. | `glass_slide.wav` |
+
+### Brand Ingestion Engine
+When a brand logo is provided:
+1. **Palette Extraction:** Analyzes logo pixels to identify:
+   - `primaryBrand`: Dominant hue (used for main callouts and gold-style accents)
+   - `surfaceDark`: Derived 95% dark contrast background (`#08080A` to `#121218`)
+   - `accentGlow`: Saturated high-contrast tint for active progress states and light glows
+2. **Typography Matching:** Selects between modern grotesk (`Inter`, `Cabinet Grotesk`), technical mono (`JetBrains Mono`), or high-impact condensed (`Bebas Neue`, `Clash Display`).
+3. **Watermark & End-Card Integration:** Embeds non-distracting corner brand watermarks and a 2.5-second kinetic animated call-to-action outro.
+
+---
+
+## 5. Voiceover & Audio Engine Specifications
+
+### 1. Voice Profiles (Multi-Voice Matrix)
+Mimic integrates with **ElevenLabs**, **OpenAI Audio**, and **Edge-TTS** (free local execution):
+- **Profile A ("The Technical Architect"):** Calm, authoritative, medium-low pitch, crisp enunciation. Perfect for cybersecurity, coding, and engineering tutorials.
+- **Profile B ("The High-Energy Disruptor"):** Upbeat, conversational, rhythmic pacing (165 WPM). Perfect for tech news, productivity tools, and SaaS comparisons.
+- **Profile C ("The Deep Storyteller"):** Cinematic, resonant, rich low frequencies, deliberate pauses. Perfect for billionaire breakdowns, history of tech, and motivational shorts.
+- **Profile D ("The Direct Coach"):** Warm, approachable, engaging inflection. Perfect for step-by-step guides and business strategy.
+
+### 2. Audio Layering Architecture
+Every exported video has a multi-track audio bus:
+- **Track 1 (Voiceover):** Normalized to -1.0 dB True Peak, high-pass filtered at 80 Hz, lightly compressed (3:1 ratio).
+- **Track 2 (Sound Effects - SFX):** Placed exactly on trigger frames; mixed at -8 dB to -12 dB relative to voiceover.
+- **Track 3 (Background Music - BGM):** Master volume at -20 dB; automated sidechain compressor ducks BGM by -12 dB whenever speech activity is detected, releasing smoothly over 250ms.
+
+---
+
+## 6. Handover Checklist for the Incoming Developer / Agent
+
+The incoming engineer should execute the following steps in sequence to launch and expand the GitHub repository:
+
+### Phase 1: Environment & Repository Verification
+- [ ] Clone the `Mimic` repository from GitHub.
+- [ ] Verify `pnpm install` succeeds across all workspaces (`apps/studio`, `packages/motion-engine`, `packages/visual-metaphors`, `packages/audio-engine`).
+- [ ] Configure environment variables in `.env`:
+  ```bash
+  OPENAI_API_KEY=sk-...
+  GEMINI_API_KEY=AIza...
+  ELEVENLABS_API_KEY=...
+  REMOTION_AWS_BUCKET=... # optional for cloud render
+  ```
+
+### Phase 2: FrameForge Assets & Components Integration
+- [ ] Port the interactive prototype components from FrameForge into `apps/studio/src/components/studio/`.
+- [ ] Connect the `MetaphorRegistry` to the storyboard editor so that typing keywords automatically highlights available visual metaphors in the UI.
+- [ ] Bundle the included sound effect files into `packages/audio-engine/assets/sfx/`.
+
+### Phase 3: Remotion Render Pipeline Implementation
+- [ ] Set up the Remotion root component in `packages/motion-engine/src/Root.tsx` with compositions for 1080x1920 (9:16) at 30 FPS.
+- [ ] Implement the word-by-word kinetic caption component using Whisper JSON timestamps (`word_timestamps: true`).
+- [ ] Connect `npx remotion render` CLI command to allow rendering via terminal or API webhook.
+
+### Phase 4: Auto-Posting Integration
+- [ ] Add API integration stubs in `apps/api-server/src/routes/publish.ts` for:
+  - **YouTube Shorts API** (OAuth2 token + video insert endpoint)
+  - **TikTok Content Posting API** (`/v2/post/publish/video/init/`)
+  - **Instagram Graph API** (Reels container upload & publish)
+
+---
+
+## 7. Immediate Next Steps & Priority Queue
+
+1. **Test Visual Metaphors with Remotion:**
+   Render a 15-second test clip featuring `<AnimatedDoor />` and `<FortifiedWall />` with matched sound effects to confirm visual fidelity.
+2. **Implement Brand Color Injector:**
+   Add a color-thief utility to `brand-ingestion.tsx` so users can drop in an SVG/PNG logo and see the entire preview theme update in real time.
+3. **Deploy Docker Render Worker:**
+   Set up `render-docker` with FFmpeg and Chromium for headless, zero-cost local rendering on any server or workstation.
+
+---
+*Document prepared for the Mimic Engineering Team. All rights reserved.*
