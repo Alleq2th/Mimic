@@ -1,43 +1,45 @@
-# MIMIC: AI Motion Graphics & Video Cloning Engine (v2)
+# MIMIC: AI Motion Graphics & Video Cloning Engine (v3.0)
 
 > **Live In-Browser Studio:** [alleq2th.github.io/Mimic](https://alleq2th.github.io/Mimic/)  
-> Zero-dependency, pure HTML5 Canvas + Web Audio API. Runs 100% in the browser or on any static host.
+> Zero-dependency, pure HTML5 Canvas + Web Audio API + Web MediaStream Pipeline. Runs 100% in the browser or on any static host.
 
 ---
 
-## 🚀 What is Mimic?
+## 🚀 What's New in v3.0
 
-Mimic is an AI-powered motion graphics studio engineered to create high-converting, high-retention 9:16 vertical shorts (TikTok, YouTube Shorts, Instagram Reels) bar-for-bar.
+1. **Per-Scene Timeline Audio & SFX Controls:**
+   - Visual SFX track on every scene card. Add, adjust timestamps, and delete tactile sound cues (`whoosh`, `creak`, `coin`, `clank`, `pop`, `type`, `ding`, `alarm`, `hit`).
+   - Generative soundtrack beat selector: Sub-bass Tension, Cyber Arp, or Lo-Fi Pulse.
 
-### 🔑 Key Capabilities
-1. **Literal Visual Metaphor Engine (`metaphors.js`):**
-   - No generic circles or bland text. When the voiceover says **door**, an animated door swings open with light spill.
-   - When it says **chain**, interlocking steel links pull taut and shatter with spark particles.
-   - When it says **money** or **cash**, dollar stacks fan out and coin piles count up in real-time.
-   - 25+ production-grade vector metaphors: `door`, `lock`, `unlock`, `shield`, `firewall`, `server`, `terminal`, `cash`, `coins`, `chain`, `chartup`, `chartdown`, `phone`, `magnify`, `globe`, `target`, `rocket`, `bulb`, `lightning`, `warn`, `clock`, `brain`, `hourglass`, `building`, `key`.
-2. **Brand & Reference Video Ingestion (`extractor.js`):**
-   - **Logo Dropzone:** Drop in any brand SVG or PNG logo to extract primary and accent colors, creating a customized brand theme in seconds.
-   - **Video Deconstructor:** Drop in any reference video to reverse-engineer its visual palette, scene cut frequency, and pacing.
-3. **Sound-Visual Synchronization (`sfx.js` & `music.js`):**
-   - Frame-accurate procedural sound effects synthesized directly via the Web Audio API (`whoosh`, `creak`, `coin`, `clank`, `pop`, `type`, `ding`, `alarm`, `hit`).
-   - Generative tension, cyber, and lo-fi soundtrack engine with automated ducking.
-4. **Kinetic Typography & Progress Docks (`engine.js`):**
-   - Word-by-word highlighted subtitles.
-   - Floating 5-concept progress dock with active stage markers.
-   - Built-in speech synthesis synchronization.
-5. **Instant One-Click Export:**
-   - Records canvas stream + Web Audio bus directly to high-quality `.webm` video for immediate download.
+2. **Multi-Voice Narration Engine (`tts.js`):**
+   - Independent voice actor selection per scene:
+     - 🎙️ **Alex (Authoritative Lead)**
+     - ⚡ **Marcus (Fast & Energetic)**
+     - 🎬 **Morgan (Deep Cinematic)**
+     - 💻 **Cyber Narrator**
+   - Per-scene speech speed (rate), pitch, and start delay controls for dramatic pacing.
+
+3. **Live AI Video Generation & Footage Compositor (`videogen.js`):**
+   - Generate AI b-roll footage directly from each scene's script.
+   - Canvas composites generated video footage as background layers underneath kinetic typography, metaphors, and progress docks.
+   - Supports plug-and-play AI video endpoints (Fal / Replicate / Runway / Luma / Sora) with automatic procedural fallbacks.
+
+4. **Frame-Accurate Video Render Pipeline (`engine.js`):**
+   - **Per-Scene Clip Export:** One-click download of individual scene clips (`scene_01.webm`, `scene_02.webm`).
+   - **Full Storyboard Render:** High-bitrate 6000 kbps export of the entire storyboard with real-time percentage progress bar.
 
 ---
 
-## 🛠️ Codebase Structure
+## 🛠️ Monorepo Architecture
 
 | File | Concern | Description |
 | :--- | :--- | :--- |
-| `index.html` | **Studio UI** | Dark-mode interface with prompt prompter, brand asset uploader, audio rack, and canvas player. |
+| `index.html` | **Studio UI** | Dark-mode timeline editor, scene cards, audio rack, video preview, and progress bar. |
+| `engine.js` | **Renderer & Timeline** | 60 FPS canvas loop, video footage layer, kinetic subtitles, progress dock, and offline render pipeline. |
+| `tts.js` | **Multi-Voice Engine** | Per-scene voice actor sequencing, pitch/rate modulation, and turn-taking narration. |
+| `videogen.js` | **AI Video Compositor** | Generates scene video footage and connects video elements to the canvas renderer. |
 | `metaphors.js` | **Visual Metaphors** | 25+ animated SVG/Canvas vector graphics with keyword resolution rules and SFX hooks. |
-| `engine.js` | **Renderer & Timeline** | Master 60 FPS canvas loop, kinetic subtitles, progress dock, and speech synthesis runner. |
-| `director.js` | **Script & Scene Planner** | NLP parser translating prompts into timed scene objects with automatic metric and metaphor detection. |
+| `director.js` | **Script & Scene Planner** | NLP parser translating prompts into timed scene objects with metric and metaphor detection. |
 | `extractor.js` | **Brand & Video Ingestion**| Real-time color extraction from logos (PNG/SVG) and pacing analysis from reference videos. |
 | `sfx.js` | **Procedural SFX** | Web Audio API synthesizer for tactile clicks, whooshes, coins, and mechanical impacts. |
 | `music.js` | **Generative Scores** | Dynamic tension, cyber, and lo-fi background beats. |
