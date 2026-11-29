@@ -1,24 +1,363 @@
-<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1">
-<title>Studio</title>
-<style>body{margin:0;background:#0b0b10;color:#eee;font:15px Inter,Arial;display:grid;gap:12px;padding:12px;max-width:560px;margin:auto}
-textarea{width:100%;box-sizing:border-box;background:#15151d;color:#eee;border:1px solid #2a2a38;border-radius:10px;padding:10px;font:inherit}
-button{background:#1d1d29;color:#eee;border:1px solid #2a2a38;border-radius:10px;padding:10px 14px;font:inherit}button.on,button.p{background:#ffd23f;color:#111;border:0;font-weight:700}
-.r{display:flex;gap:8px;flex-wrap:wrap}canvas{width:100%;max-height:70vh;aspect-ratio:9/16;border-radius:12px;background:#000;justify-self:center}</style>
-<textarea id=pr rows=4>Most people never check their tax bill. Last year a founder paid $4,000,000 in tax. He found a loophole that cut it by 60%. Now he keeps the rest.</textarea>
-<div class=r id=st><button data-s=neon class=on>Neon</button><button data-s=chalk>Chalk</button><button data-s=clean>Clean</button><button data-s=game>Game UI</button></div>
-<div class=r><label>Reference video <input type=file id=ref accept=video/*></label></div>
-<div class=r><button class=p id=g>Generate</button><button id=pl>Play</button><button id=ex>Export .webm</button></div>
-<canvas id=cv width=540 height=960></canvas>
-<textarea id=js rows=8 placeholder="scene JSON (editable)"></textarea><button id=ap>Apply JSON edits</button>
-<script src=sfx.js></script><script src=metaphors.js></script><script src=music.js></script><script src=extractor.js></script><script src=engine.js></script><script src=director.js></script>
-<script>const $=id=>document.getElementById(id),ctx=$('cv').getContext('2d');let style='neon',proj;
-const setStyle=k=>{style=k;document.querySelectorAll('#st button').forEach(x=>x.classList.toggle('on',x.dataset.s==k));if(proj){proj.style=k;draw(ctx,proj,1.2)}};document.querySelectorAll('#st button').forEach(b=>b.onclick=()=>setStyle(b.dataset.s));
-$('ref').onchange=async e=>{const f=e.target.files[0];if(!f)return;STYLES.custom=await extractStyle(f);if(!document.querySelector('[data-s=custom]')){const b=document.createElement('button');b.dataset.s='custom';b.textContent='Reference';b.onclick=()=>setStyle('custom');$('st').appendChild(b)}setStyle('custom');$('g').click()};
-const load=raw=>{$('js').value=JSON.stringify(raw,null,1);proj=plan(structuredClone(raw));draw(ctx,proj,1.2)};
-$('g').onclick=async()=>load(await direct($('pr').value,style));
-$('ap').onclick=()=>load(JSON.parse($('js').value));
-$('pl').onclick=()=>{if(!proj)return;SFX.init();play(ctx,proj)};
-$('ex').onclick=()=>{if(!proj)return;SFX.init();const cs=$('cv').captureStream(30),ms=new MediaStream([...cs.getVideoTracks(),...SFX.stream().getAudioTracks()]),rec=new MediaRecorder(ms,{mimeType:'video/webm'}),ch=[];
-rec.ondataavailable=e=>ch.push(e.data);rec.onstop=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(ch,{type:'video/webm'}));a.download='video.webm';a.click()};
-rec.start();play(ctx,proj,{onEnd:()=>setTimeout(()=>rec.stop(),400)})};
-$('g').click()</script>
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>MIMIC Studio · AI Motion Graphics Engine</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;900&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg: #090a0f;
+      --surface: #12141c;
+      --border: #222634;
+      --accent: #ffd23f;
+      --accent-alt: #ff4d5e;
+      --fg: #f3f4f6;
+      --muted: #9ca3af;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--fg);
+      font-family: 'Inter', -apple-system, sans-serif;
+      padding: 20px 16px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      min-height: 100vh;
+    }
+    .studio-shell {
+      width: 100%;
+      max-width: 640px;
+      display: grid;
+      gap: 16px;
+    }
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding-bottom: 8px;
+      border-bottom: 1px solid var(--border);
+    }
+    .brand-title {
+      font-size: 20px;
+      font-weight: 900;
+      letter-spacing: -0.5px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .badge {
+      background: rgba(255, 210, 63, 0.15);
+      color: var(--accent);
+      border: 1px solid rgba(255, 210, 63, 0.3);
+      font-size: 11px;
+      font-weight: 700;
+      padding: 3px 8px;
+      border-radius: 999px;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 16px;
+      display: grid;
+      gap: 12px;
+    }
+    .card-title {
+      font-size: 13px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.8px;
+      color: var(--muted);
+      margin: 0;
+    }
+    textarea {
+      width: 100%;
+      box-sizing: border-box;
+      background: #0d0e14;
+      color: #fff;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px;
+      font: inherit;
+      font-size: 14px;
+      line-height: 1.5;
+      resize: vertical;
+    }
+    textarea:focus {
+      outline: none;
+      border-color: var(--accent);
+    }
+    .button-group {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    button {
+      background: #1b1e2a;
+      color: #eee;
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 9px 14px;
+      font: inherit;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s ease;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    button:hover {
+      background: #252a3a;
+      border-color: #3b4258;
+    }
+    button.on, button.primary {
+      background: var(--accent);
+      color: #111;
+      border-color: var(--accent);
+      font-weight: 700;
+    }
+    button.primary:hover {
+      filter: brightness(1.1);
+    }
+    .upload-box {
+      border: 1.5px dashed var(--border);
+      border-radius: 10px;
+      padding: 14px;
+      text-align: center;
+      font-size: 13px;
+      color: var(--muted);
+      cursor: pointer;
+      transition: border-color 0.2s;
+    }
+    .upload-box:hover {
+      border-color: var(--accent);
+      color: #fff;
+    }
+    .viewport-box {
+      background: #000;
+      border-radius: 16px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+      box-shadow: 0 10px 40px rgba(0, 0, 0, 0.6);
+      display: flex;
+      justify-content: center;
+      position: relative;
+    }
+    canvas {
+      width: 100%;
+      max-height: 65vh;
+      aspect-ratio: 9/16;
+      display: block;
+    }
+    .status-bar {
+      font-size: 12px;
+      color: var(--muted);
+      font-family: 'JetBrains Mono', monospace;
+      padding: 4px 8px;
+    }
+  </style>
+</head>
+<body>
+  <div class="studio-shell">
+    <header>
+      <div class="brand-title">
+        <span>⚡ MIMIC STUDIO</span>
+        <span class="badge">v2.0 Engine</span>
+      </div>
+      <a href="https://github.com/Alleq2th/Mimic" target="_blank" style="color:var(--muted);text-decoration:none;font-size:13px;font-weight:600;">GitHub ↗</a>
+    </header>
+
+    <!-- 1. Topic & Script Prompter -->
+    <div class="card">
+      <div style="display:flex;justify-content:space-between;align-items:center;">
+        <label class="card-title">Prompt / Script Topic</label>
+        <span style="font-size:11px;color:var(--muted)">Phrases trigger literal visual metaphors</span>
+      </div>
+      <textarea id="pr" rows="3">A network port is like a front door to your server. When you leave port 80 open without a firewall, automated scanners breach your defenses in seconds. Now lock it down.</textarea>
+      
+      <div class="button-group">
+        <button id="ex-hack" style="font-size:11px;padding:4px 8px;">🔐 Ethical Hacking</button>
+        <button id="ex-tax" style="font-size:11px;padding:4px 8px;">💰 Tax & Billionaires</button>
+        <button id="ex-crypto" style="font-size:11px;padding:4px 8px;">⛓️ Crypto Chains</button>
+      </div>
+    </div>
+
+    <!-- 2. Style & Brand Ingestion -->
+    <div class="card">
+      <label class="card-title">Visual Motion Style</label>
+      <div class="button-group" id="st">
+        <button data-s="neon" class="on">Neon Cyber</button>
+        <button data-s="chalk">Minimalist Dark</button>
+        <button data-s="clean">SaaS Tech UI</button>
+        <button data-s="retro">80s Wireframe</button>
+        <button data-s="luxury">Obsidian Gold</button>
+      </div>
+
+      <div class="upload-box" onclick="document.getElementById('ref').click()">
+        📁 Drop Brand Logo (PNG/SVG) or Reference Video to Extract Custom Theme
+        <input type="file" id="ref" accept="image/*,video/*" style="display:none">
+      </div>
+    </div>
+
+    <!-- 3. Actions & Timeline Controls -->
+    <div class="button-group" style="justify-content:space-between;">
+      <button class="primary" id="g">⚡ Direct & Generate</button>
+      <div style="display:flex;gap:8px;">
+        <button id="pl">▶ Play Preview</button>
+        <button id="st-btn">⏹ Stop</button>
+        <button id="ex">💾 Export .webm</button>
+      </div>
+    </div>
+
+    <!-- 4. Video Canvas Viewport -->
+    <div class="viewport-box">
+      <canvas id="cv" width="540" height="960"></canvas>
+    </div>
+
+    <div class="status-bar" id="stat">Engine ready · High-DPI 9:16 Canvas</div>
+
+    <!-- 5. Scene Timeline Inspector -->
+    <details class="card" style="margin-top:8px;">
+      <summary class="card-title" style="cursor:pointer;">Scene Timeline Inspector (JSON)</summary>
+      <textarea id="js" rows="6" style="font-family:'JetBrains Mono',monospace;font-size:12px;margin-top:10px;"></textarea>
+      <button id="ap" style="justify-self:start;margin-top:4px;">Apply JSON Overrides</button>
+    </details>
+  </div>
+
+  <script src="sfx.js"></script>
+  <script src="metaphors.js"></script>
+  <script src="music.js"></script>
+  <script src="extractor.js"></script>
+  <script src="engine.js"></script>
+  <script src="director.js"></script>
+
+  <script>
+    const $ = id => document.getElementById(id);
+    const ctx = $('cv').getContext('2d');
+    let currentStyle = 'neon', proj = null;
+
+    const setStyle = (k) => {
+      currentStyle = k;
+      document.querySelectorAll('#st button').forEach(x => x.classList.toggle('on', x.dataset.s === k));
+      if (proj) {
+        proj.style = k;
+        draw(ctx, proj, 0.8);
+      }
+    };
+    document.querySelectorAll('#st button').forEach(b => b.onclick = () => setStyle(b.dataset.s));
+
+    // Preset Prompt Buttons
+    $('ex-hack').onclick = () => {
+      $('pr').value = 'A network port is like a front door to your server. When you leave port 80 open without a firewall, automated scanners breach your defenses in seconds. Now lock it down.';
+      $('g').click();
+    };
+    $('ex-tax').onclick = () => {
+      $('pr').value = 'Most founders never check their tax bill. Last year an entrepreneur paid $4,000,000 in tax. He found a legal loophole that cut it by 60%. Now he keeps the wealth.';
+      $('g').click();
+    };
+    $('ex-crypto').onclick = () => {
+      $('pr').value = 'Blockchains are bound by unbroken cryptographic chains. But when smart contracts crash, millions in token liquidity shatter across the network. Protect your keys.';
+      $('g').click();
+    };
+
+    // Asset Ingestion (Logo / Reference Video)
+    $('ref').onchange = async (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      $('stat').textContent = `Analyzing ${file.name}...`;
+      const extracted = await extractStyle(file);
+      if (extracted) {
+        STYLES.custom = extracted;
+        let btn = document.querySelector('[data-s=custom]');
+        if (!btn) {
+          btn = document.createElement('button');
+          btn.dataset.s = 'custom';
+          btn.textContent = extracted.name || 'Brand Custom';
+          btn.onclick = () => setStyle('custom');
+          $('st').appendChild(btn);
+        } else {
+          btn.textContent = extracted.name || 'Brand Custom';
+        }
+        setStyle('custom');
+        $('stat').textContent = `Extracted brand colors: ${extracted.ac} (accent), ${extracted.bg} (dark surface)`;
+        $('g').click();
+      }
+    };
+
+    const loadProject = (raw) => {
+      $('js').value = JSON.stringify(raw, null, 2);
+      proj = plan(structuredClone(raw));
+      draw(ctx, proj, 0.8);
+      $('stat').textContent = `Timeline planned: ${proj.scenes.length} scenes · Total ${proj.total.toFixed(1)}s`;
+    };
+
+    $('g').onclick = async () => {
+      $('stat').textContent = 'Directing prompt and assigning metaphors...';
+      const scenePlan = await direct($('pr').value, currentStyle);
+      loadProject(scenePlan);
+    };
+
+    $('ap').onclick = () => {
+      try {
+        loadProject(JSON.parse($('js').value));
+      } catch (err) {
+        alert('Invalid JSON: ' + err.message);
+      }
+    };
+
+    $('pl').onclick = () => {
+      if (!proj) return;
+      SFX.init();
+      play(ctx, proj);
+      $('stat').textContent = 'Playing video with audio and synchronized voice...';
+    };
+
+    $('st-btn').onclick = () => {
+      stop();
+      if (proj) draw(ctx, proj, 0);
+      $('stat').textContent = 'Playback stopped.';
+    };
+
+    $('ex').onclick = () => {
+      if (!proj) return;
+      SFX.init();
+      $('stat').textContent = 'Recording and exporting .webm video...';
+      const canvasStream = $('cv').captureStream(30);
+      const audioStream = SFX.stream();
+      const combinedTracks = [...canvasStream.getVideoTracks()];
+      if (audioStream) combinedTracks.push(...audioStream.getAudioTracks());
+      
+      const mediaStream = new MediaStream(combinedTracks);
+      const recorder = new MediaRecorder(mediaStream, { mimeType: 'video/webm' });
+      const chunks = [];
+      
+      recorder.ondataavailable = e => chunks.push(e.data);
+      recorder.onstop = () => {
+        const blob = new Blob(chunks, { type: 'video/webm' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `mimic_${Date.now()}.webm`;
+        a.click();
+        $('stat').textContent = 'Export complete! Download started.';
+      };
+
+      recorder.start();
+      play(ctx, proj, {
+        onEnd: () => setTimeout(() => recorder.stop(), 500)
+      });
+    };
+
+    // Initial Load
+    $('g').click();
+  </script>
+</body>
+</html>
