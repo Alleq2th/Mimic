@@ -15,10 +15,9 @@ from engine.pipeline import render_video_job
 app = FastAPI(
     title="Mimic Studio",
     description="Full-stack AI video replication and motion graphics studio.",
-    version="3.1.0"
+    version="3.2.0"
 )
 
-# Enable CORS for cross-origin requests if needed
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],
@@ -39,14 +38,14 @@ class SceneItem(BaseModel):
     badge: Optional[str] = "CONCEPT"
     title: str
     narration: str
-    metaphor: Optional[str] = "terminal"
+    metaphor: Optional[str] = "network"
     keyphrase: Optional[str] = ""
 
 class GenerateRequest(BaseModel):
     topic: str
     scenes: Optional[List[SceneItem]] = None
     voice: Optional[str] = DEFAULT_VOICE
-    accent_color: Optional[str] = "#00F0FF"
+    accent_color: Optional[str] = "#FFB800"
     elevenlabs_key: Optional[str] = None
 
 class PreviewVoiceRequest(BaseModel):
@@ -60,7 +59,7 @@ def health_check():
     return {
         "status": "online",
         "service": "Mimic Studio",
-        "version": "3.1.0",
+        "version": "3.2.0",
         "ffmpeg": True,
         "voices_count": len(VOICES)
     }
@@ -71,11 +70,10 @@ def get_voices():
 
 @app.get("/api/metaphors")
 def get_metaphors():
-    return {"metaphors": list(METAPHOR_MAP.keys())}
+    return {"metaphors": ["network", "door", "ports", "shield", "firewall", "myth", "scan", "target"]}
 
 @app.post("/api/preview-voice")
 async def preview_voice(req: PreviewVoiceRequest):
-    """Generates an immediate neural voice audio sample for live testing."""
     preview_file = os.path.join(OUTPUT_DIR, f"preview_{uuid.uuid4().hex[:8]}.mp3")
     try:
         await generate_speech_audio(
@@ -108,14 +106,16 @@ async def run_render_task(job_id: str, request_data: GenerateRequest):
             topic=request_data.topic,
             scenes=scenes_dict,
             voice=request_data.voice or DEFAULT_VOICE,
-            accent_hex=request_data.accent_color or "#00F0FF",
+            accent_hex=request_data.accent_color or "#FFB800",
             elevenlabs_key=request_data.elevenlabs_key,
             output_dir=OUTPUT_DIR,
             progress_callback=update_progress
         )
+        file_size = os.path.getsize(mp4_path) if os.path.exists(mp4_path) else 0
         jobs[job_id]["status"] = "completed"
         jobs[job_id]["video_path"] = mp4_path
         jobs[job_id]["video_filename"] = os.path.basename(mp4_path)
+        jobs[job_id]["file_size_mb"] = round(file_size / (1024 * 1024), 2)
         jobs[job_id]["download_url"] = f"/api/jobs/{job_id}/download"
     except Exception as e:
         jobs[job_id]["status"] = "failed"
@@ -148,10 +148,12 @@ def get_job_status(job_id: str):
         "progress": job["progress"],
         "status_message": job["status_message"],
         "download_url": job["download_url"],
+        "file_size_mb": job.get("file_size_mb"),
         "error": job["error"]
     }
 
 @app.get("/api/jobs/{job_id}/download")
+@app.get("/download/{job_id}")
 def download_video(job_id: str):
     if job_id not in jobs:
         raise HTTPException(status_code=404, detail="Job not found")
@@ -159,12 +161,13 @@ def download_video(job_id: str):
     if job["status"] != "completed" or not job["video_path"] or not os.path.exists(job["video_path"]):
         raise HTTPException(status_code=400, detail="Video is not ready or failed")
     
+    filename = job.get("video_filename", "mimic_render.mp4")
     return FileResponse(
         path=job["video_path"],
         media_type="video/mp4",
-        filename=job.get("video_filename", "mimic_render.mp4")
+        filename=filename,
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'}
     )
 
-# Mount static frontend at root AFTER all API endpoints
 if os.path.exists(STATIC_DIR):
     app.mount("/", StaticFiles(directory=STATIC_DIR, html=True), name="static")
