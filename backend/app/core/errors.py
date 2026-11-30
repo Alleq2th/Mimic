@@ -44,6 +44,26 @@ class ValidationError(MimicError):
         )
 
 
+class MediaValidationError(MimicError):
+    def __init__(self, message: str, error_code: str = "INVALID_MEDIA_FILE", details: Optional[Any] = None):
+        super().__init__(
+            message=message,
+            error_code=error_code,
+            status_code=status.HTTP_400_BAD_REQUEST,
+            details=details
+        )
+
+
+class AnalysisError(MimicError):
+    def __init__(self, message: str, error_code: str = "ANALYSIS_FAILED", details: Optional[Any] = None):
+        super().__init__(
+            message=message,
+            error_code=error_code,
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            details=details
+        )
+
+
 class StorageError(MimicError):
     def __init__(self, message: str, error_code: str = "STORAGE_ERROR", details: Optional[Any] = None):
         super().__init__(

@@ -113,3 +113,11 @@ Returns job status, percentage progress, and download link upon completion.
 
 ### `GET /api/jobs/{job_id}/download`
 Streams the rendered H.264 MP4 file.
+
+### Video Intelligence / Visual DNA
+
+- `POST /api/analysis/upload` accepts a validated reference video and creates an analysis job.
+- `GET /api/analysis/jobs/{job_id}` reports analysis status.
+- `GET /api/analysis/jobs/{job_id}/dna` returns the completed versioned Visual DNA JSON profile.
+
+See [`backend/VIDEO_INTELLIGENCE.md`](backend/VIDEO_INTELLIGENCE.md) for supported measurements, environment settings, limitations, and tests.

@@ -241,6 +241,84 @@
       </div>
     </div>
 
+    <!-- Reference Video Intelligence & Visual DNA Cloning -->
+    <div class="card" style="border: 1px solid rgba(0, 240, 255, 0.35); background: linear-gradient(180deg, #131824 0%, #0d121c 100%); margin-bottom: 18px;">
+      <div style="display:flex;justify-content:space-between;align-items:center;">
+        <label class="card-title" style="color:var(--accent);display:flex;align-items:center;gap:6px;">
+          <span>🧬 Video Intelligence & Visual DNA Reverse-Engineering</span>
+          <span id="dna-status-badge" style="font-size:10px;padding:2px 6px;border-radius:4px;background:#1e293b;color:#94a3b8;">READY</span>
+        </label>
+        <span style="font-size:11px;color:var(--muted)">Task 02 Engine · FFmpeg + Optical Flow + OCR</span>
+      </div>
+
+      <div style="display:flex;gap:10px;align-items:center;margin-top:8px;flex-wrap:wrap;">
+        <input type="file" id="ref-video-file" accept="video/mp4,video/quicktime,video/webm,video/x-matroska,video/x-msvideo" style="font-size:12px;color:#cbd5e1;flex:1;">
+        <button id="btn-analyze-video" class="primary" style="background:linear-gradient(90deg, #00f0ff, #10b981);color:#000;font-weight:700;">
+          🔬 Analyze Reference Video
+        </button>
+      </div>
+
+      <!-- Analysis Progress & Stage Indicator -->
+      <div id="dna-progress-box" style="display:none;margin-top:10px;">
+        <div style="display:flex;justify-content:space-between;font-size:11px;color:var(--muted);font-family:'JetBrains Mono',monospace;">
+          <span id="dna-stage-msg">Initiating pipeline...</span>
+          <span id="dna-pct">0%</span>
+        </div>
+        <div style="height:6px;background:#202838;border-radius:3px;overflow:hidden;margin-top:4px;">
+          <div id="dna-bar-fill" style="width:0%;height:100%;background:linear-gradient(90deg,#00f0ff,#10b981);transition:width 0.2s;"></div>
+        </div>
+      </div>
+
+      <!-- Visual DNA Output Profile Panel -->
+      <div id="dna-results-panel" style="display:none;margin-top:14px;border-top:1px solid rgba(255,255,255,0.08);padding-top:12px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+          <h4 style="margin:0;font-size:13px;color:#fff;text-transform:uppercase;letter-spacing:0.5px;">Visual DNA Profile: <span id="dna-profile-name" style="color:var(--accent);"></span></h4>
+          <button id="btn-apply-dna-palette" style="font-size:11px;padding:4px 8px;background:rgba(0,240,255,0.15);border:1px solid var(--accent);color:#fff;">
+            🎨 Apply Palette & Rhythm to Studio
+          </button>
+        </div>
+
+        <!-- Video Metadata Badges -->
+        <div id="dna-metadata-badges" style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px;"></div>
+
+        <!-- Color Palette Swatches -->
+        <div style="margin-bottom:10px;">
+          <label style="font-size:11px;color:var(--muted);display:block;margin-bottom:4px;">EXTRACTED COLOR PALETTE</label>
+          <div id="dna-palette-swatches" style="display:flex;gap:8px;"></div>
+        </div>
+
+        <!-- Metrics Row (Rhythm, Motion, Audio, Confidence) -->
+        <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(140px, 1fr));gap:8px;margin-bottom:12px;">
+          <div style="background:#090d14;padding:8px;border-radius:6px;border:1px solid #1f293d;">
+            <div style="font-size:10px;color:var(--muted);text-transform:uppercase;">Editing Rhythm</div>
+            <div id="dna-rhythm-val" style="font-size:13px;font-weight:700;color:#fff;margin-top:2px;">-</div>
+          </div>
+          <div style="background:#090d14;padding:8px;border-radius:6px;border:1px solid #1f293d;">
+            <div style="font-size:10px;color:var(--muted);text-transform:uppercase;">Camera Motion</div>
+            <div id="dna-motion-val" style="font-size:13px;font-weight:700;color:#fff;margin-top:2px;">-</div>
+          </div>
+          <div style="background:#090d14;padding:8px;border-radius:6px;border:1px solid #1f293d;">
+            <div style="font-size:10px;color:var(--muted);text-transform:uppercase;">Audio Dynamics</div>
+            <div id="dna-audio-val" style="font-size:13px;font-weight:700;color:#fff;margin-top:2px;">-</div>
+          </div>
+          <div style="background:#090d14;padding:8px;border-radius:6px;border:1px solid #1f293d;">
+            <div style="font-size:10px;color:var(--muted);text-transform:uppercase;">Overall Confidence</div>
+            <div id="dna-conf-val" style="font-size:13px;font-weight:700;color:#10b981;margin-top:2px;">-</div>
+          </div>
+        </div>
+
+        <!-- Detected Scenes Timeline -->
+        <div style="margin-bottom:10px;">
+          <label style="font-size:11px;color:var(--muted);display:block;margin-bottom:4px;">DETECTED SCENES & KEYFRAMES</label>
+          <div id="dna-scenes-list" style="display:grid;grid-template-columns:repeat(auto-fill, minmax(130px, 1fr));gap:8px;"></div>
+        </div>
+
+        <!-- Diagnostics & Unsupported Capabilities Notice -->
+        <div id="dna-warnings-box" style="font-size:11px;background:rgba(255,184,0,0.06);border:1px solid rgba(255,184,0,0.25);border-radius:6px;padding:8px;color:#fbbf24;line-height:1.4;">
+        </div>
+      </div>
+    </div>
+
     <!-- Master Studio Workspace -->
     <div class="layout-grid">
       <!-- Left Column: Scene Storyboard Timeline Editor -->
@@ -749,6 +827,166 @@
         playNeuralVoice(firstNarration, masterVoiceSelect.value);
       }
       if (origPlayBtn) origPlayBtn();
+    };
+
+    // Video Intelligence & Visual DNA Engine Handlers
+    const refVideoInput = $('ref-video-file');
+    const btnAnalyzeVideo = $('btn-analyze-video');
+    const dnaProgressBox = $('dna-progress-box');
+    const dnaStageMsg = $('dna-stage-msg');
+    const dnaPct = $('dna-pct');
+    const dnaBarFill = $('dna-bar-fill');
+    const dnaStatusBadge = $('dna-status-badge');
+    const dnaResultsPanel = $('dna-results-panel');
+    let activeVisualDna = null;
+
+    btnAnalyzeVideo.onclick = async () => {
+      const file = refVideoInput.files[0];
+      if (!file) {
+        alert('Please select a supported video file (.mp4, .mov, .mkv, .webm, .avi).');
+        return;
+      }
+
+      btnAnalyzeVideo.disabled = true;
+      dnaStatusBadge.textContent = 'ANALYZING';
+      dnaStatusBadge.style.background = '#0284c7';
+      dnaStatusBadge.style.color = '#fff';
+      dnaProgressBox.style.display = 'block';
+      dnaResultsPanel.style.display = 'none';
+      dnaBarFill.style.background = 'linear-gradient(90deg,#00f0ff,#10b981)';
+
+      try {
+        await uploadReferenceVideoForAnalysis(file, {
+          baseUrl: (backendUrlInput && backendUrlInput.value || '').trim(),
+          onProgress: (pct) => {
+            dnaPct.textContent = `${pct}%`;
+            dnaBarFill.style.width = `${pct}%`;
+          },
+          onStage: (stage, msg, pct) => {
+            dnaStageMsg.textContent = msg;
+            dnaPct.textContent = `${pct}%`;
+            dnaBarFill.style.width = `${pct}%`;
+          },
+          onComplete: (dna, job) => {
+            activeVisualDna = dna;
+            btnAnalyzeVideo.disabled = false;
+            dnaStatusBadge.textContent = 'COMPLETED';
+            dnaStatusBadge.style.background = '#10b981';
+            dnaStatusBadge.style.color = '#000';
+            dnaBarFill.style.width = '100%';
+            dnaStageMsg.textContent = 'Visual DNA profile extracted!';
+            renderVisualDnaProfile(dna);
+          },
+          onError: (err) => {
+            btnAnalyzeVideo.disabled = false;
+            dnaStatusBadge.textContent = 'FAILED';
+            dnaStatusBadge.style.background = '#ef4444';
+            dnaStatusBadge.style.color = '#fff';
+            dnaStageMsg.textContent = 'Analysis error: ' + err.message;
+            dnaBarFill.style.background = '#ef4444';
+          }
+        });
+      } catch (err) {
+        btnAnalyzeVideo.disabled = false;
+        dnaStatusBadge.textContent = 'FAILED';
+        dnaStageMsg.textContent = 'Error: ' + err.message;
+        dnaBarFill.style.background = '#ef4444';
+      }
+    };
+
+    function renderVisualDnaProfile(dna) {
+      dnaResultsPanel.style.display = 'block';
+      $('dna-profile-name').textContent = dna.name || 'Extracted Profile';
+
+      // Metadata badges
+      const meta = dna.source_metadata || {};
+      const mb = $('dna-metadata-badges');
+      const esc = value => String(value ?? '').replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
+      const measured = value => value === null || value === undefined || value === '' ? 'Unavailable' : value;
+      const safeColor = value => /^#[0-9a-f]{6}$/i.test(String(value || '')) ? value : '#64748b';
+      mb.innerHTML = `
+        <span class="tag">📐 ${esc(measured(meta.width))}x${esc(measured(meta.height))} (${esc(measured(meta.aspect_ratio))})</span>
+        <span class="tag">⏱️ ${Number.isFinite(Number(meta.duration_seconds)) ? Number(meta.duration_seconds).toFixed(1) + 's' : 'Unavailable'}</span>
+        <span class="tag">🎞️ ${esc(measured(meta.fps))} FPS</span>
+        <span class="tag">📦 ${esc(measured(meta.video_codec))}</span>
+        <span class="tag">🔊 ${meta.has_audio ? esc(measured(meta.audio_codec)) : 'No Audio'}</span>
+      `;
+
+      // Palette swatches
+      const pal = dna.color_palette || {};
+      const ps = $('dna-palette-swatches');
+      ps.innerHTML = `
+        <div style="flex:1;background:${esc(safeColor(pal.primary))};height:36px;border-radius:6px;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;color:#000;">
+          ${esc(safeColor(pal.primary))}
+        </div>
+        <div style="flex:1;background:${esc(safeColor(pal.secondary))};height:36px;border-radius:6px;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;color:#000;">
+          ${esc(safeColor(pal.secondary))}
+        </div>
+        <div style="flex:1;background:${esc(safeColor(pal.accent))};height:36px;border-radius:6px;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;color:#000;">
+          ${esc(safeColor(pal.accent))}
+        </div>
+        <div style="flex:1;background:${esc(safeColor(pal.background))};height:36px;border-radius:6px;border:1px solid #334155;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;color:#fff;">
+          ${esc(safeColor(pal.background))}
+        </div>
+      `;
+
+      // Metrics
+      const rhythm = dna.editing_rhythm || {};
+      $('dna-rhythm-val').textContent = `${measured(rhythm.cuts_per_minute)} CPM (${measured(rhythm.rhythm_curve)})`;
+
+      const motion = dna.motion_analysis || {};
+      $('dna-motion-val').textContent = `${measured(motion.dominant_direction)} (${motion.camera_movement_confidence == null ? 'confidence unavailable' : Math.round(motion.camera_movement_confidence*100) + '% heuristic confidence'})`;
+
+      const audio = dna.audio_analysis || {};
+      $('dna-audio-val').textContent = audio.has_audio ? `${measured(audio.loudness_classification)} (${audio.mean_volume_db == null ? 'level unavailable' : audio.mean_volume_db + ' dB'})` : 'No audio';
+
+      const conf = dna.confidence_scores || {};
+      const overall = conf.overall_confidence;
+      $('dna-conf-val').textContent = overall == null ? 'Unavailable' : `${Math.round(overall * 100)}%*`;
+      const apiBase = (backendUrlInput && backendUrlInput.value || '').trim().replace(/\/+$/, '');
+
+      // Scenes breakdown
+      const sl = $('dna-scenes-list');
+      sl.innerHTML = '';
+      (dna.scenes || []).forEach(sc => {
+        const item = document.createElement('div');
+        item.style.cssText = 'background:#090d14;border:1px solid #1f293d;border-radius:6px;padding:6px;font-size:10px;color:#cbd5e1;';
+        const frameUrl = sc.keyframe_url && /^\/api\//.test(sc.keyframe_url) ? `${apiBase}${sc.keyframe_url}` : sc.keyframe_url;
+        const kfImg = frameUrl ? `<img src="${esc(frameUrl)}" alt="Keyframe for scene ${Number(sc.scene_index) + 1}" style="width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:4px;margin-bottom:4px;background:#000;">` : '';
+        item.innerHTML = `
+          ${kfImg}
+          <div style="font-weight:700;color:var(--accent);">Scene ${String(Number(sc.scene_index) + 1).padStart(2, '0')}</div>
+          <div>${Number(sc.start_seconds).toFixed(1)}s - ${Number(sc.end_seconds).toFixed(1)}s (${Number(sc.duration_seconds).toFixed(1)}s)</div>
+          <div>Motion: <b style="color:#fff;">${esc(sc.motion_type)}</b></div>
+          <div>Boundary: <b style="color:#fff;">${esc(sc.transition_in)}</b></div>
+          ${sc.detected_text && sc.detected_text.length ? `<div style="color:#10b981;font-size:9px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;" title="${esc(sc.detected_text.join(', '))}">📝 ${esc(sc.detected_text[0])}</div>` : ''}
+        `;
+        sl.appendChild(item);
+      });
+
+      // Warnings & diagnostics
+      const wb = $('dna-warnings-box');
+      const warnings = dna.warnings || [];
+      const unsupported = dna.unsupported_capabilities || [];
+      wb.innerHTML = `
+        <strong>⚡ Engine Observations & Guardrails:</strong><br>
+        ${warnings.length ? warnings.map(w => '• ' + esc(w)).join('<br>') + '<br>' : ''}
+        • Unsupported / Separate AI Models: ${unsupported.map(esc).join(', ')} (reported transparently without fabrication).
+      `;
+    }
+
+    $('btn-apply-dna-palette').onclick = () => {
+      const safeColor = value => /^#[0-9a-f]{6}$/i.test(String(value || '')) ? value : '#64748b';
+      if (!activeVisualDna || !activeVisualDna.color_palette) return;
+      const pal = activeVisualDna.color_palette;
+      document.documentElement.style.setProperty('--accent', safeColor(pal.primary));
+      document.documentElement.style.setProperty('--accent-alt', safeColor(pal.secondary));
+      document.documentElement.style.setProperty('--bg', safeColor(pal.background));
+      if (proj) {
+        proj.palette = pal;
+        draw(ctx, proj, 0.5);
+      }
+      $('stat').textContent = 'Applied Visual DNA palette and style tokens to Studio!';
     };
 
 </script>

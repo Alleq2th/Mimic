@@ -52,7 +52,7 @@ class ProjectModel(Base):
 
     @visual_dna.setter
     def visual_dna(self, value: Any) -> None:
-        self._visual_dna = json.dumps(value) if value is not None else None
+        self._visual_dna = json.dumps(value, default=str) if value is not None else None
 
     @property
     def production_plan(self) -> Dict[str, Any]:

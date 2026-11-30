@@ -16,8 +16,14 @@ class LocalStorageAdapter(StorageInterface):
         logger.info(f"LocalStorageAdapter initialized at {self.base_dir}")
 
     def _full_path(self, key: str) -> str:
-        clean_key = key.lstrip("/")
-        return os.path.join(self.base_dir, clean_key)
+        candidate = os.path.realpath(key if os.path.isabs(key) else os.path.join(self.base_dir, key.lstrip("/")))
+        base = os.path.realpath(self.base_dir)
+        try:
+            if os.path.commonpath((base, candidate)) != base:
+                raise ValueError("Storage key escapes the configured storage directory")
+        except ValueError as exc:
+            raise ValueError("Storage key escapes the configured storage directory") from exc
+        return candidate
 
     def save_file(self, content: bytes, destination_key: str, content_type: str = "application/octet-stream") -> str:
         target = self._full_path(destination_key)
@@ -50,15 +56,15 @@ class LocalStorageAdapter(StorageInterface):
         return target
 
     def get_file_path(self, file_key: str) -> Optional[str]:
-        target = self._full_path(file_key) if not os.path.isabs(file_key) else file_key
-        return target if os.path.exists(target) else None
+        target = self._full_path(file_key)
+        return target if os.path.isfile(target) else None
 
     def get_file_url(self, file_key: str) -> str:
         filename = os.path.basename(file_key)
         return f"/api/storage/files/{filename}"
 
     def delete_file(self, file_key: str) -> bool:
-        target = self._full_path(file_key) if not os.path.isabs(file_key) else file_key
+        target = self._full_path(file_key)
         if os.path.exists(target):
             try:
                 os.remove(target)
@@ -69,5 +75,5 @@ class LocalStorageAdapter(StorageInterface):
         return False
 
     def file_exists(self, file_key: str) -> bool:
-        target = self._full_path(file_key) if not os.path.isabs(file_key) else file_key
-        return os.path.exists(target)
+        target = self._full_path(file_key)
+        return os.path.isfile(target)

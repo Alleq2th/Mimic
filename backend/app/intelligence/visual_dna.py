@@ -1,10 +1,14 @@
 import uuid
-from typing import Optional, Dict, Any
+import logging
+from typing import Optional, Dict, Any, Callable
 from ..schemas.visual_dna import (
     VisualDNAProfile, ColorPalette, TypographyCharacteristics,
     SceneStructure, SceneDurations, CameraMovement, AnimationCharacteristics,
     Transitions, Composition, AudioCharacteristics, EditingRhythm
 )
+from .video_analyzer import VideoAnalyzerEngine
+
+logger = logging.getLogger("mimic.intelligence.visual_dna")
 
 
 class VisualDNAService:
@@ -46,3 +50,21 @@ class VisualDNAService:
         primary = brand.get("primary_color", "#FFB800")
         accent = brand.get("accent_color", "#00F0FF")
         return cls.create_default_profile(name="Custom Brand DNA", primary_hex=primary, accent_hex=accent)
+
+    @classmethod
+    def analyze_reference_video(
+        cls,
+        video_path: str,
+        job_id: Optional[str] = None,
+        profile_name: Optional[str] = None,
+        original_filename: Optional[str] = None,
+        progress_callback: Optional[Callable[[float, str, str], None]] = None
+    ) -> VisualDNAProfile:
+        """Deep analysis of reference video extracting empirical Visual DNA."""
+        return VideoAnalyzerEngine.analyze_reference_video(
+            video_path=video_path,
+            job_id=job_id,
+            profile_name=profile_name,
+            original_filename=original_filename,
+            progress_callback=progress_callback
+        )

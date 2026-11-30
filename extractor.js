@@ -56,7 +56,7 @@ async function extractBrandFromImage(file) {
   });
 }
 
-// Deconstructs reference video: color, cuts, pacing, orientation
+// Client-side quick preview deconstruction: color, cuts, pacing, orientation
 async function extractStyleFromVideo(file) {
   const v = document.createElement('video');
   v.muted = true;
@@ -114,5 +114,136 @@ async function extractStyleFromVideo(file) {
     glow: dark ? 1 : 0,
     pw: Math.min(0.42, Math.max(0.28, sceneSec / 10)),
     vertical: v.videoHeight >= v.videoWidth
+  };
+}
+
+// -------------------------------------------------------------
+// Backend Deep Video Intelligence & Visual DNA Pipeline
+// -------------------------------------------------------------
+
+async function uploadReferenceVideoForAnalysis(file, options = {}) {
+  const {
+    baseUrl = '',
+    projectId = null,
+    profileName = null,
+    onProgress = () => {},
+    onStage = () => {},
+    onComplete = () => {},
+    onError = () => {}
+  } = options;
+
+  try {
+    const formData = new FormData();
+    formData.append('file', file);
+    if (projectId) formData.append('project_id', projectId);
+    if (profileName) formData.append('name', profileName);
+
+    onStage('uploading', 'Uploading reference video to engine...', 5);
+
+    const uploadUrl = `${baseUrl.replace(/\/$/, '')}/api/analysis/upload`;
+    const job = await new Promise((resolve, reject) => {
+      const xhr = new XMLHttpRequest();
+      xhr.open('POST', uploadUrl);
+      xhr.upload.onprogress = (event) => {
+        if (event.lengthComputable) {
+          const pct = Math.round((event.loaded / event.total) * 100);
+          onProgress(pct);
+          onStage('uploading', `Uploading reference video... ${pct}%`, Math.round(5 + pct * 0.05));
+        }
+      };
+      xhr.onerror = () => reject(new Error('Network error while uploading the reference video'));
+      xhr.onload = () => {
+        let payload = {};
+        try { payload = JSON.parse(xhr.responseText || '{}'); } catch (e) {}
+        if (xhr.status < 200 || xhr.status >= 300) {
+          reject(new Error(payload.detail || (payload.error && payload.error.message) || `Upload failed (${xhr.status})`));
+          return;
+        }
+        resolve(payload);
+      };
+      xhr.send(formData);
+    });
+    onStage('queued', 'Analysis job enqueued in worker', 10);
+
+    // Poll for job completion
+    return pollAnalysisJob(job.id, {
+      baseUrl,
+      onProgress,
+      onStage,
+      onComplete,
+      onError
+    });
+  } catch (err) {
+    onError(err);
+    throw err;
+  }
+}
+
+async function pollAnalysisJob(jobId, options = {}) {
+  const {
+    baseUrl = '',
+    onProgress = () => {},
+    onStage = () => {},
+    onComplete = () => {},
+    onError = () => {}
+  } = options;
+
+  const statusUrl = `${baseUrl.replace(/\/$/, '')}/api/analysis/jobs/${jobId}`;
+  const dnaUrl = `${baseUrl.replace(/\/$/, '')}/api/analysis/jobs/${jobId}/dna`;
+
+  const pollIntervalMs = 1000;
+  const maxAttempts = 1800; // 30 minutes for longer clips and constrained instances
+
+  for (let attempt = 0; attempt < maxAttempts; attempt++) {
+    await new Promise(r => setTimeout(r, pollIntervalMs));
+
+    try {
+      const res = await fetch(statusUrl);
+      if (!res.ok) continue;
+
+      const job = await res.json();
+      const pct = Math.round(job.progress || 0);
+      const stage = job.stage || 'processing';
+      const msg = (job.metadata && job.metadata.status_message) || `Stage: ${stage}`;
+
+      onProgress(pct);
+      onStage(stage, msg, pct);
+
+      if (job.status === 'completed') {
+        const dnaRes = await fetch(dnaUrl);
+        if (!dnaRes.ok) {
+          throw new Error('Failed to retrieve completed Visual DNA profile');
+        }
+        const profile = await dnaRes.json();
+        onComplete(profile, job);
+        return profile;
+      }
+
+      if (job.status === 'failed') {
+        const err = new Error(job.error_message || 'Video intelligence analysis failed');
+        onError(err);
+        throw err;
+      }
+    } catch (err) {
+      if (attempt >= maxAttempts - 1) {
+        onError(err);
+        throw err;
+      }
+    }
+  }
+
+  const timeoutErr = new Error('Analysis timed out after 30 minutes');
+  onError(timeoutErr);
+  throw timeoutErr;
+}
+
+// Copy to root extractor.js for consistency
+if (typeof module !== 'undefined' && module.exports) {
+  module.exports = {
+    extractStyle,
+    extractBrandFromImage,
+    extractStyleFromVideo,
+    uploadReferenceVideoForAnalysis,
+    pollAnalysisJob
   };
 }

@@ -1,6 +1,6 @@
 import os
 from typing import Optional, List
-from pydantic import field_validator
+from pydantic import Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from .errors import ConfigurationError
 
@@ -46,6 +46,13 @@ class Settings(BaseSettings):
     VIDEO_PROVIDER_API_KEY: Optional[str] = None
     AI_PROVIDER_API_KEY: Optional[str] = None
     
+    # Video Intelligence & Analysis Configuration
+    MAX_UPLOAD_SIZE_MB: int = Field(default=250, gt=0)
+    MAX_VIDEO_DURATION_SECONDS: float = Field(default=600.0, gt=0)
+    ANALYSIS_SUBPROCESS_TIMEOUT: int = Field(default=60, gt=0)
+    MAX_SCENE_DETECTIONS: int = Field(default=50, ge=1)
+    ENABLE_OCR: bool = True
+
     # Application Paths
     STATIC_DIR: str = "/app/static"
     TEMP_DIR: str = "/app/temp"
@@ -134,6 +141,8 @@ class Settings(BaseSettings):
             "DATABASE_URL": db_display,
             "STORAGE_PROVIDER": self.STORAGE_PROVIDER,
             "STORAGE_LOCAL_DIR": self.STORAGE_LOCAL_DIR,
+            "MAX_UPLOAD_SIZE_MB": self.MAX_UPLOAD_SIZE_MB,
+            "MAX_VIDEO_DURATION_SECONDS": self.MAX_VIDEO_DURATION_SECONDS,
             "ELEVENLABS_API_KEY": redacted if self.ELEVENLABS_API_KEY else None,
             "VIDEO_PROVIDER_API_KEY": redacted if self.VIDEO_PROVIDER_API_KEY else None,
             "AI_PROVIDER_API_KEY": redacted if self.AI_PROVIDER_API_KEY else None,

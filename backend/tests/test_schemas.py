@@ -21,7 +21,7 @@ def test_project_schema_validation():
 
 def test_visual_dna_and_production_plan_schemas():
     dna = VisualDNAService.create_default_profile(name="Test DNA")
-    assert dna.schema_version == "1.0.0"
+    assert dna.schema_version == "2.0.0"
     assert dna.color_palette.primary == "#FFB800"
 
     plan = ProductionPlanner.compile_plan(

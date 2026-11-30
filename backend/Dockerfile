@@ -1,8 +1,9 @@
 FROM python:3.11-slim
 
-# Install system dependencies: ffmpeg, fonts, build tools
+# Install system dependencies: ffmpeg, tesseract-ocr, fonts, build tools
 RUN apt-get update && apt-get install -y --no-install-recommends \
     ffmpeg \
+    tesseract-ocr \
     fonts-dejavu-core \
     fonts-liberation \
     build-essential \
