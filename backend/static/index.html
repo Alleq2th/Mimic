@@ -1,0 +1,751 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>MIMIC Studio · Multi-Voice AI Motion Graphics & Video Pipeline</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;900&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg: #07080c;
+      --surface: #10121a;
+      --surface-card: #151824;
+      --border: #232738;
+      --accent: #ffd23f;
+      --accent-alt: #ff4d5e;
+      --fg: #f4f5f8;
+      --muted: #9ba3b5;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--fg);
+      font-family: 'Inter', -apple-system, sans-serif;
+      padding: 24px 16px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      min-height: 100vh;
+    }
+    .studio-shell {
+      width: 100%;
+      max-width: 860px;
+      display: grid;
+      gap: 18px;
+    }
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding-bottom: 12px;
+      border-bottom: 1px solid var(--border);
+    }
+    .brand-title {
+      font-size: 20px;
+      font-weight: 900;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .badge {
+      background: rgba(255, 210, 63, 0.15);
+      color: var(--accent);
+      border: 1px solid rgba(255, 210, 63, 0.35);
+      font-size: 11px;
+      font-weight: 700;
+      padding: 3px 8px;
+      border-radius: 999px;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 16px;
+      display: grid;
+      gap: 14px;
+    }
+    .card-title {
+      font-size: 13px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.8px;
+      color: var(--muted);
+      margin: 0;
+    }
+    textarea, input[type="text"] {
+      width: 100%;
+      background: #090a0f;
+      color: #fff;
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 10px 12px;
+      font: inherit;
+      font-size: 14px;
+      line-height: 1.5;
+    }
+    textarea:focus, input[type="text"]:focus, select:focus {
+      outline: none;
+      border-color: var(--accent);
+    }
+    select {
+      background: #090a0f;
+      color: #fff;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 10px;
+      font: inherit;
+      font-size: 13px;
+      cursor: pointer;
+    }
+    .button-group {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    button {
+      background: #1c202d;
+      color: #eee;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 14px;
+      font: inherit;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s ease;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    button:hover {
+      background: #272c3e;
+      border-color: #3b435e;
+    }
+    button.on, button.primary {
+      background: var(--accent);
+      color: #111;
+      border-color: var(--accent);
+      font-weight: 700;
+    }
+    button.primary:hover {
+      filter: brightness(1.1);
+    }
+    button.accent-alt {
+      background: rgba(255, 77, 94, 0.15);
+      color: var(--accent-alt);
+      border-color: rgba(255, 77, 94, 0.35);
+    }
+    button.accent-alt:hover {
+      background: rgba(255, 77, 94, 0.25);
+    }
+    .layout-grid {
+      display: grid;
+      grid-template-columns: 1fr 340px;
+      gap: 18px;
+    }
+    @media (max-width: 768px) {
+      .layout-grid { grid-template-columns: 1fr; }
+    }
+    .viewport-box {
+      background: #000;
+      border-radius: 16px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+      box-shadow: 0 12px 40px rgba(0, 0, 0, 0.7);
+      position: sticky;
+      top: 16px;
+    }
+    canvas {
+      width: 100%;
+      aspect-ratio: 9/16;
+      display: block;
+    }
+    .scene-card {
+      background: var(--surface-card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px;
+      display: grid;
+      gap: 10px;
+    }
+    .scene-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--accent);
+      border-bottom: 1px solid rgba(255,255,255,0.06);
+      padding-bottom: 6px;
+    }
+    .tag {
+      background: rgba(255,255,255,0.08);
+      font-size: 11px;
+      padding: 3px 6px;
+      border-radius: 6px;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .progress-bar-container {
+      background: #000;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      height: 12px;
+      overflow: hidden;
+      display: none;
+    }
+    .progress-bar-fill {
+      background: var(--accent);
+      height: 100%;
+      width: 0%;
+      transition: width 0.1s linear;
+    }
+  </style>
+</head>
+<body>
+  <div class="studio-shell">
+    <header>
+      <div class="brand-title">
+        <span>⚡ MIMIC STUDIO</span>
+        <span class="badge" style="background:#10b981;color:#fff;">v3.1 Render Native</span>
+      </div>
+      <div style="display:flex;gap:12px;align-items:center;">
+        <span style="font-size:12px;color:var(--muted)">Alleq2th/Mimic</span>
+        <a href="https://github.com/Alleq2th/Mimic" target="_blank" style="color:var(--accent);text-decoration:none;font-size:13px;font-weight:700;">GitHub Repo ↗</a>
+      </div>
+    </header>
+
+    <!-- Master Render & Export Progress Bar -->
+    <div class="progress-bar-container" id="p-bar">
+      <div class="progress-bar-fill" id="p-fill"></div>
+    </div>
+
+    <!-- Quick Prompter & Presets -->
+    <div class="card">
+      <div style="display:flex;justify-content:space-between;align-items:center;">
+        <label class="card-title">Prompt / Storyboard Topic</label>
+        <span style="font-size:11px;color:var(--muted)">Generates multi-scene storyboard with matched metaphors & SFX</span>
+      </div>
+      <textarea id="pr" rows="2">A network port is like a front door to your server. When you leave port 80 open without a firewall, automated scanners breach your defenses in seconds. Now lock it down.</textarea>
+      <div class="button-group">
+        <button id="ex-hack" style="font-size:11px;">🔐 Cybersecurity</button>
+        <button id="ex-tax" style="font-size:11px;">💰 Wealth & Tax</button>
+        <button id="ex-ai" style="font-size:11px;">🧠 AI & Neural Nets</button>
+        <button class="primary" id="g" style="margin-left:auto;">⚡ Direct Storyboard</button>
+      </div>
+    </div>
+
+    <!-- Master Studio Workspace -->
+    <div class="layout-grid">
+      <!-- Left Column: Scene Storyboard Timeline Editor -->
+      <div style="display:grid;gap:14px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;">
+          <h3 style="margin:0;font-size:15px;text-transform:uppercase;letter-spacing:1px;color:var(--muted)">Storyboard Timeline & Controls</h3>
+          <span id="storyboard-meta" style="font-size:12px;color:var(--accent);font-family:'JetBrains Mono',monospace;">0 Scenes · 0.0s</span>
+        </div>
+
+        <div id="scenes-container" style="display:grid;gap:12px;"></div>
+      </div>
+
+      <!-- Right Column: Canvas Viewport & Master Controls -->
+      <div style="display:grid;gap:14px;">
+        <div class="viewport-box">
+          <canvas id="cv" width="540" height="960"></canvas>
+        </div>
+
+        <!-- Master Playback & Offline Render Buttons -->
+        <div class="card">
+          <div class="button-group" style="justify-content:space-between;">
+            <button id="pl" class="primary" style="flex:1;">▶ Play Preview</button>
+            <button id="st-btn">⏹ Stop</button>
+          </div>
+          
+          <button id="ex" class="accent-alt" style="width:100%;justify-content:center;font-weight:700;">
+            💾 Render Full Storyboard (.webm)
+          </button>
+          <div id="stat" style="font-size:11px;color:var(--muted);font-family:'JetBrains Mono',monospace;text-align:center;">
+            Engine ready
+          </div>
+        </div>
+
+        
+        <!-- Render Backend Connection (High-Performance MP4) -->
+        <div class="card" style="border:1px solid rgba(0, 240, 255, 0.4);background:linear-gradient(180deg, #161c28 0%, #0d121c 100%);">
+          <div style="display:flex;justify-content:space-between;align-items:center;">
+            <label class="card-title" style="color:var(--accent);display:flex;align-items:center;gap:6px;">
+              <span>⚡ Render Backend Engine</span>
+              <span id="backend-status-badge" style="font-size:10px;padding:2px 6px;border-radius:4px;background:#334155;color:#94a3b8;">DISCONNECTED</span>
+            </label>
+          </div>
+          <div style="display:flex;gap:8px;margin-top:6px;">
+            <input type="text" id="backend-url" placeholder="https://mimic-ggt5.onrender.com" style="flex:1;font-size:12px;padding:8px;background:#0d1117;border:1px solid #30363d;border-radius:6px;color:#fff;">
+            <button id="backend-test-btn" style="font-size:11px;padding:6px 12px;">Ping</button>
+          </div>
+          <button id="backend-render-btn" class="primary" style="width:100%;margin-top:10px;background:linear-gradient(90deg, #00f0ff, #7000ff);font-weight:700;border:none;">
+            🚀 Render Production Video (Render.com MP4)
+          </button>
+          <div id="backend-progress" style="display:none;margin-top:8px;">
+            <div style="display:flex;justify-content:space-between;font-size:11px;color:var(--muted);font-family:'JetBrains Mono',monospace;">
+              <span id="backend-msg">Starting render...</span>
+              <span id="backend-pct">0%</span>
+            </div>
+            <div style="height:6px;background:#202838;border-radius:3px;overflow:hidden;margin-top:4px;">
+              <div id="backend-bar-fill" style="width:0%;height:100%;background:linear-gradient(90deg,#00f0ff,#7000ff);transition:width 0.2s;"></div>
+            </div>
+          </div>
+          <div id="backend-player-box" style="display:none;margin-top:12px;">
+            <video id="backend-video-player" controls style="width:100%;border-radius:8px;border:1px solid var(--accent);background:#000;"></video>
+            <a id="backend-download-link" href="#" download="mimic_render.mp4" style="display:block;text-align:center;margin-top:6px;color:var(--accent);font-size:12px;text-decoration:none;font-weight:bold;">⬇ Download MP4</a>
+          </div>
+        </div>
+
+        
+        <!-- Neural Voice & Soundtrack Engine -->
+        <div class="card" style="border:1px solid rgba(0, 240, 255, 0.4);background:linear-gradient(180deg, #161c28 0%, #0d121c 100%);">
+          <div style="display:flex;justify-content:space-between;align-items:center;">
+            <label class="card-title" style="color:var(--accent);">🎙 Neural Voiceover Model</label>
+            <button id="voice-test-btn" style="font-size:11px;padding:3px 8px;background:rgba(0,240,255,0.15);border:1px solid var(--accent);color:#fff;border-radius:4px;cursor:pointer;">🔊 Test Voice</button>
+          </div>
+          <select id="master-voice-select" style="margin-top:6px;width:100%;padding:8px;background:#0d1117;border:1px solid #30363d;border-radius:6px;color:#fff;font-size:12px;">
+            <option value="en-US-ChristopherNeural" selected>Christopher (US Documentary / Tech Authority) [Free/Built-in]</option>
+            <option value="en-US-GuyNeural">Guy (US Conversational Tech Creator) [Free/Built-in]</option>
+            <option value="en-US-JennyNeural">Jenny (US Crisp Modern Female) [Free/Built-in]</option>
+            <option value="en-GB-RyanNeural">Ryan (UK Narrative / Story) [Free/Built-in]</option>
+            <option value="en-US-AriaNeural">Aria (US Confident Dynamic Female) [Free/Built-in]</option>
+            <option value="eleven_adam">Adam (ElevenLabs Deep Narration) [Needs Key]</option>
+            <option value="eleven_rachel">Rachel (ElevenLabs Natural Female) [Needs Key]</option>
+          </select>
+          <div style="margin-top:8px;">
+            <div style="display:flex;justify-content:space-between;align-items:center;">
+              <span style="font-size:11px;color:var(--muted)">ElevenLabs API Key (Optional):</span>
+              <a href="https://elevenlabs.io" target="_blank" style="font-size:10px;color:var(--accent);text-decoration:none;">Get Key ↗</a>
+            </div>
+            <input type="password" id="eleven-key" placeholder="Paste xi-api-key for custom cloned voices" style="width:100%;margin-top:4px;padding:6px;font-size:11px;background:#0d1117;border:1px solid #30363d;border-radius:4px;color:#fff;box-sizing:border-box;">
+          </div>
+        </div>
+
+        <!-- Theme & Audio Style Settings -->
+        <div class="card">
+          <label class="card-title">Motion Style</label>
+          <div class="button-group" id="st">
+            <button data-s="neon" class="on">Neon</button>
+            <button data-s="chalk">Dark</button>
+            <button data-s="clean">SaaS</button>
+            <button data-s="retro">80s</button>
+            <button data-s="luxury">Gold</button>
+          </div>
+
+          <label class="card-title" style="margin-top:6px;">Soundtrack Beat</label>
+          <select id="music-select">
+            <option value="tension">Sub-bass Tension</option>
+            <option value="cyber">Cyber Arp (16th-note)</option>
+            <option value="lofi">Lo-Fi Pulse</option>
+            <option value="mute">Muted</option>
+          </select>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="sfx.js"></script>
+  <script src="metaphors.js"></script>
+  <script src="music.js"></script>
+  <script src="extractor.js"></script>
+  <script src="tts.js"></script>
+  <script src="videogen.js"></script>
+  <script src="engine.js"></script>
+  <script src="director.js"></script>
+
+  <script>
+    const $ = id => document.getElementById(id);
+    const ctx = $('cv').getContext('2d');
+    let currentStyle = 'neon', proj = null;
+
+    const setStyle = (k) => {
+      currentStyle = k;
+      document.querySelectorAll('#st button').forEach(x => x.classList.toggle('on', x.dataset.s === k));
+      if (proj) {
+        proj.style = k;
+        draw(ctx, proj, 0.8);
+      }
+    };
+    document.querySelectorAll('#st button').forEach(b => b.onclick = () => setStyle(b.dataset.s));
+    $('music-select').onchange = (e) => {
+      if (proj) proj.music = e.target.value;
+    };
+
+    // Render Scene Timeline Cards
+    function renderSceneCards() {
+      const cont = $('scenes-container');
+      cont.innerHTML = '';
+      if (!proj || !proj.scenes) return;
+
+      $('storyboard-meta').textContent = `${proj.scenes.length} Scenes · Total ${proj.total.toFixed(1)}s`;
+
+      proj.scenes.forEach((s, idx) => {
+        const card = document.createElement('div');
+        card.className = 'scene-card';
+        
+        card.innerHTML = `
+          <div class="scene-header">
+            <span>SCENE 0${idx + 1} (${s.dur.toFixed(1)}s)</span>
+            <button class="accent-alt dl-scene" style="font-size:11px;padding:3px 8px;">💾 Export Clip</button>
+          </div>
+
+          <!-- Script Narration -->
+          <textarea class="scene-say" rows="2">${s.say}</textarea>
+
+          <!-- Voiceover Actor & Timing -->
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+            <div>
+              <label style="font-size:11px;color:var(--muted);display:block;margin-bottom:3px;">Voice Actor</label>
+              <select class="scene-voice" style="width:100%;">
+                <option value="host-1" ${s.voiceId==='host-1'?'selected':''}>🎙️ Alex (Lead)</option>
+                <option value="expert-2" ${s.voiceId==='expert-2'?'selected':''}>⚡ Marcus (Fast)</option>
+                <option value="deep-3" ${s.voiceId==='deep-3'?'selected':''}>🎬 Morgan (Deep)</option>
+                <option value="tech-4" ${s.voiceId==='tech-4'?'selected':''}>💻 Cyber Narrator</option>
+              </select>
+            </div>
+            <div>
+              <label style="font-size:11px;color:var(--muted);display:block;margin-bottom:3px;">Speech Speed</label>
+              <input type="range" class="scene-rate" min="0.8" max="1.4" step="0.05" value="${s.voiceRate || 1.05}" style="width:100%;">
+            </div>
+          </div>
+
+          <!-- SFX Timeline Track -->
+          <div>
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;">
+              <label style="font-size:11px;color:var(--muted);">Sound Effects Track</label>
+              <button class="add-sfx" style="font-size:10px;padding:2px 6px;">+ Add SFX</button>
+            </div>
+            <div class="sfx-list" style="display:flex;gap:6px;flex-wrap:wrap;">
+              ${(s.sfxTracks || []).map((tr, ti) => `
+                <span class="tag">
+                  🎵 ${tr.sfx} (${tr.at.toFixed(1)}s)
+                  <b class="del-sfx" data-idx="${ti}" style="cursor:pointer;color:var(--accent-alt);margin-left:4px;">×</b>
+                </span>
+              `).join('')}
+            </div>
+          </div>
+
+          <!-- Live AI Video Footage Layer -->
+          <div style="border-top:1px solid rgba(255,255,255,0.06);padding-top:8px;">
+            <div style="display:flex;gap:8px;align-items:center;">
+              <button class="gen-footage" style="font-size:11px;">🎥 ${s.videoEl ? 'Regenerate Footage' : 'Generate AI Footage'}</button>
+              <span class="footage-status" style="font-size:11px;color:var(--muted);font-family:'JetBrains Mono',monospace;">
+                ${s.videoEl ? '✅ Background Attached' : 'Canvas Vector Only'}
+              </span>
+            </div>
+          </div>
+        `;
+
+        // Event listeners for scene editing
+        card.querySelector('.scene-say').onchange = (e) => {
+          s.say = e.target.value;
+          plan(proj);
+          renderSceneCards();
+        };
+
+        card.querySelector('.scene-voice').onchange = (e) => {
+          s.voiceId = e.target.value;
+        };
+
+        card.querySelector('.scene-rate').oninput = (e) => {
+          s.voiceRate = parseFloat(e.target.value);
+          plan(proj);
+          $('storyboard-meta').textContent = `${proj.scenes.length} Scenes · Total ${proj.total.toFixed(1)}s`;
+        };
+
+        // Add SFX
+        card.querySelector('.add-sfx').onclick = () => {
+          const sfxType = prompt('Select SFX: whoosh, creak, coin, clank, pop, type, ding, alarm, hit', 'whoosh');
+          if (sfxType && SFX[sfxType]) {
+            if (!s.sfxTracks) s.sfxTracks = [];
+            s.sfxTracks.push({ sfx: sfxType, at: 0.5, vol: 0.8 });
+            renderSceneCards();
+          }
+        };
+
+        // Delete SFX
+        card.querySelectorAll('.del-sfx').forEach(delBtn => {
+          delBtn.onclick = (e) => {
+            const ti = parseInt(e.target.dataset.idx);
+            s.sfxTracks.splice(ti, 1);
+            renderSceneCards();
+          };
+        });
+
+        // Generate AI Video Footage for Scene
+        card.querySelector('.gen-footage').onclick = async (e) => {
+          const btn = e.target;
+          btn.disabled = true;
+          const statusEl = card.querySelector('.footage-status');
+          statusEl.textContent = '⏳ Rendering footage...';
+          
+          try {
+            const footage = await VideoGen.generateSceneFootage(s.say, { duration: s.dur });
+            s.videoEl = footage.el;
+            statusEl.textContent = '✅ Footage attached';
+            btn.textContent = '🎥 Regenerate Footage';
+            draw(ctx, proj, s.t0 + 0.5);
+          } catch (err) {
+            statusEl.textContent = '❌ Generation failed';
+          } finally {
+            btn.disabled = false;
+          }
+        };
+
+        // Export Single Scene Clip
+        card.querySelector('.dl-scene').onclick = async () => {
+          $('stat').textContent = `Rendering Scene 0${idx+1} clip...`;
+          showProgress();
+          const result = await renderVideoPipeline(ctx, proj, {
+            sceneIdx: idx,
+            onProgress: updateProgress
+          });
+          hideProgress();
+          downloadBlob(result.blob, result.filename);
+          $('stat').textContent = `Downloaded ${result.filename}!`;
+        };
+
+        cont.appendChild(card);
+      });
+    }
+
+    function showProgress() {
+      $('p-bar').style.display = 'block';
+      $('p-fill').style.width = '0%';
+    }
+    function updateProgress(pct) {
+      $('p-fill').style.width = `${pct}%`;
+      $('stat').textContent = `Rendering pipeline: ${pct}%`;
+    }
+    function hideProgress() {
+      $('p-bar').style.display = 'none';
+    }
+
+    function downloadBlob(blob, filename) {
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      a.click();
+    }
+
+    // Direct and load project
+    $('g').onclick = async () => {
+      $('stat').textContent = 'Directing prompt into scenes...';
+      const scenePlan = await direct($('pr').value, currentStyle);
+      proj = plan(structuredClone(scenePlan));
+      renderSceneCards();
+      draw(ctx, proj, 0.5);
+      $('stat').textContent = 'Storyboard planned!';
+    };
+
+    // Playback
+    $('pl').onclick = () => {
+      if (!proj) return;
+      SFX.init();
+      play(ctx, proj);
+      $('stat').textContent = 'Playing preview with multi-voice narration & SFX tracks...';
+    };
+
+    $('st-btn').onclick = () => {
+      stop();
+      if (proj) draw(ctx, proj, 0);
+      $('stat').textContent = 'Stopped.';
+    };
+
+    // Full Storyboard Render Pipeline Export
+    $('ex').onclick = async () => {
+      if (!proj) return;
+      $('stat').textContent = 'Running full storyboard render pipeline...';
+      showProgress();
+      const result = await renderVideoPipeline(ctx, proj, {
+        onProgress: updateProgress
+      });
+      hideProgress();
+      downloadBlob(result.blob, result.filename);
+      $('stat').textContent = `Render complete! Saved ${result.filename}`;
+    };
+
+    // Presets
+    $('ex-hack').onclick = () => {
+      $('pr').value = 'A network port is like a front door to your server. When you leave port 80 open without a firewall, automated scanners breach your defenses in seconds. Now lock it down.';
+      $('g').click();
+    };
+    $('ex-tax').onclick = () => {
+      $('pr').value = 'Most founders never check their tax bill. Last year an entrepreneur paid $4,000,000 in tax. He found a legal loophole that cut it by 60%. Now he keeps the wealth.';
+      $('g').click();
+    };
+    $('ex-ai').onclick = () => {
+      $('pr').value = 'Neural networks process billions of parameters in milliseconds. When a model hallucinates, safety guardrails intercept the token stream immediately. Trust the algorithm.';
+      $('g').click();
+    };
+
+    // Initial load
+    $('g').click();
+  
+    // Render.com Backend Engine Handler
+    const backendUrlInput = $('backend-url');
+    const backendStatusBadge = $('backend-status-badge');
+    const backendTestBtn = $('backend-test-btn');
+    const backendRenderBtn = $('backend-render-btn');
+    const backendProgress = $('backend-progress');
+    const backendMsg = $('backend-msg');
+    const backendPct = $('backend-pct');
+    const backendBarFill = $('backend-bar-fill');
+    const backendPlayerBox = $('backend-player-box');
+    const backendVideoPlayer = $('backend-video-player');
+    const backendDownloadLink = $('backend-download-link');
+
+    // Load saved URL or default
+    const savedBackend = localStorage.getItem('mimic_backend_url') || 'https://mimic-ggt5.onrender.com';
+    backendUrlInput.value = savedBackend;
+
+    backendUrlInput.addEventListener('change', () => {
+      localStorage.setItem('mimic_backend_url', backendUrlInput.value.trim());
+    });
+
+    const checkBackendHealth = async () => {
+      const url = backendUrlInput.value.trim().replace(/\/+$/, '');
+      if (!url) return;
+      backendStatusBadge.textContent = 'CHECKING...';
+      backendStatusBadge.style.background = '#334155';
+      backendStatusBadge.style.color = '#94a3b8';
+      try {
+        const res = await fetch(`${url}/health`, { method: 'GET' });
+        if (res.ok) {
+          const data = await res.json();
+          backendStatusBadge.textContent = 'ONLINE (v' + (data.version || '2') + ')';
+          backendStatusBadge.style.background = 'rgba(16, 185, 129, 0.2)';
+          backendStatusBadge.style.color = '#10b981';
+          return true;
+        } else {
+          throw new Error('Status ' + res.status);
+        }
+      } catch (e) {
+        backendStatusBadge.textContent = 'OFFLINE';
+        backendStatusBadge.style.background = 'rgba(239, 68, 68, 0.2)';
+        backendStatusBadge.style.color = '#ef4444';
+        return false;
+      }
+    };
+
+    backendTestBtn.onclick = checkBackendHealth;
+
+    backendRenderBtn.onclick = async () => {
+      const url = backendUrlInput.value.trim().replace(/\/+$/, '');
+      if (!url) {
+        alert('Please enter your Render Backend URL first.');
+        return;
+      }
+      
+      localStorage.setItem('mimic_backend_url', url);
+      backendProgress.style.display = 'block';
+      backendPlayerBox.style.display = 'none';
+      backendMsg.textContent = 'Sending job to Render...';
+      backendPct.textContent = '0%';
+      backendBarFill.style.width = '5%';
+
+      try {
+        const payload = {
+          topic: $('pr').value.trim(),
+          voice: "en-US-ChristopherNeural",
+          accent_color: currentStyle === 'luxury' ? '#F59E0B' : (currentStyle === 'neon' ? '#00F0FF' : '#10B981'),
+          scenes: (proj && proj.scenes) ? proj.scenes.map(s => ({
+            id: s.id,
+            badge: s.badge || "BEAT",
+            title: s.title || "Scene",
+            narration: s.narration || s.title || "",
+            metaphor: s.metaphor || "terminal",
+            keyphrase: s.keyphrase || ""
+          })) : null
+        };
+
+        const res = await fetch(`${url}/api/generate`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+
+        if (!res.ok) {
+          throw new Error(`Server returned status ${res.status}`);
+        }
+
+        const data = await res.json();
+        const jobId = data.job_id;
+
+        // Poll job status
+        const pollInterval = setInterval(async () => {
+          try {
+            const pollRes = await fetch(`${url}/api/jobs/${jobId}`);
+            if (!pollRes.ok) return;
+            const jobData = await pollRes.json();
+
+            backendMsg.textContent = jobData.status_message || jobData.status;
+            backendPct.textContent = `${Math.round(jobData.progress)}%`;
+            backendBarFill.style.width = `${Math.min(100, Math.max(5, jobData.progress))}%`;
+
+            if (jobData.status === 'completed') {
+              clearInterval(pollInterval);
+              const downloadUrl = `${url}${jobData.download_url}`;
+              backendMsg.textContent = 'Render complete!';
+              backendBarFill.style.width = '100%';
+              backendPlayerBox.style.display = 'block';
+              backendVideoPlayer.src = downloadUrl;
+              backendDownloadLink.href = downloadUrl;
+              backendVideoPlayer.play();
+            } else if (jobData.status === 'failed') {
+              clearInterval(pollInterval);
+              backendMsg.textContent = 'Failed: ' + (jobData.error || 'Unknown error');
+              backendBarFill.style.background = '#ef4444';
+            }
+          } catch (pollErr) {
+            console.error('Polling error', pollErr);
+          }
+        }, 1500);
+
+      } catch (err) {
+        backendMsg.textContent = 'Error: ' + err.message;
+        backendBarFill.style.background = '#ef4444';
+      }
+    };
+
+
+    // Master Voice Selector & ElevenLabs Key Sync
+    const masterVoiceSelect = $('master-voice-select');
+    const voiceTestBtn = $('voice-test-btn');
+    const elevenKeyInput = $('eleven-key');
+
+    elevenKeyInput.value = localStorage.getItem('mimic_elevenlabs_key') || '';
+    elevenKeyInput.addEventListener('change', () => {
+      localStorage.setItem('mimic_elevenlabs_key', elevenKeyInput.value.trim());
+    });
+
+    voiceTestBtn.onclick = async () => {
+      voiceTestBtn.textContent = '⏳ Loading...';
+      const sampleText = "Welcome to Mimic Studio. We turn your concepts into viral vertical motion graphics.";
+      await playNeuralVoice(sampleText, masterVoiceSelect.value);
+      voiceTestBtn.textContent = '🔊 Test Voice';
+    };
+
+    // Update play preview to use real neural voice
+    const origPlayBtn = $('pl').onclick;
+    $('pl').onclick = async () => {
+      if (proj && proj.scenes && proj.scenes.length > 0) {
+        const firstNarration = proj.scenes[0].narration || proj.scenes[0].title;
+        playNeuralVoice(firstNarration, masterVoiceSelect.value);
+      }
+      if (origPlayBtn) origPlayBtn();
+    };
+
+</script>
+</body>
+</html>

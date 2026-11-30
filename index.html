@@ -213,7 +213,7 @@
     <header>
       <div class="brand-title">
         <span>⚡ MIMIC STUDIO</span>
-        <span class="badge">v3.0 Production</span>
+        <span class="badge" style="background:#10b981;color:#fff;">v3.1 Render Native</span>
       </div>
       <div style="display:flex;gap:12px;align-items:center;">
         <span style="font-size:12px;color:var(--muted)">Alleq2th/Mimic</span>
@@ -302,6 +302,31 @@
           <div id="backend-player-box" style="display:none;margin-top:12px;">
             <video id="backend-video-player" controls style="width:100%;border-radius:8px;border:1px solid var(--accent);background:#000;"></video>
             <a id="backend-download-link" href="#" download="mimic_render.mp4" style="display:block;text-align:center;margin-top:6px;color:var(--accent);font-size:12px;text-decoration:none;font-weight:bold;">⬇ Download MP4</a>
+          </div>
+        </div>
+
+        
+        <!-- Neural Voice & Soundtrack Engine -->
+        <div class="card" style="border:1px solid rgba(0, 240, 255, 0.4);background:linear-gradient(180deg, #161c28 0%, #0d121c 100%);">
+          <div style="display:flex;justify-content:space-between;align-items:center;">
+            <label class="card-title" style="color:var(--accent);">🎙 Neural Voiceover Model</label>
+            <button id="voice-test-btn" style="font-size:11px;padding:3px 8px;background:rgba(0,240,255,0.15);border:1px solid var(--accent);color:#fff;border-radius:4px;cursor:pointer;">🔊 Test Voice</button>
+          </div>
+          <select id="master-voice-select" style="margin-top:6px;width:100%;padding:8px;background:#0d1117;border:1px solid #30363d;border-radius:6px;color:#fff;font-size:12px;">
+            <option value="en-US-ChristopherNeural" selected>Christopher (US Documentary / Tech Authority) [Free/Built-in]</option>
+            <option value="en-US-GuyNeural">Guy (US Conversational Tech Creator) [Free/Built-in]</option>
+            <option value="en-US-JennyNeural">Jenny (US Crisp Modern Female) [Free/Built-in]</option>
+            <option value="en-GB-RyanNeural">Ryan (UK Narrative / Story) [Free/Built-in]</option>
+            <option value="en-US-AriaNeural">Aria (US Confident Dynamic Female) [Free/Built-in]</option>
+            <option value="eleven_adam">Adam (ElevenLabs Deep Narration) [Needs Key]</option>
+            <option value="eleven_rachel">Rachel (ElevenLabs Natural Female) [Needs Key]</option>
+          </select>
+          <div style="margin-top:8px;">
+            <div style="display:flex;justify-content:space-between;align-items:center;">
+              <span style="font-size:11px;color:var(--muted)">ElevenLabs API Key (Optional):</span>
+              <a href="https://elevenlabs.io" target="_blank" style="font-size:10px;color:var(--accent);text-decoration:none;">Get Key ↗</a>
+            </div>
+            <input type="password" id="eleven-key" placeholder="Paste xi-api-key for custom cloned voices" style="width:100%;margin-top:4px;padding:6px;font-size:11px;background:#0d1117;border:1px solid #30363d;border-radius:4px;color:#fff;box-sizing:border-box;">
           </div>
         </div>
 
@@ -691,6 +716,34 @@
         backendMsg.textContent = 'Error: ' + err.message;
         backendBarFill.style.background = '#ef4444';
       }
+    };
+
+
+    // Master Voice Selector & ElevenLabs Key Sync
+    const masterVoiceSelect = $('master-voice-select');
+    const voiceTestBtn = $('voice-test-btn');
+    const elevenKeyInput = $('eleven-key');
+
+    elevenKeyInput.value = localStorage.getItem('mimic_elevenlabs_key') || '';
+    elevenKeyInput.addEventListener('change', () => {
+      localStorage.setItem('mimic_elevenlabs_key', elevenKeyInput.value.trim());
+    });
+
+    voiceTestBtn.onclick = async () => {
+      voiceTestBtn.textContent = '⏳ Loading...';
+      const sampleText = "Welcome to Mimic Studio. We turn your concepts into viral vertical motion graphics.";
+      await playNeuralVoice(sampleText, masterVoiceSelect.value);
+      voiceTestBtn.textContent = '🔊 Test Voice';
+    };
+
+    // Update play preview to use real neural voice
+    const origPlayBtn = $('pl').onclick;
+    $('pl').onclick = async () => {
+      if (proj && proj.scenes && proj.scenes.length > 0) {
+        const firstNarration = proj.scenes[0].narration || proj.scenes[0].title;
+        playNeuralVoice(firstNarration, masterVoiceSelect.value);
+      }
+      if (origPlayBtn) origPlayBtn();
     };
 
 </script>

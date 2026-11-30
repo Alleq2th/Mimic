@@ -13,6 +13,7 @@ async def render_video_job(
     scenes: List[Dict[str, Any]] = None,
     voice: str = DEFAULT_VOICE,
     accent_hex: str = "#00F0FF",
+    elevenlabs_key: str = None,
     output_dir: str = "/app/outputs",
     progress_callback: Callable[[float, str], None] = None
 ) -> str:
@@ -43,7 +44,7 @@ async def render_video_job(
         for i, sc in enumerate(scenes):
             sc_audio = os.path.join(temp_dir, f"voice_{i}.mp3")
             text = sc.get("narration", sc.get("title", ""))
-            dur = await generate_speech_audio(text, sc_audio, voice=voice)
+            dur = await generate_speech_audio(text, sc_audio, voice=voice, elevenlabs_key=elevenlabs_key)
             # Ensure minimum duration for readability
             dur = max(4.0, dur)
             scene_audios.append(sc_audio)
