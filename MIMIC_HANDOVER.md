@@ -294,3 +294,42 @@ The incoming engineer should execute the following steps in sequence to launch a
   - `GET /api/analysis/jobs/{job_id}/keyframes/{filename}`: Enforces strict filename regex format validation (`^frame_[a-zA-Z0-9_\-]+\.png$`), job ID prefix matching, and verification against the job's registered Visual DNA scenes, completely preventing path traversal and cross-job asset leakage.
 - **Authentication Architecture Documentation**:
   - Documented explicitly across API modules and specifications that Mimic currently operates without an end-user authentication or session identity system. Endpoints enforce relational project boundaries but are explicitly designated as **not production multi-user secure** until an external or upstream authentication layer is integrated.
+
+---
+
+## 🎬 UPDATE: Task 03 AI Creative Director (Creative Intelligence & Production Planning)
+
+### 1. Overview & Architecture
+Task 03 upgrades Mimic's creative intelligence from a rudimentary 5-beat storyboard template and 8-keyword lookup table into an intelligent, multi-mode AI Creative Director. The system transforms unstructured user briefs or ingested reference video DNA into professional, renderer-independent video production plans.
+
+Key architectural pillars:
+- **Two Creation Modes**:
+  - **Mode A (Prompt-to-Video / Commercial Creation)**: Generates original, commercially viable motion graphics production plans from a creative brief (topic, objective, target audience, platform, duration, brand assets, CTA).
+  - **Mode B (Reference Video Reconstruction)**: Preserves the production techniques of a Task 02 Visual DNA profile (color palette relationships, typography hierarchy, visual density, pacing, camera movement, and audio rhythm) while generating 100% original content without copying protected creative expression or copyrighted footage.
+- **Direction-First Workflow**: Generates 2–3 meaningfully distinct creative directions (e.g., *Cinematic Product Commercial*, *Minimalist Edutainment Vector*, *High-Contrast Tech & SaaS Kinetic*, *Isometric System Deconstruction*) before locking into a production plan.
+- **Visual Metaphor Intelligence Engine**: Replaces hardcoded string maps with a semantic concept taxonomy spanning 10 high-value conceptual domains (finance, security, scaling, infrastructure, networks, partnerships, time pressure, precision hardware, AI cognition, developer tooling). Maps concepts to concrete physical visual objects with explainable rationale and motion choreography.
+- **Strict Timing & Speaking Pacing Calibration**: Automatically allocates per-scene durations that precisely sum to the user's requested target duration (within 0.05s). Calibrates voiceover script lengths against a realistic speaking rate (130–160 WPM).
+- **Brand Intelligence**: Infuses project brand colors and typography settings across scene lighting, typography accents, and foreground object properties.
+- **Zero Paid AI Requirement & Safe Provider Architecture**:
+  - Built on `CreativeGenerationProvider` with a primary `DeterministicCreativeProvider` that runs completely locally without external API keys or recurring subscription costs.
+  - Future LLMs are plugged in via `LLMCreativeProvider`, which performs strict Pydantic validation and transparently falls back to the deterministic engine on network failure, timeout, or schema mismatch.
+- **Quality & Validation Engine**:
+  - Validates hard structural constraints (durations, stable non-duplicate scene IDs, aspect ratios).
+  - Evaluates creative quality across 8 explainable dimensions: narrative coherence, hook strength, scene progression, visual relevance, metaphor quality, brand consistency, timing accuracy, and CTA relevance.
+- **Selective Scene Regeneration**: Allows users to regenerate or update an individual scene in place without disturbing surrounding scenes or breaking total plan timing.
+
+### 2. API Endpoints Reference
+| Method | Endpoint | Description |
+| :--- | :--- | :--- |
+| `POST` | `/api/creative/directions` | Generates 2–3 distinct creative directions for a standalone creative brief. |
+| `POST` | `/api/creative/plan` | Generates a full, validated production plan from brief + direction. |
+| `POST` | `/api/creative/evaluate` | Evaluates plan quality across 8 dimensions and returns rubric scores. |
+| `POST` | `/api/projects/{project_id}/creative/directions` | Generates creative directions inheriting project brand and Visual DNA. |
+| `POST` | `/api/projects/{project_id}/creative/plan` | Compiles and persists a full production plan in `ProjectModel.production_plan`. |
+| `GET` | `/api/projects/{project_id}/creative/plan` | Retrieves the saved production plan for a project. |
+| `PUT` | `/api/projects/{project_id}/creative/plan` | Updates the saved production plan with modified storyboard edits. |
+| `POST` | `/api/projects/{project_id}/creative/plan/scenes/{scene_id}/regenerate` | Selectively regenerates an individual scene while preserving the rest of the plan. |
+| `POST` | `/api/projects/{project_id}/creative/plan/evaluate` | Evaluates quality metrics for the project's current saved plan. |
+
+### 3. Rendering Compatibility
+The production plan structure is renderer-independent. While the creative plan describes rich 3D and Remotion capabilities for future engines, each scene maintains 100% backward compatibility with `LegacyPillowFFmpegAdapter` and the current Edge-TTS + Pillow + FFmpeg pipeline.

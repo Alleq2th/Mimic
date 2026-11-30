@@ -18,6 +18,10 @@ class CreativeDirectionSummary(BaseModel):
     tone: str = "authoritative_fast_paced"
     hook_strategy: str = "counter_intuitive"
     visual_style: str = "cyber_minimal_motion"
+    direction_id: Optional[str] = None
+    title: Optional[str] = None
+    concept: Optional[str] = None
+    why_it_fits: Optional[str] = None
 
 
 class ScriptBeat(BaseModel):
@@ -72,3 +76,16 @@ class ProductionPlanSchema(BaseModel):
     asset_references: List[AssetReference] = Field(default_factory=list)
     audio_instructions: AudioInstructions = Field(default_factory=AudioInstructions)
     rendering_settings: RenderingSettings = Field(default_factory=RenderingSettings)
+    
+    # Extended fields for Creative Director Task 03
+    creative_brief: Optional[Any] = Field(default=None, description="Original structured creative brief")
+    selected_direction: Optional[Any] = Field(default=None, description="Detailed selected creative direction")
+    creation_mode: str = Field(default="prompt_to_video", description="Mode A: prompt_to_video, Mode B: reference_reconstruction")
+    quality_report: Optional[Any] = Field(default=None, description="Quality validation and score report")
+    version: int = Field(default=1, ge=1, description="Plan revision number for version control")
+    target_duration_seconds: float = Field(default=30.0, description="Requested target duration in seconds")
+    actual_duration_seconds: float = Field(default=30.0, description="Actual sum of all scene durations")
+    provenance: Dict[str, str] = Field(
+        default_factory=lambda: {"provider": "deterministic_fallback", "engine": "mimic_creative_director_v3"},
+        description="Metadata documenting which provider and engine generated this plan"
+    )

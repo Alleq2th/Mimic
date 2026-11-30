@@ -7,6 +7,7 @@ from ..schemas.production_plan import (
 from ..schemas.scene import SceneSchema, SceneBackground, SceneObject, SceneTypography, SceneAudioCue
 from ..schemas.visual_dna import VisualDNAProfile
 from ..creative.director import CreativeDirector
+from ..creative.metaphor_engine import MetaphorEngine
 
 
 class ProductionPlanner:
@@ -25,16 +26,31 @@ class ProductionPlanner:
         plan_id = str(uuid.uuid4())
         raw_beats = scenes_input if scenes_input else CreativeDirector.generate_beat_sheet(topic)
 
+        # Inherit styling accents from Visual DNA if present
+        if dna_profile and hasattr(dna_profile, 'color_palette') and dna_profile.color_palette:
+            accent_color = dna_profile.color_palette.accent or accent_color
+
         storyboard: List[SceneSchema] = []
         script_beats: List[ScriptBeat] = []
         full_narration_parts = []
         scene_ids = []
 
+        current_time = 0.0
+
         for idx, item in enumerate(raw_beats):
             sc_id = str(item.get("id", idx + 1))
             title = item.get("title", f"Beat {idx+1}")
             narration = item.get("narration", "")
-            metaphor = item.get("metaphor") or CreativeDirector.detect_metaphor(narration + " " + title)
+            duration = float(item.get("duration", 6.0))
+            
+            # Select rich metaphor and legacy keyword
+            metaphor_detail = CreativeDirector.select_visual_metaphor(
+                text=narration + " " + title,
+                topic=topic,
+                narrative_beat="hook" if idx == 0 else ("cta" if idx == len(raw_beats) - 1 else "mechanism")
+            )
+            legacy_metaphor = item.get("metaphor") or MetaphorEngine.get_legacy_metaphor_keyword(metaphor_detail)
+
             badge = item.get("badge", f"CONCEPT {idx+1}")
             keyphrase = item.get("keyphrase", "")
 
@@ -51,19 +67,28 @@ class ProductionPlanner:
             scene = SceneSchema(
                 scene_id=sc_id,
                 index=idx,
-                duration=6.0,
+                duration=duration,
+                start_time=round(current_time, 2),
+                end_time=round(current_time + duration, 2),
+                purpose=f"Execute beat {idx+1} for {topic}",
+                narrative_beat="hook" if idx == 0 else ("call_to_action" if idx == len(raw_beats) - 1 else "core_concept"),
                 badge=badge,
                 title=title,
                 narration=narration,
                 keyphrase=keyphrase,
-                metaphor=metaphor,
+                metaphor=legacy_metaphor,
+                metaphor_detail=metaphor_detail,
                 background=SceneBackground(color_hex="#080B10", grid_overlay=True),
                 objects=[
                     SceneObject(
                         object_id=f"obj_{sc_id}",
                         type="metaphor",
-                        metaphor=metaphor,
-                        color_hex=accent_color
+                        metaphor=legacy_metaphor,
+                        color_hex=accent_color,
+                        properties={
+                            "detailed_object": metaphor_detail.visual_object,
+                            "concept": metaphor_detail.concept
+                        }
                     )
                 ],
                 typography=[
@@ -77,6 +102,9 @@ class ProductionPlanner:
                 ]
             )
             storyboard.append(scene)
+            current_time += duration
+
+        total_duration = sum(sc.duration for sc in storyboard)
 
         return ProductionPlanSchema(
             plan_id=plan_id,
@@ -93,5 +121,7 @@ class ProductionPlanner:
             storyboard=storyboard,
             scene_sequence=scene_ids,
             audio_instructions=AudioInstructions(voice_id=voice_id, bgm_track="ambient_synth_loop"),
-            rendering_settings=RenderingSettings(engine_type="legacy_pillow_ffmpeg")
+            rendering_settings=RenderingSettings(engine_type="legacy_pillow_ffmpeg"),
+            target_duration_seconds=round(total_duration, 2),
+            actual_duration_seconds=round(total_duration, 2)
         )

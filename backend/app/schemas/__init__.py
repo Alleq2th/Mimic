@@ -22,3 +22,7 @@ from .job import (
     JobCreate, JobResponse, JobErrorResponse,
     LegacySceneItem, LegacyGenerateRequest, LegacyPreviewVoiceRequest
 )
+from .creative import (
+    VisualMetaphorDetail, SceneMusicInstructions, CreativeDirection,
+    CreativeBrief, CreativeDirectionsResponse, PlanQualityScore, SceneRegenerateRequest
+)

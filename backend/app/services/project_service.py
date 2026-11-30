@@ -4,6 +4,7 @@ from typing import List, Optional
 from sqlalchemy.orm import Session
 from ..db.models.project import ProjectModel
 from ..schemas.project import ProjectCreate, ProjectUpdate, ProjectResponse, BrandConfig
+from ..schemas.production_plan import ProductionPlanSchema
 from ..intelligence.visual_dna import VisualDNAService
 from ..core.errors import NotFoundError
 
@@ -30,6 +31,12 @@ class ProjectService:
             brand_config=brand_obj
         )
 
+    def get_project_model(self, project_id: str) -> ProjectModel:
+        model = self.db.query(ProjectModel).filter(ProjectModel.id == project_id).first()
+        if not model:
+            raise NotFoundError(f"Project '{project_id}' not found", resource="Project")
+        return model
+
     def create_project(self, data: ProjectCreate) -> ProjectResponse:
         project_id = str(uuid.uuid4())
         brand_dict = data.brand_config.model_dump() if data.brand_config else BrandConfig().model_dump()
@@ -54,9 +61,7 @@ class ProjectService:
         return self._to_response(model)
 
     def get_project(self, project_id: str) -> ProjectResponse:
-        model = self.db.query(ProjectModel).filter(ProjectModel.id == project_id).first()
-        if not model:
-            raise NotFoundError(f"Project '{project_id}' not found", resource="Project")
+        model = self.get_project_model(project_id)
         return self._to_response(model)
 
     def list_projects(self, limit: int = 50, offset: int = 0) -> List[ProjectResponse]:
@@ -64,9 +69,7 @@ class ProjectService:
         return [self._to_response(m) for m in models]
 
     def update_project(self, project_id: str, data: ProjectUpdate) -> ProjectResponse:
-        model = self.db.query(ProjectModel).filter(ProjectModel.id == project_id).first()
-        if not model:
-            raise NotFoundError(f"Project '{project_id}' not found", resource="Project")
+        model = self.get_project_model(project_id)
 
         if data.name is not None:
             model.name = data.name
@@ -87,10 +90,24 @@ class ProjectService:
         return self._to_response(model)
 
     def delete_project(self, project_id: str) -> bool:
-        model = self.db.query(ProjectModel).filter(ProjectModel.id == project_id).first()
-        if not model:
-            raise NotFoundError(f"Project '{project_id}' not found", resource="Project")
+        model = self.get_project_model(project_id)
         self.db.delete(model)
         self.db.commit()
         logger.info(f"Deleted project {project_id}")
         return True
+
+    def save_production_plan(self, project_id: str, plan: ProductionPlanSchema) -> ProductionPlanSchema:
+        model = self.get_project_model(project_id)
+        model.production_plan = plan.model_dump(mode="json")
+        model.status = "planning"
+        self.db.commit()
+        self.db.refresh(model)
+        logger.info(f"Persisted production plan {plan.plan_id} for project {project_id}")
+        return plan
+
+    def get_production_plan(self, project_id: str) -> ProductionPlanSchema:
+        model = self.get_project_model(project_id)
+        raw_plan = model.production_plan
+        if not raw_plan:
+            raise NotFoundError(f"No production plan found for project '{project_id}'", resource="ProductionPlan")
+        return ProductionPlanSchema(**raw_plan)

@@ -1,5 +1,16 @@
-from typing import List, Dict, Any
+from typing import List, Dict, Any, Optional
+from .metaphor_engine import MetaphorEngine, METAPHOR_TAXONOMY
+from .providers.factory import get_creative_provider
+from ..schemas.creative import (
+    CreativeBrief, CreativeDirection, CreativeDirectionsResponse,
+    PlanQualityScore, SceneRegenerateRequest, VisualMetaphorDetail
+)
+from ..schemas.production_plan import ProductionPlanSchema
+from ..schemas.scene import SceneSchema
+from ..schemas.visual_dna import VisualDNAProfile
+from ..planning.validator import CreativePlanValidator
 
+# Preserved for 100% legacy backwards compatibility
 METAPHOR_MAP = {
     "door": ["door", "entry", "open", "pass", "entrance", "access", "login", "auth", "gateway"],
     "shield": ["firewall", "protect", "defense", "secure", "shield", "safe", "guard", "crypto"],
@@ -13,19 +24,26 @@ METAPHOR_MAP = {
 
 
 class CreativeDirector:
-    """Engine for metaphor discovery, beat sheet design and narrative pacing."""
+    """
+    AI Creative Director for Mimic.
+    Transforms user briefs and reference visual DNA into structured, renderer-independent video production plans.
+    Maintains 100% backward compatibility with legacy beat-sheet and keyword metaphor routines.
+    """
 
+    # --- Legacy Backwards Compatibility Methods ---
     @staticmethod
     def detect_metaphor(text: str) -> str:
+        """Legacy keyword detector preserved for backwards compatibility with existing pipelines."""
         text_lower = text.lower()
         for meta, keywords in METAPHOR_MAP.items():
             if any(kw in text_lower for kw in keywords):
                 return meta
-        return "terminal"
+        # Leverage expanded taxonomy if legacy didn't match
+        return MetaphorEngine.get_legacy_metaphor_keyword(text)
 
     @staticmethod
     def generate_beat_sheet(topic: str) -> List[Dict[str, Any]]:
-        """Generates a 5-beat viral educational narrative structure."""
+        """Legacy 5-beat viral educational narrative generator preserved for backwards compatibility."""
         return [
             {
                 "id": 1,
@@ -68,3 +86,92 @@ class CreativeDirector:
                 "keyphrase": "FOLLOW FOR DAY 2"
             }
         ]
+
+    # --- Task 03 AI Creative Director Capabilities ---
+
+    @classmethod
+    async def generate_creative_directions(
+        cls,
+        brief: CreativeBrief,
+        dna: Optional[VisualDNAProfile] = None
+    ) -> CreativeDirectionsResponse:
+        """Generates 2-3 meaningfully distinct creative directions tailored to the brief and mode."""
+        provider = get_creative_provider()
+        directions = await provider.generate_directions(brief, dna=dna)
+        recommended_id = directions[0].direction_id if directions else "dir_minimalist_edutainment_vector"
+
+        return CreativeDirectionsResponse(
+            brief_topic=brief.topic,
+            creation_mode=brief.creation_mode.value,
+            directions=directions,
+            recommended_direction_id=recommended_id,
+            provenance={
+                "provider": "deterministic_creative_engine",
+                "mode": brief.creation_mode.value,
+                "directions_count": str(len(directions))
+            }
+        )
+
+    @classmethod
+    async def create_production_plan(
+        cls,
+        brief: CreativeBrief,
+        direction: Optional[CreativeDirection] = None,
+        dna: Optional[VisualDNAProfile] = None,
+        project_id: Optional[str] = None
+    ) -> ProductionPlanSchema:
+        """
+        Creates a complete, validated video production plan.
+        If direction is not provided, generates directions and uses the recommended first direction.
+        """
+        provider = get_creative_provider()
+
+        if not direction:
+            directions = await provider.generate_directions(brief, dna=dna)
+            direction = directions[0]
+
+        plan = await provider.generate_production_plan(
+            brief=brief,
+            direction=direction,
+            dna=dna,
+            project_id=project_id
+        )
+
+        return plan
+
+    @classmethod
+    async def regenerate_individual_scene(
+        cls,
+        scene_id: str,
+        plan: ProductionPlanSchema,
+        request: SceneRegenerateRequest,
+        brief: Optional[CreativeBrief] = None
+    ) -> SceneSchema:
+        """Regenerates a single scene within an existing plan while preserving overall plan cohesion."""
+        provider = get_creative_provider()
+        updated_scene = await provider.regenerate_scene(
+            scene_id=scene_id,
+            plan=plan,
+            request=request,
+            brief=brief
+        )
+        return updated_scene
+
+    @classmethod
+    def evaluate_plan(
+        cls,
+        plan: ProductionPlanSchema,
+        brief: Optional[CreativeBrief] = None
+    ) -> PlanQualityScore:
+        """Evaluates quality, hook strength, metaphor quality, timing, and brand consistency."""
+        return CreativePlanValidator.evaluate_quality(plan, brief=brief)
+
+    @classmethod
+    def select_visual_metaphor(
+        cls,
+        text: str,
+        topic: Optional[str] = None,
+        narrative_beat: Optional[str] = None
+    ) -> VisualMetaphorDetail:
+        """Selects a concrete, explainable physical visual metaphor for a concept."""
+        return MetaphorEngine.select_metaphor(text=text, topic=topic, narrative_beat=narrative_beat)
