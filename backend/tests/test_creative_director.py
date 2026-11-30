@@ -323,3 +323,269 @@ def test_api_creative_endpoints_lifecycle():
     eval_data = eval_resp.json()
     assert eval_data["overall_score"] > 70.0
     assert eval_data["passed"] is True
+
+
+# --- Task 03.1 Creative Intelligence Correction Tests ---
+
+@pytest.mark.asyncio
+async def test_brief_differentiation_commercial_vs_explainer_vs_financial_vs_brand():
+    """
+    Verifies that changing brief topic, objective, audience, and CTA produces
+    meaningfully different scripts, scene content, and creative directions.
+    """
+    # 1. Product Commercial Brief
+    commercial_brief = CreativeBrief(
+        topic="Ergonomic Split Keyboard",
+        prompt="A split mechanical keyboard designed with thumb clusters and tenting for programmers with wrist strain.",
+        objective="product_launch",
+        target_audience="software engineers",
+        tone="professional",
+        call_to_action="Order your launch edition today",
+        creation_mode=ProductionMode.prompt_to_video
+    )
+    comm_dirs = await CreativeDirector.generate_creative_directions(commercial_brief)
+    comm_plan = await CreativeDirector.create_production_plan(commercial_brief, direction=comm_dirs.directions[0])
+
+    # 2. Educational Technology Explainer Brief
+    explainer_brief = CreativeBrief(
+        topic="Database Sharding Architecture",
+        prompt="Explaining horizontal partitioning, hash rings, and routing queries across database nodes without bottlenecks.",
+        objective="educational",
+        target_audience="backend architects",
+        tone="educational",
+        call_to_action="Save this system design guide",
+        creation_mode=ProductionMode.prompt_to_video
+    )
+    expl_dirs = await CreativeDirector.generate_creative_directions(explainer_brief)
+    expl_plan = await CreativeDirector.create_production_plan(explainer_brief, direction=expl_dirs.directions[0])
+
+    # 3. Financial Advertisement Brief
+    financial_brief = CreativeBrief(
+        topic="Portfolio Rebalancing Engine",
+        prompt="Automated portfolio rebalancing algorithm that controls asset drift and preserves target allocations.",
+        objective="lead_generation",
+        target_audience="high net worth investors",
+        tone="authoritative",
+        call_to_action="Schedule a private consultation with our advisors",
+        creation_mode=ProductionMode.prompt_to_video
+    )
+    fin_dirs = await CreativeDirector.generate_creative_directions(financial_brief)
+    fin_plan = await CreativeDirector.create_production_plan(financial_brief, direction=fin_dirs.directions[0])
+
+    # 4. Brand Awareness Campaign Brief
+    brand_brief = CreativeBrief(
+        topic="Zero-Trust Identity Infrastructure",
+        prompt="A manifesto on why perimeter security is obsolete and why every request must be cryptographically verified.",
+        objective="brand_awareness",
+        target_audience="enterprise security teams",
+        tone="cinematic",
+        call_to_action="Join the zero-trust community",
+        creation_mode=ProductionMode.prompt_to_video
+    )
+    brand_dirs = await CreativeDirector.generate_creative_directions(brand_brief)
+    brand_plan = await CreativeDirector.create_production_plan(brand_brief, direction=brand_dirs.directions[0])
+
+    # Verify Directions are Brief-Aware and Archetypally Distinct
+    assert any("commercial" in d.direction_id or "launch" in d.direction_id for d in comm_dirs.directions)
+    assert any("explainer" in d.direction_id or "architecture" in d.direction_id for d in expl_dirs.directions)
+    assert any("finance" in d.direction_id or "wealth" in d.direction_id for d in fin_dirs.directions)
+    assert any("brand" in d.direction_id or "manifesto" in d.direction_id for d in brand_dirs.directions)
+
+    # Verify Hooks are genuinely distinct and topic-relevant
+    assert "keyboard" in comm_plan.script.hook.lower() or "wrist" in comm_plan.script.hook.lower()
+    assert "database" in expl_plan.script.hook.lower() or "shard" in expl_plan.script.hook.lower()
+    assert "portfolio" in fin_plan.script.hook.lower() or "asset" in fin_plan.script.hook.lower()
+    assert "perimeter" in brand_plan.script.hook.lower() or "identity" in brand_plan.script.hook.lower() or "security" in brand_plan.script.hook.lower()
+
+    # Verify CTAs match the user brief's exact objective
+    assert "order" in comm_plan.script.cta.lower() or "launch" in comm_plan.script.cta.lower()
+    assert "guide" in expl_plan.script.cta.lower() or "design" in expl_plan.script.cta.lower()
+    assert "consultation" in fin_plan.script.cta.lower() or "advisor" in fin_plan.script.cta.lower()
+    assert "community" in brand_plan.script.cta.lower() or "zero-trust" in brand_plan.script.cta.lower()
+
+    # Verify scripts are not generic copies
+    assert comm_plan.script.full_narration != expl_plan.script.full_narration
+    assert expl_plan.script.full_narration != fin_plan.script.full_narration
+    assert fin_plan.script.full_narration != brand_plan.script.full_narration
+
+    # Verify metaphors within each plan do not repeat the exact same object
+    for plan in [comm_plan, expl_plan, fin_plan, brand_plan]:
+        objects = [sc.metaphor_detail.visual_object for sc in plan.storyboard if sc.metaphor_detail]
+        assert len(objects) == len(set(objects)), f"Detected duplicate metaphor object in plan: {objects}"
+
+
+@pytest.mark.asyncio
+async def test_reference_reconstruction_distinguishes_measured_dna_from_creative_interpretation():
+    """
+    Verifies that reference reconstruction directions clearly distinguish
+    measured Visual DNA characteristics from creative interpretations.
+    """
+    dna = VisualDNAService.create_default_profile(name="Measured Dark Minimalist")
+    dna.color_palette.primary = "#00FFCC"
+    dna.color_palette.accent = "#FF007F"
+    dna.audio_characteristics.pacing_wpm = 160
+    dna.scene_durations.average_scene_duration = 5.5
+
+    brief = CreativeBrief(
+        topic="Distributed Consensus Engines",
+        creation_mode=ProductionMode.reference_reconstruction,
+        reference_dna=dna,
+        target_duration_seconds=30.0
+    )
+
+    directions_resp = await CreativeDirector.generate_creative_directions(brief, dna=dna)
+    directions = directions_resp.directions
+    assert len(directions) >= 2
+
+    # Verify measured vs interpretation distinction in directions
+    baseline_dir = next((d for d in directions if "measured" in d.direction_id or "faithful" in d.direction_id), None)
+    assert baseline_dir is not None
+    assert "measured" in baseline_dir.title.lower() or "baseline" in baseline_dir.title.lower()
+    assert "dna" in baseline_dir.concept.lower() or "reference" in baseline_dir.concept.lower()
+    assert "dna" in baseline_dir.why_it_fits.lower() or "measured" in baseline_dir.why_it_fits.lower()
+
+    plan = await CreativeDirector.create_production_plan(brief, direction=baseline_dir, dna=dna)
+    assert plan.storyboard[0].lighting.key_light == "#00FFCC"
+
+
+@pytest.mark.asyncio
+async def test_weak_and_incomplete_briefs_handling():
+    """
+    Verifies that minimal and incomplete briefs generate coherent plans without crashing,
+    using appropriately cautious language without inventing capabilities.
+    """
+    # Bare minimum brief: only topic provided
+    minimal_brief = CreativeBrief(topic="Quantum Cryptography")
+    assert minimal_brief.objective == "educational"
+    assert minimal_brief.prompt is None
+    assert minimal_brief.prompt is None
+
+    directions_resp = await CreativeDirector.generate_creative_directions(minimal_brief)
+    assert len(directions_resp.directions) >= 2
+
+    plan = await CreativeDirector.create_production_plan(minimal_brief)
+    assert plan.plan_id.startswith("plan_")
+    assert len(plan.storyboard) >= 3
+
+    # Check that hook and narration are relevant to quantum cryptography
+    assert "cryptography" in plan.script.hook.lower() or "quantum" in plan.script.hook.lower()
+    assert not any(phrase in plan.script.full_narration.lower() for phrase in [
+        "zero fluff", "throughput multiplies", "error rates drop to zero"
+    ])
+
+    # Evaluate quality of plan generated from minimal brief
+    quality = CreativeDirector.evaluate_plan(plan, brief=minimal_brief)
+    assert quality.passed is True
+    assert quality.overall_score >= 70.0
+
+
+@pytest.mark.asyncio
+async def test_provider_transparency_and_provenance_integrity():
+    """
+    Verifies that provenance accurately identifies provider, determinism,
+    external call status, and fallback occurrence without false AI claims.
+    """
+    # 1. Deterministic Provider directly
+    det_provider = DeterministicCreativeProvider()
+    brief = CreativeBrief(topic="Cloud Cost Optimization")
+    det_plan = await det_provider.generate_production_plan(brief, (await det_provider.generate_directions(brief))[0])
+
+    assert det_plan.provenance["actual_provider_used"] == "deterministic_creative_provider"
+    assert det_plan.provenance["is_deterministic"] is True
+    assert det_plan.provenance["external_model_called"] is False
+    assert det_plan.provenance["fallback_occurred"] is False
+    assert "without external model calls" in det_plan.provenance["notes"]
+
+    # 2. LLM Adapter without active LLM
+    llm_adapter = LLMCreativeProvider()
+    llm_plan = await llm_adapter.generate_production_plan(brief, (await llm_adapter.generate_directions(brief))[0])
+
+    assert llm_plan.provenance["adapter"] == "llm_creative_adapter"
+    assert llm_plan.provenance["actual_provider_used"] == "deterministic_creative_provider"
+    assert llm_plan.provenance["is_deterministic"] is True
+    assert llm_plan.provenance["external_model_called"] is False
+    assert llm_plan.provenance["fallback_occurred"] is False
+
+    # 3. CreativeDirectionsResponse Provenance
+    dir_resp = await CreativeDirector.generate_creative_directions(brief)
+    assert dir_resp.provenance["actual_provider_used"] == "deterministic_creative_provider"
+    assert dir_resp.provenance["is_deterministic"] is True
+    assert dir_resp.provenance["external_model_called"] is False
+
+
+@pytest.mark.asyncio
+async def test_quality_evaluation_penalizes_creative_defects():
+    """
+    Verifies that the validator's eight-dimension scoring rubric penalizes:
+    - Generic narration
+    - Repeated scene metaphors
+    - Unsupported factual claims
+    - CTA mismatches
+    """
+    brief = CreativeBrief(
+        topic="High Frequency Trading",
+        call_to_action="Join the algorithmic trading discord"
+    )
+    clean_plan = await CreativeDirector.create_production_plan(brief)
+    clean_score = CreativeDirector.evaluate_plan(clean_plan, brief=brief)
+    assert clean_score.overall_score >= 80.0
+
+    # Defect 1: Generic hook and unsupported factual claims
+    defective_plan = clean_plan.model_copy(deep=True)
+    defective_plan.script.hook = "Here is how you actually master High Frequency Trading starting from zero with zero fluff."
+    defective_plan.storyboard[0].narration = defective_plan.script.hook
+    defective_plan.storyboard[1].narration = "Our engine guarantees 100% uptime, throughput multiplies by 10x, and error rates drop to zero."
+    defective_plan.script.full_narration = " ".join([sc.narration for sc in defective_plan.storyboard])
+
+    hook_penalized_score = CreativeDirector.evaluate_plan(defective_plan, brief=brief)
+    assert hook_penalized_score.scores["hook_strength"] < clean_score.scores["hook_strength"]
+    assert hook_penalized_score.scores["narrative_coherence"] < clean_score.scores["narrative_coherence"]
+    assert any("generic" in w.lower() for w in hook_penalized_score.warnings)
+    assert any("unsupported" in w.lower() or "guarantee" in w.lower() for w in hook_penalized_score.warnings)
+
+    # Defect 2: Repeated metaphors across all scenes
+    repeated_meta_plan = clean_plan.model_copy(deep=True)
+    for sc in repeated_meta_plan.storyboard:
+        sc.metaphor = "coins"
+        if sc.metaphor_detail:
+            sc.metaphor_detail.visual_object = "golden_coin_stack"
+
+    meta_penalized_score = CreativeDirector.evaluate_plan(repeated_meta_plan, brief=brief)
+    assert meta_penalized_score.scores["metaphor_quality"] < clean_score.scores["metaphor_quality"]
+    assert any("repetition" in w.lower() or "repeated" in w.lower() or "variety" in w.lower() for w in meta_penalized_score.warnings)
+
+    # Defect 3: CTA mismatch
+    cta_mismatched_plan = clean_plan.model_copy(deep=True)
+    cta_mismatched_plan.script.cta = "Buy some unrelated sneakers right now"
+    cta_mismatched_plan.storyboard[-1].narration = "Buy some unrelated sneakers right now. Click here."
+
+    cta_penalized_score = CreativeDirector.evaluate_plan(cta_mismatched_plan, brief=brief)
+    assert cta_penalized_score.scores["cta_relevance"] < clean_score.scores["cta_relevance"]
+    assert any("call-to-action" in w.lower() or "cta" in w.lower() for w in cta_penalized_score.warnings)
+
+
+def test_metaphor_contextual_selection_and_repetition_avoidance():
+    """
+    Verifies that MetaphorEngine selects contextually grounded physical objects,
+    explains their rationale, and avoids repeating previously used objects.
+    """
+    # 1. Billing context
+    billing_meta = MetaphorEngine.select_metaphor(
+        text="Managing recurring subscription revenue and payment reconciliation",
+        topic="Billing Pipeline",
+        narrative_beat="hook"
+    )
+    assert billing_meta.concept == "Money And Finance"
+    assert billing_meta.visual_object in ["stacked_gold_bars_and_physical_cash", "golden_coin_stack", "vault_door", "credit_card_chip", "price_tag", "shopping_cart"]
+    assert len(billing_meta.rationale) > 10
+
+    # 2. Avoid repetition when selecting next scene's metaphor
+    used = [billing_meta.visual_object]
+    second_meta = MetaphorEngine.select_metaphor(
+        text="Synchronizing transaction ledgers and processing checkout events",
+        topic="Billing Pipeline",
+        narrative_beat="core_mechanism",
+        previously_used_objects=used
+    )
+    assert second_meta.visual_object != billing_meta.visual_object
+    assert second_meta.visual_object not in used

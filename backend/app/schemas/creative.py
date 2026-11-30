@@ -82,7 +82,7 @@ class CreativeDirectionsResponse(BaseModel):
     creation_mode: str
     directions: List[CreativeDirection] = Field(..., min_length=2, max_length=4)
     recommended_direction_id: str
-    provenance: Dict[str, str] = Field(default_factory=dict)
+    provenance: Dict[str, Any] = Field(default_factory=dict)
 
 
 class PlanQualityScore(BaseModel):

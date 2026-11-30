@@ -85,7 +85,7 @@ class ProductionPlanSchema(BaseModel):
     version: int = Field(default=1, ge=1, description="Plan revision number for version control")
     target_duration_seconds: float = Field(default=30.0, description="Requested target duration in seconds")
     actual_duration_seconds: float = Field(default=30.0, description="Actual sum of all scene durations")
-    provenance: Dict[str, str] = Field(
+    provenance: Dict[str, Any] = Field(
         default_factory=lambda: {"provider": "deterministic_fallback", "engine": "mimic_creative_director_v3"},
         description="Metadata documenting which provider and engine generated this plan"
     )

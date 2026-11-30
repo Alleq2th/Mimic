@@ -236,6 +236,13 @@ METAPHOR_TAXONOMY: Dict[str, Dict[str, Any]] = {
                 "description": "Dark acrylic floating code terminal window featuring syntax-highlighted commands and pulsing command cursor.",
                 "rationale": "The developer terminal is the sacred workspace of software builders, establishing instant technical credibility.",
                 "animation": "Rapid typewriter character generation; execution command triggers green compilation success checkmark."
+            },
+            {
+                "name": "modular_logic_gate_pathways",
+                "legacy_fallback": "chains",
+                "description": "Interconnected physical logic circuit pathways and geometric bus conduits executing algorithmic flow in lockstep.",
+                "rationale": "Hardware-style logic gates and modular conduits ground complex algorithmic flows in tangible physical pathways.",
+                "animation": "Sequential pulse of luminescent energy traveling through circuit junctions, unlocking adjacent modules."
             }
         ]
     }
@@ -243,73 +250,103 @@ METAPHOR_TAXONOMY: Dict[str, Dict[str, Any]] = {
 
 
 class MetaphorEngine:
-    """Intelligent semantic visual metaphor selector matching abstract ideas to concrete physical representations."""
+    """
+    Contextual taxonomic visual metaphor selector matching abstract ideas to concrete physical representations.
+    Employs structured domain taxonomies, narrative beat alignment, ambiguity filtering,
+    and repetition prevention across scene sequences without paid external APIs or unverified claims.
+    """
 
     @classmethod
     def select_metaphor(
         cls,
         text: str,
         topic: Optional[str] = None,
-        narrative_beat: Optional[str] = None
+        narrative_beat: Optional[str] = None,
+        previously_used_objects: Optional[List[str]] = None
     ) -> VisualMetaphorDetail:
         """
         Analyzes the combined text, topic, and narrative beat to select the most impactful
-        concrete visual metaphor with explainable rationale and motion choreography.
+        concrete visual metaphor with explainable rationale, motion choreography, and repetition avoidance.
         """
-        combined = f"{topic or ''} {text} {narrative_beat or ''}".lower()
-        
-        best_domain: Optional[str] = None
-        highest_score = 0
-        matched_keywords: List[str] = []
+        used = set(previously_used_objects or [])
+        topic_str = (topic or "").lower()
+        text_str = text.lower()
+        beat_str = (narrative_beat or "").lower()
+
+        domain_scores: Dict[str, float] = {}
 
         for domain, data in METAPHOR_TAXONOMY.items():
-            score = 0
-            curr_matched = []
+            score = 0.0
             for kw in data["keywords"]:
-                # Check for word boundary matches
                 pattern = r'\b' + re.escape(kw) + r'\b'
-                matches = len(re.findall(pattern, combined))
-                if matches > 0:
-                    score += matches * (2 if len(kw) > 5 else 1)
-                    curr_matched.append(kw)
-            
-            if score > highest_score:
-                highest_score = score
-                best_domain = domain
-                matched_keywords = curr_matched
+                topic_hits = len(re.findall(pattern, topic_str))
+                text_hits = len(re.findall(pattern, text_str))
+                if topic_hits > 0:
+                    score += topic_hits * 3.0
+                if text_hits > 0:
+                    # Contextual ambiguity guards
+                    if kw == "free" and not any(w in text_str for w in ["trial", "tier", "subscription", "pricing", "money", "cost", "dollar"]):
+                        continue
+                    if kw == "open" and not any(w in text_str for w in ["door", "access", "gate", "port", "entry", "barrier"]):
+                        continue
+                    if kw == "lock" and any(w in text_str for w in ["lock-in", "vendor lock"]):
+                        continue
+                    score += text_hits * (2.0 if len(kw) > 5 else 1.0)
+            domain_scores[domain] = score
 
-        # Default fallback domain based on narrative beat or technical default
-        if not best_domain or highest_score == 0:
-            if narrative_beat == "hook":
-                best_domain = "time_urgency_and_speed"
-            elif narrative_beat == "problem_statement":
-                best_domain = "security_and_privacy"
-            elif narrative_beat in ("core_mechanism", "solution"):
-                best_domain = "infrastructure_and_cloud"
-            elif narrative_beat == "proof_point":
-                best_domain = "growth_and_scaling"
-            elif narrative_beat == "call_to_action":
-                best_domain = "business_and_connection"
-            else:
-                best_domain = "infrastructure_and_cloud"
+        # Narrative beat contextual affinity (acts as tie-breaker when keyword scores are close)
+        if beat_str == "hook":
+            domain_scores["time_urgency_and_speed"] = domain_scores.get("time_urgency_and_speed", 0.0) + 1.2
+        elif beat_str in ("problem_statement", "friction"):
+            domain_scores["security_and_privacy"] = domain_scores.get("security_and_privacy", 0.0) + 1.2
+        elif beat_str in ("core_mechanism", "solution"):
+            domain_scores["infrastructure_and_cloud"] = domain_scores.get("infrastructure_and_cloud", 0.0) + 1.2
+            domain_scores["coding_and_engineering"] = domain_scores.get("coding_and_engineering", 0.0) + 1.2
+        elif beat_str in ("proof_point", "benefit"):
+            domain_scores["growth_and_scaling"] = domain_scores.get("growth_and_scaling", 0.0) + 1.2
+            domain_scores["product_quality_and_precision"] = domain_scores.get("product_quality_and_precision", 0.0) + 1.2
+        elif beat_str in ("call_to_action", "cta"):
+            domain_scores["business_and_connection"] = domain_scores.get("business_and_connection", 0.0) + 1.2
 
-        domain_data = METAPHOR_TAXONOMY[best_domain]
-        # Choose primary or secondary object depending on narrative beat
-        objs = domain_data["objects"]
-        selected_obj = objs[0]
-        if len(objs) > 1 and narrative_beat in ("proof_point", "problem_statement"):
-            selected_obj = objs[1]
+        sorted_domains = sorted(domain_scores.items(), key=lambda x: x[1], reverse=True)
 
-        confidence = min(0.98, 0.70 + (highest_score * 0.05)) if highest_score > 0 else 0.75
-        concept_name = best_domain.replace("_", " ").title()
+        selected_domain = sorted_domains[0][0]
+        selected_obj = None
+
+        # Repetition avoidance: select an object not in previously_used_objects
+        for dom, sc in sorted_domains:
+            dom_objs = METAPHOR_TAXONOMY[dom]["objects"]
+            for obj in dom_objs:
+                if obj["name"] not in used:
+                    selected_domain = dom
+                    selected_obj = obj
+                    break
+            if selected_obj:
+                break
+
+        # Fallback if all candidate objects have already been used
+        if not selected_obj:
+            selected_domain = sorted_domains[0][0]
+            selected_obj = METAPHOR_TAXONOMY[selected_domain]["objects"][0]
+
+        concept_name = selected_domain.replace("_", " ").title()
+        subject_ctx = topic or "the subject"
+        beat_ctx = narrative_beat or "this scene"
+        rationale = (
+            f"{selected_obj['rationale']} In {beat_ctx}, this physical object anchors '{subject_ctx}', "
+            f"concretely visualizing {concept_name.lower()}."
+        )
+
+        top_score = domain_scores.get(selected_domain, 0.0)
+        confidence = min(0.95, max(0.70, 0.70 + (top_score * 0.03)))
 
         return VisualMetaphorDetail(
             concept=concept_name,
             visual_object=selected_obj["name"],
-            rationale=selected_obj["rationale"],
+            rationale=rationale,
             suggested_animation=selected_obj["animation"],
             confidence=confidence,
-            renderer_notes=f"Legacy Pillow renders as '{selected_obj['legacy_fallback']}'; full 3D/Remotion shader renders as '{selected_obj['name']}'."
+            renderer_notes=f"Legacy Pillow renders as '{selected_obj['legacy_fallback']}'; full 3D/shader renders as '{selected_obj['name']}'."
         )
 
     @classmethod
@@ -325,7 +362,6 @@ class MetaphorEngine:
                 for obj in domain_data["objects"]:
                     if obj["name"] == obj_name:
                         return obj["legacy_fallback"]
-            # Fallback to concept keyword search
             text_to_search = f"{metaphor_detail_or_text.concept} {metaphor_detail_or_text.visual_object}"
         else:
             text_to_search = str(metaphor_detail_or_text or "")
