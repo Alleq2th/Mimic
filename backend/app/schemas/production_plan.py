@@ -89,3 +89,4 @@ class ProductionPlanSchema(BaseModel):
         default_factory=lambda: {"provider": "deterministic_fallback", "engine": "mimic_creative_director_v3"},
         description="Metadata documenting which provider and engine generated this plan"
     )
+    claims: List[Any] = Field(default_factory=list, description="Aggregated factual claim provenance across all scenes")

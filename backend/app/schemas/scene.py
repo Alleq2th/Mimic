@@ -96,3 +96,4 @@ class SceneSchema(BaseModel):
     required_assets: List[str] = Field(default_factory=list, description="IDs or URLs of required external media assets")
     visual_references: List[str] = Field(default_factory=list, description="Descriptive visual reference notes or style prompts")
     style_instructions: Optional[str] = Field(default=None, description="Specific rendering and layout instructions for future renderers")
+    claims: List[Any] = Field(default_factory=list, description="Traceable factual claim provenance for this scene")

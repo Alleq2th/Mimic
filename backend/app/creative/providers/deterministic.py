@@ -4,7 +4,8 @@ import uuid
 from typing import List, Dict, Any, Optional
 from .base import CreativeGenerationProvider
 from ...schemas.creative import (
-    CreativeBrief, CreativeDirection, SceneRegenerateRequest, VisualMetaphorDetail
+    CreativeBrief, CreativeDirection, SceneRegenerateRequest, VisualMetaphorDetail,
+    ClaimMetadata, ClaimCategory, ClaimSourceType, ClaimVerificationStatus
 )
 from ...schemas.production_plan import (
     ProductionPlanSchema, ProjectSettingsSummary, CreativeDirectionSummary,
@@ -416,63 +417,85 @@ class DeterministicCreativeProvider(CreativeGenerationProvider):
         cta_text = brief.call_to_action or "Learn more"
 
         domain = self._detect_domain(topic, prompt_text)
-        features = self._extract_prompt_features(prompt_text)
-        feature_note = f" with {features[0]}" if features else ""
-        feature_note_2 = f" Built with {features[1]}." if len(features) > 1 else ""
+        explicit_feats = list(getattr(brief, "explicit_features", []) or [])
+        extracted_feats = self._extract_prompt_features(prompt_text)
+        all_features = explicit_feats + [f for f in extracted_feats if f not in explicit_feats]
+        feature_note = f" with {all_features[0]}" if all_features else ""
+        feature_note_2 = f" Built with {all_features[1]}." if len(all_features) > 1 else ""
 
         # Compose domain-specific, brief-aware narrative beats
         domain_narratives = {
             "billing_fintech_saas": {
-                "hook": (f"For {audience}, managing recurring invoices and tracking failed subscription payments steals hours that belong in product.", "REVENUE FRICTION", f"The {topic} Challenge"),
-                "problem": ("Disconnected billing workflows create silent transaction failures and manual spreadsheet reconciliation headaches.", "MANUAL FRICTION", "The Reconciliation Drain"),
-                "mechanism": (f"{topic} automates the billing lifecycle{feature_note}, synchronizing payment webhooks and tax-compliant receipts.", "CORE ENGINE", "Automated Billing Pipeline"),
-                "proof": ("Automating your invoicing workflow helps eliminate manual bookkeeping and stabilize operational cash flow.", "PREDICTABLE FLOW", "Operational Predictability"),
-                "cta": (f"{cta_text}. Set up your automated billing pipeline today and streamline your operations.", "GET STARTED", "Start Today")
+                "hook": (f"For {audience}, tracking irregular payments and managing invoices manually steals hours that belong in product development.", "REVENUE WORKFLOW", f"Managing {topic}"),
+                "problem": ("Disconnected billing workflows and manual spreadsheet tracking make it easy for receivables to slip through the cracks.", "WORKFLOW FRICTION", "Invoicing Friction"),
+                "mechanism": (f"{topic} organizes the billing lifecycle{feature_note}, consolidating invoice tracking and payment requests into a unified workspace.", "CORE ENGINE", "Centralized Invoicing Pipeline"),
+                "proof": ("Centralizing your invoicing workflow helps reduce manual reconciliation friction and clarify receivables status.", "CLEAR STATUS", "Operational Predictability"),
+                "cta": (f"{cta_text}. Organize your billing workflow today.", "GET STARTED", "Start Today")
             },
             "database_storage_systems": {
-                "hook": (f"When database workloads hit hardware limits, naive table splitting often triggers complex multi-shard latency spikes for {audience}.", "SYSTEM BOTTLENECK", f"Scaling {topic}"),
-                "problem": ("Centralized primary nodes become severe bottlenecks when concurrent read-write transactions saturate connection pools.", "CONCURRENCY CEILING", "Connection Pool Exhaustion"),
-                "mechanism": (f"{topic} distributes datasets across independent storage nodes{feature_note}, using deterministic hash rings to route queries without contention.", "DATA ARCHITECTURE", "Deterministic Partitioning"),
-                "proof": ("Under sustained concurrent load, horizontal partitioning isolates hotspots and maintains predictable query response times.", "SYSTEM INTEGRITY", "Predictable Latency Curves"),
-                "cta": (f"{cta_text}. Review these system design principles for your next architectural review.", "SYSTEM GUIDE", "Save Architecture Guide")
+                "hook": (f"When database workloads expand, central database storage nodes can experience severe connection saturation for {audience}.", "SYSTEM CAPACITY", f"Scaling {topic}"),
+                "problem": ("Single-node database architectures struggle when concurrent read and write operations compete for fixed connection pools.", "CONCURRENCY CEILING", "Connection Pool Saturation"),
+                "mechanism": (f"{topic} partitions data across independent storage nodes{feature_note}, distributing read and write operations across the cluster.", "DATA ARCHITECTURE", "Horizontal Partitioning"),
+                "proof": ("Horizontal data distribution isolates query hotspots and helps distributed clusters handle expanding data volumes.", "SYSTEM BALANCE", "Balanced Workload"),
+                "cta": (f"{cta_text}. Explore horizontal data architecture patterns today.", "SYSTEM GUIDE", "Architecture Guide")
             },
             "hardware_electronics_physical": {
-                "hook": (f"Long hours on standard flat keyboards force wrists into unnatural pronation, leading to forearm strain and daily discomfort for {audience}.", "WORKPLACE STRAIN", f"The Ergonomics of {topic}"),
-                "problem": ("Traditional staggered keys require continuous finger stretching and repetitive tendon stress during intense typing sessions.", "PHYSICAL DEFICIT", "Repetitive Strain Fatigue"),
-                "mechanism": (f"{topic} features an ergonomic split layout{feature_note}, allowing forearms to rest in their natural neutral alignment.", "ERGONOMIC DESIGN", "Neutral Angle Geometry"),
-                "proof": ("Typing in a relaxed neutral posture promotes healthier hand alignment and allows sustained focus without joint distraction.", "DAILY COMFORT", "Sustained Typing Ease"),
-                "cta": (f"{cta_text}. Upgrade your daily workspace setup with {topic} today.", "UPGRADE SETUP", "Order Launch Edition")
+                "hook": (f"For {audience}, sustained typing on flat keyboards forces unnatural wrist pronation, leading to forearm strain during daily work.", "WORKPLACE ERGONOMICS", f"The Design of {topic}"),
+                "problem": ("Fixed, unnatural physical angles force repetitive tendon stress during long daily work sessions.", "PHYSICAL STRAIN", "Repetitive Strain Friction"),
+                "mechanism": (f"{topic} is built around supportive physical ergonomics{feature_note}, encouraging neutral joint alignment during extended use.", "ERGONOMIC DESIGN", "Neutral Geometry"),
+                "proof": ("Working in a neutral posture helps minimize physical fatigue and supports comfortable, sustained daily focus.", "DAILY COMFORT", "Sustained Typing Ease"),
+                "cta": (f"{cta_text}. Upgrade your daily workspace setup with {topic} today.", "UPGRADE SETUP", "Order Setup")
             },
             "finance_investing_trading": {
-                "hook": (f"Over time, market price fluctuations subtly distort asset allocations, exposing investment portfolios to uncalculated downside risk for {audience}.", "PORTFOLIO DRIFT", f"Managing {topic}"),
-                "problem": ("Manual rebalancing often leads to emotional hesitation, mistimed trades, and friction from transaction fees and taxes.", "EMOTIONAL DRAG", "The Cost of Manual Timing"),
-                "mechanism": (f"{topic} continuously monitors portfolio asset weights{feature_note}, systematically executing disciplined rebalancing when drift thresholds trigger.", "DISCIPLINED ENGINE", "Threshold corridor rebalancing"),
-                "proof": ("A systematic rules-based methodology enforces discipline across volatile cycles and helps preserve capital objectives.", "CAPITAL PRESERVATION", "Controlled Risk Exposure"),
-                "cta": (f"{cta_text}. Review your portfolio risk parameters with our specialists today.", "PORTFOLIO REVIEW", "Consult Specialists")
+                "hook": (f"Over time, shifting market prices distort portfolio balances, exposing asset allocations to uncalculated drift for {audience}.", "PORTFOLIO DRIFT", f"Managing {topic}"),
+                "problem": ("Without consistent oversight, emotional market timing and manual trades often drift portfolios away from strategic targets.", "EMOTIONAL DRAG", "The Cost of Manual Timing"),
+                "mechanism": (f"{topic} provides structured portfolio analysis tools{feature_note}, tracking asset allocation against defined risk parameters.", "DISCIPLINED ENGINE", "Rules-Based Allocation"),
+                "proof": ("Adopting a disciplined rules-based framework helps maintain consistency across market cycles without emotional guesswork.", "PORTFOLIO DISCIPLINE", "Disciplined Oversight"),
+                "cta": (f"{cta_text}. Review structured portfolio allocation frameworks today.", "PORTFOLIO REVIEW", "Review Strategy")
             },
             "devops_infrastructure_cloud": {
-                "hook": (f"As microservices multiply, manual deployment scripts create unpredictable production downtime and configuration drift for {audience}.", "DEPLOYMENT RISK", f"Modernizing {topic}"),
-                "problem": ("Fragile release pipelines break under rapid iteration, leaving engineering teams to troubleshoot runtime failures under pressure.", "RELEASE FRICTION", "Pipeline Instability"),
-                "mechanism": (f"{topic} automates deployment pipelines{feature_note}, provisioning declarative cloud resources with reproducible state checks.", "INFRASTRUCTURE CODE", "Declarative Automation"),
-                "proof": ("Standardizing your release pipeline reduces deployment friction and enables teams to ship updates with confidence.", "OPERATIONAL UPTIME", "Repeatable Deployments"),
-                "cta": (f"{cta_text}. Standardize your deployment infrastructure today.", "DEPLOY TODAY", "Automate Releases")
+                "hook": (f"For engineering teams, deploying complex distributed services through ad-hoc procedures introduces configuration drift for {audience}.", "RELEASE FRICTION", f"Modernizing {topic}"),
+                "problem": ("Unstandardized deployment steps make releases stressful and leave teams troubleshooting preventable environment inconsistencies.", "PIPELINE FRICTION", "Environment Drift"),
+                "mechanism": (f"{topic} structures deployment workflows{feature_note}, coordinating release sequences into a consistent automated pipeline.", "DEPLOYMENT ENGINE", "Automated Release Pipeline"),
+                "proof": ("Standardizing routine release sequences reduces deployment friction and helps engineering teams ship updates with greater consistency.", "RELEASE CONSISTENCY", "Repeatable Releases"),
+                "cta": (f"{cta_text}. Standardize your deployment workflows today.", "DEPLOY TODAY", "Automate Releases")
             },
             "security_auth_privacy": {
-                "hook": (f"For {audience}, static perimeter defenses leave internal services vulnerable once credentials or network boundaries are compromised.", "PERIMETER RISK", f"The Security of {topic}"),
-                "problem": ("Outdated access models grant broad permissions, turning single credential leaks into catastrophic organization-wide breaches.", "ACCESS VULNERABILITY", "Excessive Permissions"),
-                "mechanism": (f"{topic} enforces continuous cryptographic verification{feature_note}, validating identity and permissions at every request boundary.", "ZERO-TRUST ENGINE", "Cryptographic Access Gates"),
-                "proof": ("Enforcing fine-grained access policies minimizes blast radiuses and ensures comprehensive auditability across all endpoints.", "AUDIT INTEGRITY", "Verified Blast Containment"),
-                "cta": (f"{cta_text}. Secure your identity and access perimeter today.", "SECURE PLATFORM", "Strengthen Security")
+                "hook": (f"For {audience}, static perimeter defenses leave internal security boundaries vulnerable once credentials are inadvertently exposed.", "PERIMETER RISK", f"The Security of {topic}"),
+                "problem": ("Broad, unsegmented permissions turn single compromised credentials into wide lateral security exposures.", "ACCESS EXPOSURE", "Excessive Permissions"),
+                "mechanism": (f"{topic} establishes structured access controls{feature_note}, enforcing explicit verification boundaries across services.", "ACCESS ENGINE", "Verification Boundaries"),
+                "proof": ("Enforcing fine-grained access policies helps restrict unauthorized lateral movement and provides clear audit visibility.", "AUDIT VISIBILITY", "Verified Access Boundaries"),
+                "cta": (f"{cta_text}. Strengthen your identity and access controls today.", "SECURE PLATFORM", "Strengthen Security")
+            },
+            "ai_ml_automation": {
+                "hook": (f"For {audience}, operationalizing modern machine learning workflows often stalls when models lack structured deployment frameworks.", "WORKFLOW BOTTLENECK", f"Deploying {topic}"),
+                "problem": ("Fragmented experiment scripts and unversioned prompts make machine learning results difficult to reproduce and monitor in production.", "REPRODUCIBILITY GAP", "Unversioned Iteration"),
+                "mechanism": (f"{topic} provides workflow tooling{feature_note}, coordinating evaluation routines and production pipeline execution.", "WORKFLOW ENGINE", "Structured Pipeline"),
+                "proof": ("Coordinating inference pipelines in a structured workflow enables teams to iterate with clearer operational visibility.", "PIPELINE CLARITY", "Operational Clarity"),
+                "cta": (f"{cta_text}. Explore machine learning workflow tools today.", "EXPLORE AI", "Learn More")
+            },
+            "design_creative_media": {
+                "hook": (f"For {audience}, producing high-impact visual creative consistently across multiple formats strains production bandwidth.", "CREATIVE BANDWIDTH", f"Producing {topic}"),
+                "problem": ("Repetitive manual resizing and disjointed asset revisions slow down creative teams and dilute brand consistency.", "PRODUCTION DRAG", "Manual Asset Friction"),
+                "mechanism": (f"{topic} provides design automation tools{feature_note}, coordinating visual systems into unified production templates.", "DESIGN ENGINE", "Systematic Design Pipeline"),
+                "proof": ("Automating layout variations frees creative teams to focus on core visual storytelling and brand direction.", "CREATIVE CLARITY", "Focus on Storytelling"),
+                "cta": (f"{cta_text}. Elevate your creative production workflow today.", "ELEVATE DESIGN", "Start Creating")
+            },
+            "health_wellness_fitness": {
+                "hook": (f"For {audience}, balancing demanding daily schedules often leads to inconsistent habits and gradual physical fatigue.", "WELLNESS FRICTION", f"Prioritizing {topic}"),
+                "problem": ("Without realistic, structured routines, well-intentioned wellness goals often get derailed by busy daily routines.", "CONSISTENCY GAP", "Routine Fragmentation"),
+                "mechanism": (f"{topic} provides structured wellness routines{feature_note}, organizing daily physical habits into manageable steps.", "WELLNESS ENGINE", "Sustainable Habits"),
+                "proof": ("Building simple, repeatable daily habits supports sustainable physical energy without overwhelming daily schedules.", "BALANCED ENERGY", "Sustainable Vitality"),
+                "cta": (f"{cta_text}. Start your structured wellness routine today.", "START ROUTINE", "Begin Today")
             },
             "general_technology": {
                 "hook": (f"For {audience}, navigating the complexities of {topic} requires separating fundamental principles from surface-level misconceptions.", "CORE PROBLEM", f"Understanding {topic}"),
                 "problem": ("Traditional approaches rely on fragmented tools that increase operational friction and slow down execution.", "SYSTEM FRICTION", "Operational Friction"),
-                "mechanism": (f"{topic} integrates a structured framework{feature_note}, coordinating critical workflows into a cohesive unified pipeline.", "CORE ARCHITECTURE", "Structured Execution Engine"),
-                "proof": ("Applying this structured methodology streamlines daily workflows and provides dependable operational clarity.", "MEASURED RESULTS", "Verified Workflow Clarity"),
+                "mechanism": (f"{topic} establishes a unified framework{feature_note}, coordinating critical workflows into a cohesive pipeline.", "CORE ARCHITECTURE", "Structured Execution Engine"),
+                "proof": ("Applying a consistent, structured approach reduces workflow friction and provides dependable operational clarity.", "MEASURED RESULTS", "Verified Workflow Clarity"),
                 "cta": (f"{cta_text}. Take the next step with {topic} today.", "NEXT STEPS", "Explore Now")
             }
         }
-
         narrative_source = domain_narratives.get(domain, domain_narratives["general_technology"])
 
         # Determine beat roles according to scene count
@@ -602,6 +625,64 @@ class DeterministicCreativeProvider(CreativeGenerationProvider):
                 )
             ]
 
+            # Construct structured claim provenance for this scene
+            scene_claims = [
+                ClaimMetadata(
+                    claim_text=f"Visual metaphor: {metaphor_detail.visual_object} represents {metaphor_detail.concept}",
+                    claim_category="creative_metaphor",
+                    source_type="creative_interpretation",
+                    supporting_reference="creative_license:metaphor",
+                    verification_status="creative_license",
+                    confidence=1.0
+                )
+            ]
+            if role == "hook" or role == "problem_statement":
+                scene_claims.append(ClaimMetadata(
+                    claim_text=base_narration,
+                    claim_category="hypothetical_example",
+                    source_type="hypothetical_example",
+                    supporting_reference="creative_license:narrative_context",
+                    verification_status="creative_license",
+                    confidence=0.95
+                ))
+            elif role == "core_mechanism":
+                if all_features:
+                    scene_claims.append(ClaimMetadata(
+                        claim_text=base_narration,
+                        claim_category="product_feature",
+                        source_type="user_brief_explicit",
+                        supporting_reference="brief.explicit_features" if explicit_feats else "brief.prompt",
+                        verification_status="user_supplied",
+                        confidence=1.0
+                    ))
+                else:
+                    scene_claims.append(ClaimMetadata(
+                        claim_text=base_narration,
+                        claim_category="conceptual_explanation",
+                        source_type="user_brief_inferred",
+                        supporting_reference="brief.topic",
+                        verification_status="user_supplied",
+                        confidence=0.90
+                    ))
+            elif role == "proof_point":
+                scene_claims.append(ClaimMetadata(
+                    claim_text=base_narration,
+                    claim_category="conceptual_explanation",
+                    source_type="user_brief_inferred",
+                    supporting_reference="brief.topic",
+                    verification_status="user_supplied",
+                    confidence=0.90
+                ))
+            elif role == "call_to_action":
+                scene_claims.append(ClaimMetadata(
+                    claim_text=base_narration,
+                    claim_category="general_statement",
+                    source_type="user_brief_explicit",
+                    supporting_reference="brief.call_to_action",
+                    verification_status="user_supplied",
+                    confidence=1.0
+                ))
+
             scene_schema = SceneSchema(
                 scene_id=f"sc_{i+1:02d}",
                 index=i,
@@ -647,7 +728,8 @@ class DeterministicCreativeProvider(CreativeGenerationProvider):
                     duration=0.2
                 ),
                 audio_cues=audio_cues,
-                style_instructions=direction.motion_language
+                style_instructions=direction.motion_language,
+                claims=scene_claims
             )
 
             storyboard_scenes.append(scene_schema)
@@ -673,9 +755,12 @@ class DeterministicCreativeProvider(CreativeGenerationProvider):
             full_narration=" ".join(full_narration_parts)
         )
 
+        plan_claims = [c for sc in storyboard_scenes for c in sc.claims]
+
         plan = ProductionPlanSchema(
             plan_id=plan_id,
             project_id=proj_id,
+            claims=plan_claims,
             project_settings=ProjectSettingsSummary(
                 aspect_ratio=brief.aspect_ratio.value,
                 resolution="720p",

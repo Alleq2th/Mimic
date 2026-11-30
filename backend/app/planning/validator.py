@@ -1,53 +1,146 @@
-from ..core.errors import ValidationError
 import re
-from typing import Dict, Any, List, Optional
-from backend.app.schemas.production_plan import ProductionPlanSchema
-from backend.app.schemas.scene import SceneSchema
-from backend.app.schemas.creative import PlanQualityScore, CreativeBrief
-
-
-class ValidationResult:
-    def __init__(self, valid: bool, errors: List[str] = None, warnings: List[str] = None):
-        self.valid = valid
-        self.errors = errors or []
-        self.warnings = warnings or []
+from typing import List, Dict, Optional, Any
+from ..schemas.production_plan import ProductionPlanSchema
+from ..schemas.creative import CreativeBrief, PlanQualityScore
+from ..core.errors import ValidationError
 
 
 class CreativePlanValidator:
     """
-    Validates structural integrity and evaluates creative quality against objective rubrics.
-    Keeps structural validation separate from creative evaluation.
+    Validates production plans against structural constraints and evaluates
+    creative quality and factual reliability using objective rubrics.
+    Distinguishes structural validity, creative quality, factual reliability, and evidence coverage.
     """
 
     TARGET_WPM_MIN = 120.0
     TARGET_WPM_MAX = 175.0
 
     GENERIC_HOOK_PATTERNS = [
-        r"\bhere is how you (actually )?master\b",
-        r"\bstarting from zero with zero fluff\b",
-        r"\bmost people get this completely backwards\b",
-        r"\bwelcome to this video\b",
+        r"\bhere is how you actually master\b",
+        r"\bmaster .+ starting from zero\b",
+        r"\bwith zero fluff\b",
+        r"\bstop doing .+ the wrong way\b",
+        r"\beveryone is talking about .+ but nobody explains\b",
+        r"\bthis one trick will change\b",
+        r"\bwelcome back to another video\b",
         r"\bin this video we will discuss\b",
-        r"\btoday we are looking at\b",
+        r"\btoday we are diving deep into\b",
+        r"\bwhat if i told you\b"
+    ]
+
+    GENERIC_FILLER_PATTERNS = [
+        r"\blet's dive deep into\b",
+        r"\bit's actually pretty simple\b",
+        r"\bas we all know\b",
+        r"\bat the end of the day\b",
         r"\bday 1 from zero\b"
     ]
 
     UNSUPPORTED_CLAIMS_PATTERNS = [
         r"\b100\s*%",
-        r"\bzero error",
-        r"\beliminates? 100%",
-        r"\bmultiplies by \d+x",
-        r"\bguaranteed (profit|returns|success)",
-        r"\bnever fail",
-        r"\binfinite scale",
-        r"\b(rates?\s+)?drop(s)? to zero"
+        r"\bzero\s+(error|downtime|defect|risk|bugs?|breach|latency)",
+        r"\beliminates?\s+(100%|all\s+error|all\s+risk|manual\s+bookkeeping)",
+        r"\bmultiplies\s+by\s+\d+x",
+        r"\bguaranteed\s+(profit|returns?|success|yield)",
+        r"\bnever\s+fail",
+        r"\binfinite\s+scale",
+        r"\b(rates?\s+)?drop(s)?\s+to\s+zero",
+        r"\bunhackable\b",
+        r"\b100%\s+secure\b",
+        r"\bsoc\s*2\b",
+        r"\bhipaa\b",
+        r"\biso\s*27001\b"
     ]
 
-    GENERIC_FILLER_PATTERNS = [
-        r"superficial fixes instead of inspecting the real bottleneck",
-        r"isolates the operational parameters to maintain continuous stability",
-        r"routes every request directly through verified nodes"
-    ]
+    CLAIM_CATEGORIES = {
+        "unsupported_guarantee": [
+            r"\bguarantees?\b",
+            r"\bguaranteed\b",
+            r"\b100\s*%",
+            r"\bzero\s+(downtime|error|defect|risk|bugs?|failures?|breaches?)\b",
+            r"\brisk-?free\b",
+            r"\beliminate(s|d)?\s+all\b",
+            r"\bnever\s+fail\b",
+            r"\binfallible\b",
+            r"\balways\s+succeed\b",
+            r"\bfoolproof\b"
+        ],
+        "financial_returns": [
+            r"\bdoubles?\s+(your\s+)?returns?\b",
+            r"\bsaves?\s+\d+[\d.]*\s*%\b",
+            r"\b10x\s+(roi|returns?|profit)\b",
+            r"\bguaranteed\s+(profit|returns?|yield)\b",
+            r"\bget\s+rich\b",
+            r"\brisk-free\s+(yield|income)\b",
+            r"\bexponential\s+gains?\b",
+            r"\bunbeatable\s+yield\b"
+        ],
+        "performance_improvement": [
+            r"\b\d+x\s+(throughput|speed|performance|faster)\b",
+            r"\binstant(aneous)?\s+latency\b",
+            r"\bsub-millisecond\b",
+            r"\bzero\s+latency\b",
+            r"\binfinite(ly)?\s+scalable?\b"
+        ],
+        "security_compliance": [
+            r"\bunhackable\b",
+            r"\b100\s*%\s*secure\b",
+            r"\bzero\s+breach(es)?\b",
+            r"\bbulletproof\s+security\b",
+            r"\bimpenetrable\b",
+            r"\bsoc\s*2(\s*certified|\s*type\s*ii)?\b",
+            r"\bhipaa(\s*compliant)?\b",
+            r"\biso\s*27001\b",
+            r"\bgdpr\s*certified\b",
+            r"\bpci-?dss\s*level\s*1\b"
+        ],
+        "customer_evidence": [
+            r"\b\d+[\d,]*\+?\s*(users|customers|teams|enterprises|companies|developers|downloads)\b",
+            r"\b\d+\s*%\s*satisfaction\b",
+            r"\brated\s+#?1\b",
+            r"\bworld's\s+#?1\b"
+        ],
+        "medical_legal_claim": [
+            r"\bcures?\b",
+            r"\bprevents?\s+(disease|carpal\s+tunnel|injury|chronic\s+pain)\b",
+            r"\bfda\s+approved\b",
+            r"\bclinically\s+proven\b",
+            r"\blegally\s+binding\s+guarantee\b"
+        ]
+    }
+
+    @classmethod
+    def _is_claim_supported(cls, matched_text: str, category: str, brief: Optional[CreativeBrief]) -> bool:
+        """
+        Determines whether a factual claim is traceable to the user-supplied brief
+        (topic, prompt, explicit features, verified claims).
+        """
+        if not brief:
+            return False
+
+        brief_sources = [
+            brief.topic or "",
+            brief.prompt or "",
+            " ".join(getattr(brief, "explicit_features", []) or []),
+            " ".join(getattr(brief, "verified_claims", []) or [])
+        ]
+        combined_sources = " ".join(brief_sources).lower()
+
+        clean_words = set(re.findall(r"\b[a-z0-9]+\b", matched_text.lower()))
+        significant_words = {w for w in clean_words if len(w) > 2 and w not in {"the", "and", "our", "all", "your", "with", "this", "that"}}
+
+        if not significant_words:
+            return False
+
+        # If significant tokens are explicitly present in brief text
+        matched_count = sum(1 for w in significant_words if w in combined_sources)
+        if matched_count == len(significant_words):
+            return True
+
+        if matched_text.lower().strip() in combined_sources:
+            return True
+
+        return False
 
     @classmethod
     def validate_plan_structure(
@@ -113,9 +206,11 @@ class CreativePlanValidator:
         brief: Optional[Any] = None
     ) -> PlanQualityScore:
         """
-        Evaluates a production plan across 8 quality dimensions using objective rubric metrics.
-        Penalizes generic narration, repeated metaphors, weak hooks, missing narrative progression,
-        unsupported claims, and CTA mismatch.
+        Evaluates a production plan across creative, structural, and factual dimensions:
+        - Structural validity
+        - Creative quality (hook strength, narrative coherence, scene progression, visual relevance, metaphor quality, brand consistency, timing, CTA relevance)
+        - Factual reliability (penalizes unsupported claims, unverified metrics, fake compliance or guarantees)
+        - Evidence coverage (measures grounding in user-supplied brief facts)
         """
         scenes = plan.storyboard or []
         total_scenes = len(scenes)
@@ -137,7 +232,17 @@ class CreativePlanValidator:
         recommendations: List[str] = []
 
         # ---------------------------------------------------------
-        # 1. Timing Accuracy Score (0 - 100)
+        # 1. Structural Validity Check
+        # ---------------------------------------------------------
+        structural_errors = []
+        if total_scenes == 0:
+            structural_errors.append("Empty storyboard scenes.")
+        if duration_delta > 2.0:
+            structural_errors.append(f"Duration delta exceeds tolerance ({duration_delta:.2f}s > 2.0s).")
+        structural_valid = len(structural_errors) == 0
+
+        # ---------------------------------------------------------
+        # 2. Timing Accuracy Score (0 - 100)
         # ---------------------------------------------------------
         if duration_delta <= 0.05:
             timing_score = 100.0
@@ -170,7 +275,7 @@ class CreativePlanValidator:
             timing_score = max(35.0, timing_score - 20.0)
 
         # ---------------------------------------------------------
-        # 2. Hook Strength Score (0 - 100)
+        # 3. Hook Strength Score (0 - 100)
         # ---------------------------------------------------------
         hook_score = 50.0
         if total_scenes > 0:
@@ -178,7 +283,6 @@ class CreativePlanValidator:
             first_narration = first_scene.narration.lower()
             first_title = first_scene.title.lower()
 
-            # Duration check
             if first_scene.duration <= 6.0:
                 hook_score += 15.0
             elif first_scene.duration <= 8.0:
@@ -186,7 +290,6 @@ class CreativePlanValidator:
             else:
                 warnings.append("Opening hook scene is longer than 8 seconds, increasing drop-off risk.")
 
-            # Subject relevance check
             mentions_subject = any(w in first_narration or w in first_title for w in topic_words_sig)
             if mentions_subject or not topic_words_sig:
                 hook_score += 20.0
@@ -194,7 +297,6 @@ class CreativePlanValidator:
                 warnings.append("Opening hook does not explicitly mention or establish the subject.")
                 hook_score = max(20.0, hook_score - 20.0)
 
-            # Curiosity / tension check
             has_tension = any(w in first_narration for w in [
                 "problem", "drain", "bottleneck", "cost", "break", "struggle", "fatigue",
                 "risk", "flaw", "why", "how", "challenge", "limit", "fail", "slow"
@@ -202,7 +304,6 @@ class CreativePlanValidator:
             if has_tension:
                 hook_score += 15.0
 
-            # PENALTY: Generic hook template filler
             has_generic_hook = any(re.search(pat, first_narration, re.IGNORECASE) for pat in cls.GENERIC_HOOK_PATTERNS)
             if has_generic_hook:
                 hook_score = max(15.0, hook_score - 35.0)
@@ -213,12 +314,70 @@ class CreativePlanValidator:
         hook_score = min(100.0, max(0.0, hook_score))
 
         # ---------------------------------------------------------
-        # 3. Narrative Coherence (0 - 100)
+        # 4. Factual Reliability & Claim Provenance Analysis (0 - 100)
+        # ---------------------------------------------------------
+        factual_reliability_score = 100.0
+        all_narrations = " ".join(sc.narration for sc in scenes)
+        unsupported_claims_found = []
+        severity_penalties = 0.0
+
+        # Multi-category claim scan
+        for category, patterns in cls.CLAIM_CATEGORIES.items():
+            for pat in patterns:
+                for match in re.finditer(pat, all_narrations, re.IGNORECASE):
+                    matched_str = match.group(0)
+                    if not cls._is_claim_supported(matched_str, category, brief):
+                        unsupported_claims_found.append({
+                            "category": category,
+                            "text": matched_str
+                        })
+                        if category in ("unsupported_guarantee", "financial_returns", "security_compliance", "medical_legal_claim"):
+                            penalty = 30.0
+                            warning_msg = f"Narration contains unsupported absolute claims or unverified metrics ('{matched_str}'). Use cautious, realistic phrasing."
+                        elif category in ("performance_improvement", "customer_evidence"):
+                            penalty = 20.0
+                            warning_msg = f"Narration contains unverified measurable metrics ('{matched_str}') not supported by the brief."
+                        else:
+                            penalty = 15.0
+                            warning_msg = f"Narration asserts unverified claims ('{matched_str}') not found in brief."
+                        
+                        severity_penalties += penalty
+                        if warning_msg not in warnings:
+                            warnings.append(warning_msg)
+
+        # Legacy pattern sweep for backwards compatibility
+        has_unsupported_legacy = any(re.search(pat, all_narrations, re.IGNORECASE) for pat in cls.UNSUPPORTED_CLAIMS_PATTERNS)
+        if has_unsupported_legacy and not unsupported_claims_found:
+            severity_penalties += 25.0
+            warnings.append("Narration contains unsupported absolute claims or unverified metrics ('100%', 'zero error', etc.). Use cautious, realistic phrasing.")
+
+        # Check for ungrounded third-party integrations (e.g. Stripe, Salesforce, AWS, QuickBooks)
+        common_integrations = ["stripe", "salesforce", "quickbooks", "aws", "kubernetes", "terraform", "hubspot", "jira"]
+        user_brief_text = f"{brief.topic if brief else ''} {brief.prompt if brief else ''} {' '.join(getattr(brief, 'explicit_features', []) or [])}".lower()
+        for integ in common_integrations:
+            if re.search(r"\b" + re.escape(integ) + r"\b", all_narrations, re.IGNORECASE):
+                if integ not in user_brief_text:
+                    severity_penalties += 15.0
+                    warnings.append(f"Narration introduces third-party integration ('{integ.capitalize()}') not specified in the brief.")
+                    unsupported_claims_found.append({
+                        "category": "product_feature_integration",
+                        "text": integ
+                    })
+
+        factual_reliability_score = max(10.0, 100.0 - severity_penalties)
+
+        # ---------------------------------------------------------
+        # 5. Evidence Coverage Score (0 - 100)
+        # ---------------------------------------------------------
+        if unsupported_claims_found:
+            evidence_coverage_score = max(20.0, 100.0 - (len(unsupported_claims_found) * 20.0))
+        else:
+            evidence_coverage_score = 100.0
+
+        # ---------------------------------------------------------
+        # 6. Narrative Coherence (0 - 100)
         # ---------------------------------------------------------
         coherence_score = 60.0
-        all_narrations = " ".join(sc.narration.lower() for sc in scenes)
-
-        # Progression of beats
         beats_present = [sc.narrative_beat for sc in scenes if sc.narrative_beat]
         has_hook_beat = any("hook" in b for b in beats_present[:1])
         has_cta_beat = any("cta" in b or "action" in b for b in beats_present[-1:])
@@ -229,7 +388,6 @@ class CreativePlanValidator:
         if len(scenes) >= 3:
             coherence_score += 10.0
 
-        # Terminology continuity
         subject_mentions = sum(1 for sc in scenes if any(w in sc.narration.lower() for w in topic_words_sig))
         if subject_mentions >= 2 or not topic_words_sig:
             coherence_score += 10.0
@@ -237,11 +395,9 @@ class CreativePlanValidator:
             warnings.append("Narration lacks subject-specific terminology across scenes.")
             coherence_score = max(20.0, coherence_score - 20.0)
 
-        # PENALTY: Unsupported claims / hyperbole
-        has_unsupported = any(re.search(pat, all_narrations, re.IGNORECASE) for pat in cls.UNSUPPORTED_CLAIMS_PATTERNS)
-        if has_unsupported:
+        # PENALTY: Unsupported claims / hyperbole penalizes coherence
+        if unsupported_claims_found or has_unsupported_legacy:
             coherence_score = max(15.0, coherence_score - 25.0)
-            warnings.append("Narration contains unsupported absolute claims or unverified metrics ('100%', 'zero error', etc.). Use cautious, realistic phrasing.")
 
         # PENALTY: Generic filler narration
         has_generic_filler = any(re.search(pat, all_narrations, re.IGNORECASE) for pat in cls.GENERIC_FILLER_PATTERNS)
@@ -252,13 +408,12 @@ class CreativePlanValidator:
         coherence_score = min(100.0, max(0.0, coherence_score))
 
         # ---------------------------------------------------------
-        # 4. Scene Progression (0 - 100)
+        # 7. Scene Progression (0 - 100)
         # ---------------------------------------------------------
         progression_score = 65.0
         titles = [sc.title.strip().lower() for sc in scenes if sc.title]
         unique_titles = set(titles)
 
-        # Duplicate titles penalty
         if len(titles) > len(unique_titles):
             dup_count = len(titles) - len(unique_titles)
             progression_score = max(15.0, progression_score - (dup_count * 25.0))
@@ -266,7 +421,6 @@ class CreativePlanValidator:
         else:
             progression_score += 15.0
 
-        # Repeated scene narration check (Jaccard similarity between adjacent scenes)
         has_repeated_narration = False
         for i in range(len(scenes) - 1):
             words_a = set(re.findall(r"\b\w+\b", scenes[i].narration.lower()))
@@ -289,7 +443,7 @@ class CreativePlanValidator:
         progression_score = min(100.0, max(0.0, progression_score))
 
         # ---------------------------------------------------------
-        # 5. Metaphor Quality (0 - 100)
+        # 8. Metaphor Quality (0 - 100)
         # ---------------------------------------------------------
         metaphor_score = 55.0
         metaphor_objects = []
@@ -314,7 +468,6 @@ class CreativePlanValidator:
             warnings.append("Some scenes lack concrete visual metaphors, risking visual fatigue.")
             recommendations.append("Assign distinct physical visual objects to every scene.")
 
-        # PENALTY: Severe metaphor repetition across scenes
         if total_scenes >= 3:
             if len(unique_metaphors) <= 1:
                 metaphor_score = max(15.0, metaphor_score - 40.0)
@@ -328,7 +481,7 @@ class CreativePlanValidator:
         metaphor_score = min(100.0, max(0.0, metaphor_score))
 
         # ---------------------------------------------------------
-        # 6. Visual Relevance (0 - 100)
+        # 9. Visual Relevance (0 - 100)
         # ---------------------------------------------------------
         visual_score = 75.0
         has_objects = all(len(sc.objects) > 0 for sc in scenes)
@@ -343,7 +496,7 @@ class CreativePlanValidator:
         visual_score = min(100.0, max(0.0, visual_score))
 
         # ---------------------------------------------------------
-        # 7. Brand Consistency (0 - 100)
+        # 10. Brand Consistency (0 - 100)
         # ---------------------------------------------------------
         brand_score = 85.0
         if brief and getattr(brief, "brand_identity", None):
@@ -364,7 +517,7 @@ class CreativePlanValidator:
             brand_score = 95.0
 
         # ---------------------------------------------------------
-        # 8. CTA Relevance (0 - 100)
+        # 11. CTA Relevance (0 - 100)
         # ---------------------------------------------------------
         cta_score = 60.0
         if total_scenes > 0:
@@ -384,7 +537,6 @@ class CreativePlanValidator:
                     warnings.append(f"Final scene narration does not communicate the user's requested call-to-action ('{desired_cta}').")
                     recommendations.append("Align the last scene's script directly with the requested call to action.")
             else:
-                # No specific CTA requested; general alignment
                 if any(w in last_narration for w in ["start", "order", "save", "try", "join", "visit", "explore", "follow"]):
                     cta_score = 90.0
                 else:
@@ -393,9 +545,9 @@ class CreativePlanValidator:
         cta_score = min(100.0, max(0.0, cta_score))
 
         # ---------------------------------------------------------
-        # Composite Weighted Overall Score
+        # Composite Weighted Creative Score vs Factual Reliability
         # ---------------------------------------------------------
-        weights = {
+        creative_weights = {
             "narrative_coherence": 0.15,
             "hook_strength": 0.15,
             "scene_progression": 0.10,
@@ -414,24 +566,45 @@ class CreativePlanValidator:
             "metaphor_quality": round(metaphor_score, 1),
             "brand_consistency": round(brand_score, 1),
             "timing_accuracy": round(timing_score, 1),
-            "cta_relevance": round(cta_score, 1)
+            "cta_relevance": round(cta_score, 1),
+            "factual_reliability": round(factual_reliability_score, 1),
+            "evidence_coverage": round(evidence_coverage_score, 1)
         }
 
-        overall_score = round(sum(scores_dict[k] * weights[k] for k in weights), 1)
+        creative_quality = round(sum(scores_dict[k] * creative_weights[k] for k in creative_weights), 1)
+
+        # Factual reliability acts as a decisive veto / constraint on overall score
+        if factual_reliability_score < 50.0:
+            overall_score = min(round(creative_quality * 0.5, 1), round(factual_reliability_score, 1))
+        elif factual_reliability_score < 70.0:
+            overall_score = min(round(creative_quality * 0.75, 1), round(factual_reliability_score + 10.0, 1))
+        elif factual_reliability_score < 95.0:
+            overall_score = round(0.75 * creative_quality + 0.25 * factual_reliability_score, 1)
+        else:
+            overall_score = creative_quality
 
         critical_warnings = [
             w for w in warnings
             if any(term in w.lower() for term in [
-                "generic template filler", "unsupported absolute claims",
+                "generic template filler", "unsupported absolute claims", "unverified metrics",
                 "severe metaphor repetition", "does not communicate the user's requested call-to-action",
                 "duplicate scene titles", "repeated scene narration"
             ])
         ]
-        passed = (overall_score >= 70.0) and (len(critical_warnings) == 0)
+        passed = (
+            (overall_score >= 70.0) and
+            (factual_reliability_score >= 60.0) and
+            (len(critical_warnings) == 0) and
+            (duration_delta <= 1.0)
+        )
 
         return PlanQualityScore(
             overall_score=overall_score,
             passed=passed,
+            structural_validity=structural_valid,
+            creative_quality_score=creative_quality,
+            factual_reliability_score=round(factual_reliability_score, 1),
+            evidence_coverage_score=round(evidence_coverage_score, 1),
             scores=scores_dict,
             speaking_rate_wpm=round(overall_wpm, 1),
             total_duration_seconds=round(total_dur, 2),
@@ -444,6 +617,8 @@ class CreativePlanValidator:
                 "total_words": total_words,
                 "average_scene_duration": round(total_dur / max(1, total_scenes), 2),
                 "scene_wpms": [round(w, 1) for w in scene_wpms],
+                "unsupported_claims_count": len(unsupported_claims_found),
+                "unsupported_claims": unsupported_claims_found,
                 "critical_defect_count": len(critical_warnings)
             }
         )

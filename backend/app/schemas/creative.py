@@ -8,6 +8,49 @@ from .visual_dna import VisualDNAProfile
 from .production_plan import AssetReference
 
 
+from enum import Enum
+
+
+class ClaimCategory(str, Enum):
+    PRODUCT_FEATURE = "product_feature"
+    PERFORMANCE_METRIC = "performance_metric"
+    FINANCIAL_OUTCOME = "financial_outcome"
+    SECURITY_COMPLIANCE = "security_compliance"
+    CUSTOMER_EVIDENCE = "customer_evidence"
+    CREATIVE_METAPHOR = "creative_metaphor"
+    HYPOTHETICAL_EXAMPLE = "hypothetical_example"
+    CONCEPTUAL_EXPLANATION = "conceptual_explanation"
+    GENERAL_STATEMENT = "general_statement"
+
+
+class ClaimSourceType(str, Enum):
+    USER_BRIEF_EXPLICIT = "user_brief_explicit"
+    USER_BRIEF_INFERRED = "user_brief_inferred"
+    VERIFIED_EVIDENCE = "verified_evidence"
+    CREATIVE_INTERPRETATION = "creative_interpretation"
+    HYPOTHETICAL_EXAMPLE = "hypothetical_example"
+    UNVERIFIED_ASSUMPTION = "unverified_assumption"
+
+
+class ClaimVerificationStatus(str, Enum):
+    VERIFIED = "verified"
+    USER_SUPPLIED = "user_supplied"
+    CREATIVE_LICENSE = "creative_license"
+    UNVERIFIED = "unverified"
+    FLAGGED_UNSUPPORTED = "flagged_unsupported"
+
+
+class ClaimMetadata(BaseModel):
+    """Structured claim provenance tracking the source, category, and verification status of assertions."""
+    claim_text: str = Field(..., description="Verbatim text of the factual or illustrative claim")
+    claim_category: str = Field(default="conceptual_explanation", description="Domain category of the claim")
+    source_type: str = Field(default="user_brief_inferred", description="Traceable origin of this claim")
+    supporting_reference: Optional[str] = Field(default=None, description="Pointer to brief field, prompt excerpt, or evidence")
+    verification_status: str = Field(default="user_supplied", description="Verification or grounding status")
+    confidence: float = Field(default=1.0, ge=0.0, le=1.0, description="Confidence level in claim validity")
+    warning_notes: Optional[str] = Field(default=None, description="Auditor warning if claim is unsupported or risky")
+
+
 class VisualMetaphorDetail(BaseModel):
     """Detailed visual metaphor specification ensuring concrete, non-abstract visual representations."""
     concept: str = Field(..., description="Core concept or idea being visualized")
@@ -74,6 +117,9 @@ class CreativeBrief(BaseModel):
     reference_dna: Optional[VisualDNAProfile] = Field(default=None, description="Direct Visual DNA profile for Mode B")
     asset_references: List[AssetReference] = Field(default_factory=list, description="External or uploaded asset files")
     selected_direction_id: Optional[str] = Field(default=None, description="Pre-selected creative direction ID if already chosen")
+    explicit_features: List[str] = Field(default_factory=list, description="Explicit product features supplied by user")
+    verified_claims: List[str] = Field(default_factory=list, description="Explicitly verified claims or proof points")
+    disallowed_claims: List[str] = Field(default_factory=list, description="Claims or assertions explicitly prohibited by user")
 
 
 class CreativeDirectionsResponse(BaseModel):
@@ -89,6 +135,10 @@ class PlanQualityScore(BaseModel):
     """Explainable quality evaluation metrics and validation report."""
     overall_score: float = Field(..., ge=0.0, le=100.0, description="Weighted composite score out of 100")
     passed: bool = Field(..., description="Whether the plan meets production quality thresholds")
+    structural_validity: bool = Field(default=True, description="Whether the plan meets all structural schema and timing constraints")
+    creative_quality_score: float = Field(default=85.0, ge=0.0, le=100.0, description="Creative excellence score (hook, progression, metaphor, visual)")
+    factual_reliability_score: float = Field(default=100.0, ge=0.0, le=100.0, description="Factual integrity score penalizing unsupported claims")
+    evidence_coverage_score: float = Field(default=100.0, ge=0.0, le=100.0, description="Percentage of claims backed by supplied brief evidence")
     scores: Dict[str, float] = Field(
         ...,
         description="Component scores: narrative_coherence, hook_strength, scene_progression, visual_relevance, metaphor_quality, brand_consistency, timing_accuracy, cta_relevance"
