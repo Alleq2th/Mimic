@@ -8,12 +8,12 @@ from .sfx_generator import create_ambient_synth_loop
 from .director import build_script_from_topic, detect_metaphor
 from .renderer import render_frame, WIDTH, HEIGHT, FPS
 
+
 async def render_video_job(
     topic: str,
     scenes: List[Dict[str, Any]] = None,
     voice: str = DEFAULT_VOICE,
     accent_hex: str = "#FFB800",
-    elevenlabs_key: str = None,
     output_dir: str = "/app/outputs",
     progress_callback: Callable[[float, str], None] = None
 ) -> str:
@@ -44,7 +44,7 @@ async def render_video_job(
         for i, sc in enumerate(scenes):
             sc_audio = os.path.join(temp_dir, f"voice_{i}.mp3")
             text = sc.get("narration", sc.get("title", ""))
-            dur = await generate_speech_audio(text, sc_audio, voice=voice, elevenlabs_key=elevenlabs_key)
+            dur = await generate_speech_audio(text, sc_audio, voice=voice)
             dur = max(4.0, dur)
             scene_audios.append(sc_audio)
             scene_durations.append(dur)
@@ -59,35 +59,21 @@ async def render_video_job(
             for sc_audio in scene_audios:
                 f.write("file '" + sc_audio + "'\n")
         
-        full_voice = os.path.join(temp_dir, "full_voice.mp3")
-        subprocess.run([
-            "ffmpeg", "-y", "-f", "concat", "-safe", "0", "-i", concat_list,
-            "-c", "copy", full_voice
-        ], check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        merged_voice = os.path.join(temp_dir, "voiceover.wav")
+        cmd_merge = ["ffmpeg", "-y", "-f", "concat", "-safe", "0", "-i", concat_list, "-c:a", "pcm_s16le", merged_voice]
+        subprocess.run(cmd_merge, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=True)
 
-        # 3. Create Ambient Synth Music & Mix
+        # 3. Procedural ambient background music
         if progress_callback:
-            progress_callback(0.30, "Synthesizing lo-fi synth soundtrack...")
-        bgm_wav = os.path.join(temp_dir, "ambient_bgm.wav")
-        create_ambient_synth_loop(bgm_wav, duration=total_duration + 2.0)
+            progress_callback(0.35, "Synthesizing lo-fi ambient soundtrack...")
+        bgm_wav = os.path.join(temp_dir, "bgm.wav")
+        create_ambient_synth_loop(bgm_wav, duration=total_duration + 1.0)
 
-        mixed_audio = os.path.join(temp_dir, "mixed_audio.aac")
-        filter_str = "[1:a]volume=0.22[bgm];[0:a][bgm]amix=inputs=2:duration=first[aout]"
-        subprocess.run([
-            "ffmpeg", "-y", "-i", full_voice, "-i", bgm_wav,
-            "-filter_complex", filter_str, "-map", "[aout]",
-            "-c:a", "aac", "-b:a", "192k", mixed_audio
-        ], check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-
-        # 4. Stream Frames directly to FFmpeg pipe (No PNG files written to disk!)
+        # 4. Stream Raw RGB frames into FFmpeg stdin
         if progress_callback:
-            progress_callback(0.40, "Streaming vector motion frames directly into FFmpeg...")
-        
-        hex_clean = accent_hex.lstrip("#")
-        accent_rgb = tuple(int(hex_clean[i:i+2], 16) for i in (0, 2, 4)) if len(hex_clean) == 6 else (255, 184, 0)
+            progress_callback(0.50, f"Rendering {total_frames} motion graphic frames...")
 
-        out_mp4 = os.path.join(output_dir, f"mimic_{int(total_duration)}s_{os.getpid()}.mp4")
-        
+        raw_video = os.path.join(temp_dir, "video_raw.mp4")
         ffmpeg_cmd = [
             "ffmpeg", "-y",
             "-f", "rawvideo",
@@ -96,53 +82,83 @@ async def render_video_job(
             "-pix_fmt", "rgb24",
             "-r", str(FPS),
             "-i", "-",
-            "-i", mixed_audio,
             "-c:v", "libx264",
+            "-preset", "ultrafast",
+            "-tune", "animation",
+            "-crf", "22",
             "-pix_fmt", "yuv420p",
-            "-preset", "faster",
-            "-crf", "20",
-            "-c:a", "copy",
-            "-shortest",
-            out_mp4
+            raw_video
         ]
 
-        proc = subprocess.Popen(ffmpeg_cmd, stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        pipe = subprocess.Popen(ffmpeg_cmd, stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
-        current_frame = 0
-        total_scenes = len(scenes)
+        # Calculate time boundaries for scenes
+        scene_boundaries = []
+        cur_t = 0.0
+        for dur in scene_durations:
+            scene_boundaries.append((cur_t, cur_t + dur))
+            cur_t += dur
 
-        for s_idx, (sc, s_dur) in enumerate(zip(scenes, scene_durations)):
-            s_frames = int(s_dur * FPS)
-            for f in range(s_frames):
-                s_prog = f / max(1, s_frames - 1)
-                g_prog = current_frame / max(1, total_frames - 1)
-                
-                frame_img = render_frame(
-                    frame_idx=current_frame,
-                    total_frames=total_frames,
-                    current_scene=sc,
-                    scene_idx=s_idx,
-                    total_scenes=total_scenes,
-                    scene_progress=s_prog,
-                    global_progress=g_prog,
-                    accent_rgb=accent_rgb
-                )
-                proc.stdin.write(frame_img.tobytes())
-                current_frame += 1
+        for frame_idx in range(total_frames):
+            t = frame_idx / float(FPS)
+            current_sc_idx = 0
+            for idx, (st, en) in enumerate(scene_boundaries):
+                if st <= t < en:
+                    current_sc_idx = idx
+                    break
+            else:
+                current_sc_idx = len(scenes) - 1
 
-                if current_frame % 30 == 0:
-                    await asyncio.sleep(0.001) # Yield to event loop so HTTP requests respond instantly!
-                    if progress_callback:
-                        p = 0.40 + 0.55 * (current_frame / total_frames)
-                        progress_callback(p, f"Rendering frame {current_frame}/{total_frames} ({int(p*100)}%)...")
+            im = render_frame(
+                frame_idx=frame_idx,
+                total_frames=total_frames,
+                scene=scenes[current_sc_idx],
+                scene_index=current_sc_idx,
+                total_scenes=len(scenes),
+                accent_hex=accent_hex,
+                topic=topic
+            )
+            pipe.stdin.write(im.tobytes())
 
-        proc.stdin.close()
-        proc.wait()
+            if frame_idx % 90 == 0 and progress_callback:
+                pct = 0.50 + (frame_idx / float(total_frames)) * 0.35
+                progress_callback(pct, f"Rendered frame {frame_idx}/{total_frames} ({int(pct*100)}%)")
+
+        pipe.stdin.close()
+        pipe.wait()
+
+        # 5. Composite Video + Voiceover + Ducked Background Music
+        if progress_callback:
+            progress_callback(0.90, "Muxing audio layers and finalizing H.264 MP4...")
+
+        final_filename = f"mimic_{abs(hash(topic)) % 100000:05d}.mp4"
+        final_mp4 = os.path.join(output_dir, final_filename)
+
+        mix_cmd = [
+            "ffmpeg", "-y",
+            "-i", raw_video,
+            "-i", merged_voice,
+            "-i", bgm_wav,
+            "-filter_complex",
+            "[2:a]volume=0.22,aloop=loop=-1:size=2e+09[bgm];"
+            "[1:a]volume=1.05[vox];"
+            "[bgm][vox]amix=inputs=2:duration=first:dropout_transition=2[aout]",
+            "-map", "0:v:0",
+            "-map", "[aout]",
+            "-c:v", "copy",
+            "-c:a", "aac",
+            "-b:a", "192k",
+            "-shortest",
+            final_mp4
+        ]
+        subprocess.run(mix_cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=True)
 
         if progress_callback:
-            progress_callback(1.0, "Video render complete!")
+            progress_callback(1.0, "Render completed successfully!")
 
-        return out_mp4
+        return final_mp4
 
     finally:
-        shutil.rmtree(temp_dir, ignore_errors=True)
+        # Cleanup temporary files
+        if os.path.exists(temp_dir):
+            shutil.rmtree(temp_dir, ignore_errors=True)

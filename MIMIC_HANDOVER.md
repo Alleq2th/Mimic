@@ -242,3 +242,39 @@ The incoming engineer should execute the following steps in sequence to launch a
 2. Select repo `Alleq2th/Mimic`.
 3. Click Apply. Render will automatically build the Docker container and expose the API.
 4. Copy the service URL into the Mimic web frontend to immediately render videos from the browser.
+
+---
+
+## 🛡️ UPDATE: Production Engineering Foundation Reliability & Security (v3.1.0)
+
+### 1. Architectural Upgrades Implemented
+- **Enforced Production Database Persistence**:
+  - In `production`, startup strictly validates that `DATABASE_URL` is set to a PostgreSQL database (`postgresql://...`). If missing or misconfigured, startup halts safely with `ConfigurationError(error_code="DATABASE_PERSISTENCE_REQUIRED")` instead of silently storing data in ephemeral container memory.
+  - In `development` and `test` environments, automatic SQLite persistence (`mimic_dev.db`) is retained for zero-friction local workflows.
+- **Durable Job Execution & Interruption Recovery**:
+  - Job execution is decoupled from HTTP handlers via `JobWorkerInterface` (`InProcessBackgroundWorker` with future `CeleryJobWorker` pluggability).
+  - On application startup, a database recovery sweep (`recover_stale_or_interrupted_jobs()`) queries any orphaned jobs stuck in `queued` or `processing` state from a server restart or deployment and transitions them safely to `failed` with `error_code="INTERRUPTED_BY_RESTART"`.
+- **Complete Elimination of Client-Supplied Provider Credentials**:
+  - Removed `elevenlabs_key` from all Pydantic request models (`JobCreate`, `LegacyGenerateRequest`, `LegacyPreviewVoiceRequest`) and enabled `extra="forbid"`.
+  - Removed API key input fields and `localStorage` caching from `index.html` and `tts.js`. Provider credentials are strictly managed server-side via environment variables.
+  - Edge-TTS remains fully active, free, and built-in as the default high-fidelity neural voice engine.
+- **S3 / Cloudflare R2 Storage Adapter Hardening**:
+  - `S3CompatibleStorageAdapter` is explicitly marked as an unimplemented integration boundary. Selecting `STORAGE_PROVIDER=s3` or `r2` raises `ConfigurationError(error_code="STORAGE_PROVIDER_NOT_IMPLEMENTED")` at startup rather than silently falling back to local disk.
+- **Hardened Readiness Probe & Observability**:
+  - `/api/ready` returns a genuine HTTP 503 status code when the database or storage is unavailable.
+  - Error messages are strictly sanitized: raw exceptions, database passwords, and internal hostnames are suppressed from public responses while being logged securely server-side.
+  - Lightweight `/health` and `/api/health` endpoints remain fast for load balancer liveness probes.
+- **Production Security & CORS Hardening**:
+  - Startup validates `SECRET_KEY`: default and insecure keys (< 16 chars) halt startup in production.
+  - CORS middleware disallows credentials when `CORS_ORIGINS` is set to wildcard `["*"]`.
+
+### 2. Render Environment Variables Reference
+| Variable | Required in Production | Default / Description |
+| :--- | :--- | :--- |
+| `ENVIRONMENT` | Yes | Set to `production`. |
+| `PORT` | Yes | Set to `10000` (Render default). |
+| `DATABASE_URL` | **Yes (PostgreSQL)** | Persistent PostgreSQL connection string (e.g. from Render PostgreSQL or Supabase). |
+| `SECRET_KEY` | **Yes** | Cryptographically secure secret string (min 16 chars; Render generates automatically via Blueprint). |
+| `STORAGE_PROVIDER` | No | Defaults to `local` (`/app/outputs`). |
+| `ELEVENLABS_API_KEY` | No (Optional) | Server-side key for cloned ElevenLabs voices. Edge-TTS is active by default. |
+| `LOG_LEVEL` | No | Defaults to `INFO`. |

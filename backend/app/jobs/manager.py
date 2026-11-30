@@ -12,8 +12,10 @@ logger = logging.getLogger("mimic.jobs")
 
 
 class JobManagerInterface(ABC):
-    """Abstract interface for job scheduling and tracking.
-    Designed so background workers like Celery or Redis Queue can implement this interface without modifying API routes."""
+    """
+    Abstract interface for job scheduling and tracking.
+    Designed so background workers like Celery or Redis Queue can implement this interface without modifying API routes.
+    """
     
     @abstractmethod
     def create_job(
@@ -52,6 +54,11 @@ class JobManagerInterface(ABC):
         limit: int = 50,
         offset: int = 0
     ) -> List[JobResponse]:
+        pass
+
+    @abstractmethod
+    def recover_stale_or_interrupted_jobs(self) -> int:
+        """Finds all jobs stuck in 'processing' or 'queued' state across server restarts and marks them failed."""
         pass
 
 
@@ -172,3 +179,26 @@ class DatabaseJobManager(JobManagerInterface):
             q = q.filter(JobModel.status == status)
         q = q.order_by(JobModel.created_at.desc()).offset(offset).limit(limit)
         return [self._to_response(j) for j in q.all()]
+
+    def recover_stale_or_interrupted_jobs(self) -> int:
+        """
+        Recovers jobs left in 'processing' or 'queued' state across server restarts.
+        Transitions them to 'failed' with error_code 'INTERRUPTED_BY_RESTART'.
+        Returns count of recovered jobs.
+        """
+        interrupted = self.db.query(JobModel).filter(
+            JobModel.status.in_([JobStatus.processing.value, JobStatus.queued.value])
+        ).all()
+        count = 0
+        now = datetime.now(timezone.utc)
+        for job in interrupted:
+            job.status = JobStatus.failed.value
+            job.stage = JobStage.failed.value
+            job.error_code = "INTERRUPTED_BY_RESTART"
+            job.error_message = "Job execution was interrupted by a server restart or deployment"
+            job.updated_at = now
+            count += 1
+        if count > 0:
+            self.db.commit()
+            logger.warning(f"Recovered {count} interrupted jobs stuck in queued/processing state")
+        return count

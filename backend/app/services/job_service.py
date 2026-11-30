@@ -1,18 +1,17 @@
 import os
 import logging
-from typing import Optional, List, Dict, Any, Callable
+from typing import Optional, List, Dict, Any
 from sqlalchemy.orm import Session
 from ..jobs.manager import DatabaseJobManager
 from ..schemas.job import JobResponse
 from ..schemas.common import JobStatus, JobStage, JobType
-from ..schemas.production_plan import ProductionPlanSchema
 from ..planning.planner import ProductionPlanner
 from ..rendering import get_renderer
 from ..storage import get_storage
 from ..qc.inspector import QualityControlInspector
 from ..core.config import settings
 
-logger = logging.getLogger("mimic.services.job")
+logger = logging.getLogger("mimic.service.job")
 
 
 class JobService:
@@ -27,8 +26,7 @@ class JobService:
         project_id: Optional[str] = None,
         scenes: Optional[List[Dict[str, Any]]] = None,
         voice: Optional[str] = None,
-        accent_color: Optional[str] = None,
-        elevenlabs_key: Optional[str] = None
+        accent_color: Optional[str] = None
     ) -> JobResponse:
         clean_voice = voice or "en-US-ChristopherNeural"
         clean_accent = accent_color or "#FFB800"
@@ -54,8 +52,7 @@ class JobService:
         topic: str,
         scenes: Optional[List[Dict[str, Any]]] = None,
         voice: str = "en-US-ChristopherNeural",
-        accent_color: str = "#FFB800",
-        elevenlabs_key: Optional[str] = None
+        accent_color: str = "#FFB800"
     ) -> None:
         """Executes the complete video production workflow asynchronously and updates DB records."""
         logger.info(f"Starting execution of video render job {job_id} for topic '{topic}'")
@@ -85,7 +82,7 @@ class JobService:
                 out_file = os.path.join(settings.STORAGE_LOCAL_DIR, f"render_{job_id}.mp4")
                 os.makedirs(settings.STORAGE_LOCAL_DIR, exist_ok=True)
                 with open(out_file, "wb") as f:
-                    f.write(b"   ftypmp42mock_test_mp4_bytes")
+                    f.write(b"   \x18ftypmp42mock_test_mp4_bytes")
                 stored_ref = self.storage.save_video(job_id=job_id, local_video_path=out_file)
                 self.job_manager.update_job_status(
                     job_id,

@@ -1,5 +1,6 @@
 from typing import Optional
 from ..core.config import settings
+from ..core.errors import ConfigurationError
 from .base import StorageInterface
 from .local import LocalStorageAdapter
 from .s3 import S3CompatibleStorageAdapter
@@ -12,14 +13,12 @@ def get_storage() -> StorageInterface:
     if _storage_instance is None:
         provider = settings.STORAGE_PROVIDER.lower()
         if provider in ("s3", "r2"):
-            _storage_instance = S3CompatibleStorageAdapter(
-                bucket=settings.STORAGE_BUCKET,
-                access_key=settings.STORAGE_ACCESS_KEY,
-                secret_key=settings.STORAGE_SECRET_KEY,
-                endpoint_url=settings.STORAGE_ENDPOINT_URL,
-                region=settings.STORAGE_REGION,
-                fallback_local_dir=settings.STORAGE_LOCAL_DIR
+            # Explicitly reject unimplemented S3/R2 remote configuration
+            raise ConfigurationError(
+                "S3/R2 remote storage provider is not yet implemented. "
+                "Set STORAGE_PROVIDER=local in your environment. "
+                "Silently falling back to local disk under S3 configuration is prohibited.",
+                error_code="STORAGE_PROVIDER_NOT_IMPLEMENTED"
             )
-        else:
-            _storage_instance = LocalStorageAdapter(base_dir=settings.STORAGE_LOCAL_DIR)
+        _storage_instance = LocalStorageAdapter(base_dir=settings.STORAGE_LOCAL_DIR)
     return _storage_instance

@@ -14,6 +14,16 @@ class MimicError(Exception):
         self.details = details
 
 
+class ConfigurationError(MimicError):
+    def __init__(self, message: str, error_code: str = "CONFIGURATION_ERROR", details: Optional[Any] = None):
+        super().__init__(
+            message=message,
+            error_code=error_code,
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            details=details
+        )
+
+
 class NotFoundError(MimicError):
     def __init__(self, message: str, resource: str = "Resource", details: Optional[Any] = None):
         super().__init__(

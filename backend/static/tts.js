@@ -1,4 +1,4 @@
-// High-Fidelity Neural Audio TTS engine (Edge-TTS & ElevenLabs)
+// High-Fidelity Neural Audio TTS engine (Edge-TTS & backend-configured ElevenLabs)
 let currentAudio = null;
 
 function stopAudio() {
@@ -17,7 +17,6 @@ async function playNeuralVoice(text, voiceId = "en-US-ChristopherNeural") {
   if (!text || !text.trim()) return;
 
   const apiBase = window.location.origin.includes('github.io') ? 'https://mimic-ggt5.onrender.com' : '';
-  const elevenlabsKey = localStorage.getItem('mimic_elevenlabs_key') || null;
 
   try {
     const res = await fetch(`${apiBase}/api/preview-voice`, {
@@ -25,8 +24,7 @@ async function playNeuralVoice(text, voiceId = "en-US-ChristopherNeural") {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         text: text.trim(),
-        voice: voiceId,
-        elevenlabs_key: elevenlabsKey
+        voice: voiceId
       })
     });
 

@@ -14,4 +14,12 @@ services:
         value: INFO
       - key: STORAGE_PROVIDER
         value: local
+      - key: STORAGE_LOCAL_DIR
+        value: /app/outputs
+      - key: SECRET_KEY
+        generateValue: true
+      # In Render Dashboard, add a PostgreSQL database (e.g. Render PostgreSQL Free/Starter or external Supabase)
+      # and set DATABASE_URL in Environment Variables.
+      - key: DATABASE_URL
+        sync: false
     autoDeploy: true

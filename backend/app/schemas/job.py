@@ -1,18 +1,19 @@
 from datetime import datetime
 from typing import Optional, List, Dict, Any
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 from .common import JobType, JobStatus, JobStage
 from .version import CURRENT_SCHEMA_VERSION
 
 
 class JobCreate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
     project_id: Optional[str] = None
     job_type: JobType = JobType.video_render
     topic: Optional[str] = None
     scenes: Optional[List[Dict[str, Any]]] = None
     voice: Optional[str] = "en-US-ChristopherNeural"
     accent_color: Optional[str] = "#FFB800"
-    elevenlabs_key: Optional[str] = None
     metadata: Optional[Dict[str, Any]] = None
 
 
@@ -42,8 +43,10 @@ class JobErrorResponse(BaseModel):
     timestamp: datetime
 
 
-# Legacy Request Models (preserving full backward compatibility with index.html)
+# Legacy Request Models (preserving full backward compatibility with index.html while forbidding client credentials)
 class LegacySceneItem(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
     id: Optional[int] = None
     badge: Optional[str] = "CONCEPT"
     title: str
@@ -53,14 +56,16 @@ class LegacySceneItem(BaseModel):
 
 
 class LegacyGenerateRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
     topic: str
     scenes: Optional[List[LegacySceneItem]] = None
     voice: Optional[str] = "en-US-ChristopherNeural"
     accent_color: Optional[str] = "#FFB800"
-    elevenlabs_key: Optional[str] = None
 
 
 class LegacyPreviewVoiceRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
     text: str
     voice: Optional[str] = "en-US-ChristopherNeural"
-    elevenlabs_key: Optional[str] = None

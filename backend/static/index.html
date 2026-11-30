@@ -327,12 +327,8 @@
             <option value="eleven_adam">Adam (ElevenLabs Deep Narration) [Needs Key]</option>
             <option value="eleven_rachel">Rachel (ElevenLabs Natural Female) [Needs Key]</option>
           </select>
-          <div style="margin-top:8px;">
-            <div style="display:flex;justify-content:space-between;align-items:center;">
-              <span style="font-size:11px;color:var(--muted)">ElevenLabs API Key (Optional):</span>
-              <a href="https://elevenlabs.io" target="_blank" style="font-size:10px;color:var(--accent);text-decoration:none;">Get Key ↗</a>
-            </div>
-            <input type="password" id="eleven-key" placeholder="Paste xi-api-key for custom cloned voices" style="width:100%;margin-top:4px;padding:6px;font-size:11px;background:#0d1117;border:1px solid #30363d;border-radius:4px;color:#fff;box-sizing:border-box;">
+          <div style="margin-top:8px;font-size:11px;color:var(--muted);line-height:1.4;">
+            <span style="color:var(--accent);font-weight:600;">Voice Engine:</span> Neural Edge-TTS is active (free, high quality). Custom ElevenLabs voices use the backend environment key when configured.
           </div>
         </div>
 
@@ -735,12 +731,8 @@
     // Master Voice Selector & ElevenLabs Key Sync
     const masterVoiceSelect = $('master-voice-select');
     const voiceTestBtn = $('voice-test-btn');
-    const elevenKeyInput = $('eleven-key');
-
-    elevenKeyInput.value = localStorage.getItem('mimic_elevenlabs_key') || '';
-    elevenKeyInput.addEventListener('change', () => {
-      localStorage.setItem('mimic_elevenlabs_key', elevenKeyInput.value.trim());
-    });
+    // Obsolete client-side provider key removal
+    try { localStorage.removeItem('mimic_elevenlabs_key'); } catch (e) {}
 
     voiceTestBtn.onclick = async () => {
       voiceTestBtn.textContent = '⏳ Loading...';

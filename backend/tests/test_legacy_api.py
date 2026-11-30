@@ -29,3 +29,23 @@ def test_legacy_generate_endpoint(client):
     job_res = client.get(data["check_status_url"])
     assert job_res.status_code == 200
     assert job_res.json()["id"] == data["job_id"]
+
+
+def test_legacy_generate_rejects_credentials_in_body(client):
+    """Proves legacy generate endpoint returns HTTP 422 if client attempts to pass credentials."""
+    payload = {
+        "topic": "Security Testing",
+        "elevenlabs_key": "insecure-xi-key-in-request"
+    }
+    res = client.post("/api/generate", json=payload)
+    assert res.status_code == 422
+
+
+def test_legacy_preview_voice_rejects_credentials_in_body(client):
+    """Proves preview-voice rejects credentials in request body."""
+    payload = {
+        "text": "Testing voice preview",
+        "elevenlabs_key": "insecure-xi-key-in-request"
+    }
+    res = client.post("/api/preview-voice", json=payload)
+    assert res.status_code == 422

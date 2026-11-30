@@ -1,11 +1,7 @@
 import os
-import shutil
-import asyncio
-import subprocess
 import requests
 import edge_tts
 from typing import List, Dict, Optional
-from .base import BaseProvider
 from ..core.config import settings
 
 DEFAULT_VOICE = "en-US-ChristopherNeural"
@@ -21,10 +17,11 @@ VOICES = [
 ]
 
 
-class VoiceProvider(BaseProvider):
-    @property
-    def provider_name(self) -> str:
-        return "voice_engine"
+class VoiceProvider:
+    """Voice provider supporting Microsoft Neural Edge-TTS (free default) and optional ElevenLabs via backend config."""
+
+    def __init__(self):
+        self.api_key = settings.ELEVENLABS_API_KEY
 
     def is_configured(self) -> bool:
         return True
@@ -37,11 +34,10 @@ class VoiceProvider(BaseProvider):
         text: str,
         output_path: str,
         voice: str = DEFAULT_VOICE,
-        rate: str = "+0%",
-        elevenlabs_key: Optional[str] = None
+        rate: str = "+0%"
     ) -> float:
-        """Synthesizes speech to an MP3 file and returns audio duration in seconds."""
-        api_key = elevenlabs_key or settings.ELEVENLABS_API_KEY
+        """Synthesizes speech to an MP3 file using backend credentials and returns audio duration in seconds."""
+        api_key = settings.ELEVENLABS_API_KEY
         selected_voice = next((v for v in VOICES if v["id"] == voice), None)
 
         if selected_voice and selected_voice.get("provider") == "elevenlabs" and api_key:
@@ -69,12 +65,9 @@ class VoiceProvider(BaseProvider):
             communicate = edge_tts.Communicate(text=text, voice=clean_voice, rate=rate)
             await communicate.save(output_path)
 
-        cmd = [
-            "ffprobe", "-v", "error", "-show_entries", "format=duration",
-            "-of", "default=noprint_wrappers=1:nokey=1", output_path
-        ]
-        result = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
-        try:
-            return float(result.stdout.strip())
-        except Exception:
-            return 5.0
+        # Estimate duration using file size or fallback calculation
+        if os.path.exists(output_path):
+            file_bytes = os.path.getsize(output_path)
+            # Edge-TTS CBR roughly 6KB/sec (48kbps mono MP3)
+            return max(1.5, round(file_bytes / 6000.0, 2))
+        return 5.0

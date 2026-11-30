@@ -1,16 +1,17 @@
-import os
-import shutil
 import logging
 from typing import Optional
 from .base import StorageInterface
-from .local import LocalStorageAdapter
+from ..core.errors import ConfigurationError
 
 logger = logging.getLogger("mimic.storage.s3")
 
 
 class S3CompatibleStorageAdapter(StorageInterface):
-    """Adapter for S3-compatible cloud object storage (Cloudflare R2, AWS S3, MinIO).
-    Falls back gracefully to local storage if credentials are missing or unconfigured."""
+    """
+    Adapter boundary for S3-compatible cloud object storage (Cloudflare R2, AWS S3).
+    Currently marked explicitly as UNIMPLEMENTED until remote SDK (boto3) is integrated.
+    Rejects configuration rather than silently storing files locally.
+    """
 
     def __init__(
         self,
@@ -26,46 +27,33 @@ class S3CompatibleStorageAdapter(StorageInterface):
         self.secret_key = secret_key
         self.endpoint_url = endpoint_url
         self.region = region
-        self.fallback = LocalStorageAdapter(base_dir=fallback_local_dir)
-        self.is_configured = bool(bucket and access_key and secret_key)
-        
-        if self.is_configured:
-            logger.info(f"S3CompatibleStorageAdapter configured for bucket '{bucket}' at {endpoint_url or 'AWS'}")
-        else:
-            logger.warning("S3 credentials not fully configured; using local fallback adapter.")
+        raise ConfigurationError(
+            "S3CompatibleStorageAdapter is not yet implemented with a remote cloud SDK. "
+            "Set STORAGE_PROVIDER=local. Silently falling back to local storage while "
+            "configured for S3/R2 is strictly prohibited.",
+            error_code="STORAGE_PROVIDER_NOT_IMPLEMENTED"
+        )
 
     def save_file(self, content: bytes, destination_key: str, content_type: str = "application/octet-stream") -> str:
-        if not self.is_configured:
-            return self.fallback.save_file(content, destination_key, content_type)
-        # Remote upload via S3 API / REST would go here
-        # For now, safe fallback
-        return self.fallback.save_file(content, destination_key, content_type)
+        raise NotImplementedError("S3/R2 storage is not yet implemented")
 
     def save_video(self, job_id: str, local_video_path: str) -> str:
-        if not self.is_configured:
-            return self.fallback.save_video(job_id, local_video_path)
-        return self.fallback.save_video(job_id, local_video_path)
+        raise NotImplementedError("S3/R2 storage is not yet implemented")
 
     def save_audio(self, job_id: str, local_audio_path: str) -> str:
-        if not self.is_configured:
-            return self.fallback.save_audio(job_id, local_audio_path)
-        return self.fallback.save_audio(job_id, local_audio_path)
+        raise NotImplementedError("S3/R2 storage is not yet implemented")
 
     def save_frame(self, job_id: str, frame_index: int, local_frame_path: str) -> str:
-        if not self.is_configured:
-            return self.fallback.save_frame(job_id, frame_index, local_frame_path)
-        return self.fallback.save_frame(job_id, frame_index, local_frame_path)
+        raise NotImplementedError("S3/R2 storage is not yet implemented")
 
     def get_file_path(self, file_key: str) -> Optional[str]:
-        return self.fallback.get_file_path(file_key)
+        raise NotImplementedError("S3/R2 storage is not yet implemented")
 
     def get_file_url(self, file_key: str) -> str:
-        if self.is_configured and self.endpoint_url and self.bucket:
-            return f"{self.endpoint_url.rstrip('/')}/{self.bucket}/{file_key.lstrip('/')}"
-        return self.fallback.get_file_url(file_key)
+        raise NotImplementedError("S3/R2 storage is not yet implemented")
 
     def delete_file(self, file_key: str) -> bool:
-        return self.fallback.delete_file(file_key)
+        raise NotImplementedError("S3/R2 storage is not yet implemented")
 
     def file_exists(self, file_key: str) -> bool:
-        return self.fallback.file_exists(file_key)
+        raise NotImplementedError("S3/R2 storage is not yet implemented")

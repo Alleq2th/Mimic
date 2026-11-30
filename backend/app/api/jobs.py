@@ -3,37 +3,14 @@ from typing import List, Optional
 from fastapi import APIRouter, Depends, BackgroundTasks, HTTPException, status
 from fastapi.responses import FileResponse
 from sqlalchemy.orm import Session
-from ..db.session import get_db, SessionLocal
+from ..db.session import get_db
 from ..services.job_service import JobService
 from ..schemas.job import JobCreate, JobResponse, JobErrorResponse
 from ..storage import get_storage
 from ..core.errors import NotFoundError
+from ..jobs.worker import get_job_worker
 
 router = APIRouter(prefix="/api/jobs", tags=["Jobs"])
-
-
-async def _run_job_in_background(
-    job_id: str,
-    topic: str,
-    scenes: Optional[list],
-    voice: Optional[str],
-    accent_color: Optional[str],
-    elevenlabs_key: Optional[str]
-):
-    """Executes the render job with its own dedicated DB session."""
-    db = SessionLocal()
-    try:
-        service = JobService(db)
-        await service.execute_render_job_async(
-            job_id=job_id,
-            topic=topic,
-            scenes=scenes,
-            voice=voice,
-            accent_color=accent_color,
-            elevenlabs_key=elevenlabs_key
-        )
-    finally:
-        db.close()
 
 
 @router.post("", response_model=JobResponse, status_code=status.HTTP_202_ACCEPTED)
@@ -45,17 +22,16 @@ def create_job(req: JobCreate, background_tasks: BackgroundTasks, db: Session = 
         project_id=req.project_id,
         scenes=req.scenes,
         voice=req.voice,
-        accent_color=req.accent_color,
-        elevenlabs_key=req.elevenlabs_key
+        accent_color=req.accent_color
     )
-    background_tasks.add_task(
-        _run_job_in_background,
-        job.id,
-        topic,
-        req.scenes,
-        req.voice,
-        req.accent_color,
-        req.elevenlabs_key
+    worker = get_job_worker()
+    worker.enqueue_render_job(
+        job_id=job.id,
+        topic=topic,
+        scenes=req.scenes,
+        voice=req.voice,
+        accent_color=req.accent_color,
+        background_tasks=background_tasks
     )
     return job
 

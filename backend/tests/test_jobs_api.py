@@ -51,3 +51,30 @@ def test_job_invalid_creation(client):
     # Invalid job_type
     res = client.post("/api/jobs", json={"job_type": "invalid_magic_type"})
     assert res.status_code == 422
+
+
+def test_job_creation_rejects_credentials_in_body(client):
+    """Proves endpoint returns HTTP 422 when request body contains provider credentials."""
+    res = client.post("/api/jobs", json={"topic": "Test", "elevenlabs_key": "some-xi-key"})
+    assert res.status_code == 422
+
+
+def test_interrupted_jobs_recovery(db_session):
+    """Proves that jobs interrupted by a restart are safely recovered and marked failed."""
+    from backend.app.db.models.job import JobModel
+    from backend.app.schemas.common import JobStatus, JobStage
+
+    jm = DatabaseJobManager(db_session)
+    job = jm.create_job(topic="Interrupted Job Test")
+    
+    # Simulate job was running when server terminated
+    jm.update_job_status(job.id, status=JobStatus.processing.value, stage=JobStage.motion_generation.value)
+
+    # Perform startup recovery sweep
+    recovered_count = jm.recover_stale_or_interrupted_jobs()
+    assert recovered_count >= 1
+
+    updated_job = jm.get_job(job.id)
+    assert updated_job.status == "failed"
+    assert updated_job.error_code == "INTERRUPTED_BY_RESTART"
+    assert "interrupted by a server restart" in updated_job.error_message

@@ -1,6 +1,10 @@
 import os
+import pytest
 from backend.app.storage.local import LocalStorageAdapter
 from backend.app.storage.s3 import S3CompatibleStorageAdapter
+from backend.app.storage import get_storage
+from backend.app.core.config import settings
+from backend.app.core.errors import ConfigurationError
 
 
 def test_local_storage_adapter(tmp_path):
@@ -21,8 +25,21 @@ def test_local_storage_adapter(tmp_path):
     assert storage.file_exists(test_key) is False
 
 
-def test_s3_fallback_behavior(tmp_path):
-    s3 = S3CompatibleStorageAdapter(fallback_local_dir=str(tmp_path))
-    assert s3.is_configured is False
-    path = s3.save_file(b"fallback test", "test_fallback.txt")
-    assert os.path.exists(path)
+def test_unconfigured_s3_r2_cannot_falsely_report_storage():
+    """Proves that S3/R2 adapter raises ConfigurationError and never falsely reports remote storage."""
+    with pytest.raises(ConfigurationError) as exc_info:
+        S3CompatibleStorageAdapter(bucket="my-bucket")
+    assert "not yet implemented" in str(exc_info.value)
+
+    # Test factory rejection
+    original_provider = settings.STORAGE_PROVIDER
+    try:
+        settings.STORAGE_PROVIDER = "s3"
+        # reset cached singleton
+        import backend.app.storage as storage_mod
+        storage_mod._storage_instance = None
+        with pytest.raises(ConfigurationError):
+            get_storage()
+    finally:
+        settings.STORAGE_PROVIDER = original_provider
+        storage_mod._storage_instance = None
