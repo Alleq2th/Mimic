@@ -23,7 +23,7 @@ class StorageInterface(ABC):
 
     @abstractmethod
     def save_frame(self, job_id: str, frame_index: int, local_frame_path: str) -> str:
-        """Saves an extracted or rendered frame image."""
+        """Saves an extracted or rendered frame image and returns its relative storage key."""
         pass
 
     @abstractmethod

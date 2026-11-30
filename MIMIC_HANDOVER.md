@@ -278,3 +278,19 @@ The incoming engineer should execute the following steps in sequence to launch a
 | `STORAGE_PROVIDER` | No | Defaults to `local` (`/app/outputs`). |
 | `ELEVENLABS_API_KEY` | No (Optional) | Server-side key for cloned ElevenLabs voices. Edge-TTS is active by default. |
 | `LOG_LEVEL` | No | Defaults to `INFO`. |
+
+---
+
+## 🔒 UPDATE: Task 02 Security Hardening (Visual DNA & Analysis Endpoints)
+
+### 1. Key Changes Implemented
+- **Relative Keyframe Storage References**:
+  - Modified `LocalStorageAdapter.save_frame()` to return portable relative keys (`frames/frame_{job_id}_{index:05d}.png`) instead of absolute filesystem paths.
+  - Updated `StorageInterface.save_frame()` and `LocalStorageAdapter.get_file_path()` to transparently resolve relative storage keys to local disk paths for downstream analyzers (`VisualAnalyzer`, `TypographyAnalyzer`).
+  - Guaranteed that Visual DNA profiles returned via `GET /api/analysis/jobs/{job_id}/dna` and job status responses never expose `/app/outputs` or internal filesystem paths.
+- **Access Control & Relational Boundary Enforcement**:
+  - `POST /api/analysis/upload`: Validates that `project_id` (if supplied) exists in the database, rejecting non-existent projects with HTTP 404.
+  - `GET /api/analysis/jobs/{job_id}`, `GET /api/analysis/jobs/{job_id}/dna`, and `GET /api/analysis/jobs/{job_id}/keyframes/{filename}`: Accept optional `project_id` parameter and reject cross-project access attempts with HTTP 403 Forbidden.
+  - `GET /api/analysis/jobs/{job_id}/keyframes/{filename}`: Enforces strict filename regex format validation (`^frame_[a-zA-Z0-9_\-]+\.png$`), job ID prefix matching, and verification against the job's registered Visual DNA scenes, completely preventing path traversal and cross-job asset leakage.
+- **Authentication Architecture Documentation**:
+  - Documented explicitly across API modules and specifications that Mimic currently operates without an end-user authentication or session identity system. Endpoints enforce relational project boundaries but are explicitly designated as **not production multi-user secure** until an external or upstream authentication layer is integrated.

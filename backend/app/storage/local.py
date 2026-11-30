@@ -50,14 +50,22 @@ class LocalStorageAdapter(StorageInterface):
 
     def save_frame(self, job_id: str, frame_index: int, local_frame_path: str) -> str:
         filename = f"frame_{job_id}_{frame_index:05d}.png"
-        target = self._full_path(f"frames/{filename}")
+        storage_key = f"frames/{filename}"
+        target = self._full_path(storage_key)
         os.makedirs(os.path.dirname(target), exist_ok=True)
         shutil.copy2(local_frame_path, target)
-        return target
+        return storage_key
 
     def get_file_path(self, file_key: str) -> Optional[str]:
         target = self._full_path(file_key)
-        return target if os.path.isfile(target) else None
+        if os.path.isfile(target):
+            return target
+        # Backward compatibility for bare filenames located in frames/
+        if not file_key.startswith("frames/") and not os.path.isabs(file_key):
+            fallback = self._full_path(f"frames/{file_key}")
+            if os.path.isfile(fallback):
+                return fallback
+        return None
 
     def get_file_url(self, file_key: str) -> str:
         filename = os.path.basename(file_key)
@@ -76,4 +84,10 @@ class LocalStorageAdapter(StorageInterface):
 
     def file_exists(self, file_key: str) -> bool:
         target = self._full_path(file_key)
-        return os.path.isfile(target)
+        if os.path.isfile(target):
+            return True
+        if not file_key.startswith("frames/") and not os.path.isabs(file_key):
+            fallback = self._full_path(f"frames/{file_key}")
+            if os.path.isfile(fallback):
+                return True
+        return False

@@ -43,3 +43,27 @@ def test_unconfigured_s3_r2_cannot_falsely_report_storage():
     finally:
         settings.STORAGE_PROVIDER = original_provider
         storage_mod._storage_instance = None
+
+
+def test_save_frame_returns_relative_storage_key(tmp_path):
+    """Proves that LocalStorageAdapter.save_frame returns a relative storage key and not an absolute path."""
+    storage = LocalStorageAdapter(base_dir=str(tmp_path))
+    dummy_frame = tmp_path / "raw_frame.png"
+    dummy_frame.write_bytes(b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDRmock_png")
+
+    job_id = "test-job-123"
+    frame_index = 0
+    storage_key = storage.save_frame(job_id=job_id, frame_index=frame_index, local_frame_path=str(dummy_frame))
+
+    # Verify return value is a relative storage key, not an absolute path
+    assert storage_key == f"frames/frame_{job_id}_{frame_index:05d}.png"
+    assert not os.path.isabs(storage_key)
+    assert not storage_key.startswith("/app/outputs")
+    assert not storage_key.startswith("/")
+
+    # Verify storage abstraction can resolve relative key to local path
+    resolved_path = storage.get_file_path(storage_key)
+    assert resolved_path is not None
+    assert os.path.isabs(resolved_path)
+    assert os.path.exists(resolved_path)
+    assert storage.file_exists(storage_key) is True

@@ -11,10 +11,25 @@ Mimic's analysis pipeline accepts an uploaded reference clip, stores a persisten
 
 ## API
 
-- `POST /api/analysis/upload` — multipart upload (`file`, optional `project_id`, optional `name`). The server validates the extension, upload size, actual media container, duration, resolution, and FPS before creating a job. Returns `202` with the job response.
-- `GET /api/analysis/jobs/{job_id}` — job status and progress.
-- `GET /api/analysis/jobs/{job_id}/dna` — completed Visual DNA profile, with profile JSON in the job metadata and a stored JSON file fallback.
-- `GET /api/analysis/jobs/{job_id}/keyframes/{filename}` — serves only keyframes listed in that completed job's profile. Uploaded originals are never exposed by this route and are removed after the job finishes.
+- `POST /api/analysis/upload` — multipart upload (`file`, optional `project_id`, optional `name`). The server validates the extension, upload size, actual media container, duration, resolution, and FPS before creating a job. If `project_id` is supplied, validates that the referenced project exists. Returns `202` with the job response.
+- `GET /api/analysis/jobs/{job_id}` — job status and progress. Supports optional `project_id` query parameter to enforce project boundary. Ensures internal filesystem paths are sanitized.
+- `GET /api/analysis/jobs/{job_id}/dna` — completed Visual DNA profile, with profile JSON in the job metadata and a stored JSON file fallback. Supports optional `project_id` query parameter. Guarantees that keyframe references use relative storage keys (e.g. `frames/frame_{job_id}_{index:05d}.png`) and never expose internal filesystem paths.
+- `GET /api/analysis/jobs/{job_id}/keyframes/{filename}` — serves only keyframes listed in that completed job's profile with strict filename pattern validation and path-traversal prevention. Supports optional `project_id` query parameter. Uploaded originals are never exposed by this route and are removed after the job finishes.
+
+## Security & Access Control Architecture
+
+### 1. Storage Reference Portability & Filesystem Privacy
+- `LocalStorageAdapter.save_frame()` returns relative storage keys (`frames/frame_{job_id}_{index:05d}.png`) instead of absolute filesystem paths.
+- Visual DNA profiles and API responses never expose `/app/outputs` or internal filesystem paths.
+- The storage abstraction's `get_file_path(key)` resolves relative keys to local filesystem paths for downstream processing (e.g. `VisualAnalyzer` and `TypographyAnalyzer`), ensuring seamless compatibility and portability for future object storage integrations (S3/R2).
+
+### 2. Multi-Tenancy & Access Control Boundaries
+- **Single-Tenant Workspace Architecture**: Mimic currently operates in a single-tenant workspace architecture without an end-user authentication or session identity system (no user accounts, passwords, or bearer tokens).
+- **Relational Integrity Checks**: Analysis endpoints validate project relational boundaries:
+  - Uploads with a provided `project_id` verify that the project exists in the database (returning HTTP 404 if not found).
+  - Queries on `/jobs/{job_id}`, `/jobs/{job_id}/dna`, and `/jobs/{job_id}/keyframes/{filename}` accept an optional `project_id` query parameter and reject cross-project mismatches with HTTP 403 Forbidden.
+  - Keyframe retrieval strictly enforces that the keyframe belongs to the requested job's generated profile and rejects arbitrary file paths.
+- **Limitation Documentation**: These endpoints are **not production multi-user secure**. When deploying Mimic in a multi-tenant production environment, an authentication layer (e.g., OAuth2, OIDC, or API gateway JWT validation) must be placed in front of these endpoints to bind projects and jobs to authenticated user identities.
 
 ## Configuration
 

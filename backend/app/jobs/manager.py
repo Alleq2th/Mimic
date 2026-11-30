@@ -1,3 +1,5 @@
+import os
+from ..core.config import settings
 import uuid
 import logging
 from abc import ABC, abstractmethod
