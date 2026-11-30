@@ -15,28 +15,18 @@ WORKDIR /app
 COPY backend/requirements.txt requirements.txt
 RUN pip install --no-cache-dir -r requirements.txt
 
-# Copy backend code
+# Copy backend application and authoritative static files
 COPY backend/ /app/
 
-# Copy static frontend files into /app/static
-RUN mkdir -p /app/static
-COPY index.html /app/static/
-COPY director.js /app/static/
-COPY engine.js /app/static/
-COPY extractor.js /app/static/
-COPY metaphors.js /app/static/
-COPY music.js /app/static/
-COPY sfx.js /app/static/
-COPY tts.js /app/static/
-COPY videogen.js /app/static/
-
-# Create outputs and temp directories
-RUN mkdir -p /app/outputs /app/temp
+# Create runtime directories
+RUN mkdir -p /app/static /app/outputs /app/temp /app/data
 
 # Environment configuration
 ENV PORT=10000
 ENV PYTHONUNBUFFERED=1
 ENV STATIC_DIR=/app/static
+ENV STORAGE_LOCAL_DIR=/app/outputs
+ENV TEMP_DIR=/app/temp
 
 EXPOSE 10000
 
