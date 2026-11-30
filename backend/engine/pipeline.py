@@ -4,7 +4,7 @@ import asyncio
 import subprocess
 from typing import List, Dict, Any, Callable
 from .tts import generate_speech_audio, DEFAULT_VOICE
-from .sfx_generator import create_beep_wav, create_whoosh_wav, create_ambient_synth_loop
+from .sfx_generator import create_ambient_synth_loop
 from .director import build_script_from_topic, detect_metaphor
 from .renderer import render_frame, WIDTH, HEIGHT, FPS
 
@@ -12,29 +12,29 @@ async def render_video_job(
     topic: str,
     scenes: List[Dict[str, Any]] = None,
     voice: str = DEFAULT_VOICE,
-    accent_hex: str = "#00F0FF",
+    accent_hex: str = "#FFB800",
     elevenlabs_key: str = None,
     output_dir: str = "/app/outputs",
     progress_callback: Callable[[float, str], None] = None
 ) -> str:
-    """Executes end-to-end Python + FFmpeg video generation."""
+    """High-performance Python + Edge-TTS + Pillow + FFmpeg raw pipe video generation."""
     os.makedirs(output_dir, exist_ok=True)
     temp_dir = os.path.join(output_dir, f"temp_{os.getpid()}_{int(asyncio.get_event_loop().time())}")
     os.makedirs(temp_dir, exist_ok=True)
-    frames_dir = os.path.join(temp_dir, "frames")
-    os.makedirs(frames_dir, exist_ok=True)
 
     try:
         # 1. Plan scenes
         if progress_callback:
-            progress_callback(0.05, "Structuring scene script and metaphors...")
+            progress_callback(0.05, "Structuring scene script and concepts...")
         if not scenes:
             scenes = build_script_from_topic(topic)
         
-        # Ensure metaphors are set
-        for s in scenes:
-            if "metaphor" not in s or not s["metaphor"]:
-                s["metaphor"] = detect_metaphor(s.get("narration", "") + " " + s.get("title", ""))
+        # Populate concept names for bottom dock
+        concept_names = [sc.get("badge", sc.get("title", f"STEP {idx+1}")).split()[-1] for idx, sc in enumerate(scenes)]
+        for sc in scenes:
+            sc["scenes_names"] = concept_names
+            if "metaphor" not in sc or not sc["metaphor"]:
+                sc["metaphor"] = detect_metaphor(sc.get("narration", "") + " " + sc.get("title", ""))
 
         # 2. Generate Voiceovers for each scene
         if progress_callback:
@@ -45,10 +45,10 @@ async def render_video_job(
             sc_audio = os.path.join(temp_dir, f"voice_{i}.mp3")
             text = sc.get("narration", sc.get("title", ""))
             dur = await generate_speech_audio(text, sc_audio, voice=voice, elevenlabs_key=elevenlabs_key)
-            # Ensure minimum duration for readability
             dur = max(4.0, dur)
             scene_audios.append(sc_audio)
             scene_durations.append(dur)
+            await asyncio.sleep(0.01)
 
         total_duration = sum(scene_durations)
         total_frames = int(total_duration * FPS)
@@ -65,13 +65,12 @@ async def render_video_job(
             "-c", "copy", full_voice
         ], check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
-        # 3. Create Ambient Synth Music & SFX
+        # 3. Create Ambient Synth Music & Mix
         if progress_callback:
-            progress_callback(0.30, "Synthesizing ambient audio & UI sound effects...")
+            progress_callback(0.30, "Synthesizing lo-fi synth soundtrack...")
         bgm_wav = os.path.join(temp_dir, "ambient_bgm.wav")
         create_ambient_synth_loop(bgm_wav, duration=total_duration + 2.0)
 
-        # Mix voice + ducked bgm
         mixed_audio = os.path.join(temp_dir, "mixed_audio.aac")
         filter_str = "[1:a]volume=0.22[bgm];[0:a][bgm]amix=inputs=2:duration=first[aout]"
         subprocess.run([
@@ -80,13 +79,34 @@ async def render_video_job(
             "-c:a", "aac", "-b:a", "192k", mixed_audio
         ], check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
-        # 4. Render 720x1280 frames
+        # 4. Stream Frames directly to FFmpeg pipe (No PNG files written to disk!)
         if progress_callback:
-            progress_callback(0.45, "Rendering motion graphics frames...")
+            progress_callback(0.40, "Streaming vector motion frames directly into FFmpeg...")
         
-        # Parse accent hex to RGB
         hex_clean = accent_hex.lstrip("#")
-        accent_rgb = tuple(int(hex_clean[i:i+2], 16) for i in (0, 2, 4)) if len(hex_clean) == 6 else (0, 240, 255)
+        accent_rgb = tuple(int(hex_clean[i:i+2], 16) for i in (0, 2, 4)) if len(hex_clean) == 6 else (255, 184, 0)
+
+        out_mp4 = os.path.join(output_dir, f"mimic_{int(total_duration)}s_{os.getpid()}.mp4")
+        
+        ffmpeg_cmd = [
+            "ffmpeg", "-y",
+            "-f", "rawvideo",
+            "-vcodec", "rawvideo",
+            "-s", f"{WIDTH}x{HEIGHT}",
+            "-pix_fmt", "rgb24",
+            "-r", str(FPS),
+            "-i", "-",
+            "-i", mixed_audio,
+            "-c:v", "libx264",
+            "-pix_fmt", "yuv420p",
+            "-preset", "faster",
+            "-crf", "20",
+            "-c:a", "copy",
+            "-shortest",
+            out_mp4
+        ]
+
+        proc = subprocess.Popen(ffmpeg_cmd, stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
         current_frame = 0
         total_scenes = len(scenes)
@@ -107,32 +127,17 @@ async def render_video_job(
                     global_progress=g_prog,
                     accent_rgb=accent_rgb
                 )
-                frame_img.save(os.path.join(frames_dir, f"frame_{current_frame:05d}.png"))
+                proc.stdin.write(frame_img.tobytes())
                 current_frame += 1
 
-                if current_frame % 60 == 0 and progress_callback:
-                    p = 0.45 + 0.40 * (current_frame / total_frames)
-                    progress_callback(p, f"Rendering frame {current_frame}/{total_frames}...")
+                if current_frame % 30 == 0:
+                    await asyncio.sleep(0.001) # Yield to event loop so HTTP requests respond instantly!
+                    if progress_callback:
+                        p = 0.40 + 0.55 * (current_frame / total_frames)
+                        progress_callback(p, f"Rendering frame {current_frame}/{total_frames} ({int(p*100)}%)...")
 
-        # 5. Encode with FFmpeg
-        if progress_callback:
-            progress_callback(0.88, "Encoding final H.264 MP4 with FFmpeg...")
-        
-        out_mp4 = os.path.join(output_dir, f"mimic_render_{os.getpid()}_{int(total_duration)}s.mp4")
-        subprocess.run([
-            "ffmpeg", "-y",
-            "-framerate", str(FPS),
-            "-i", os.path.join(frames_dir, "frame_%05d.png"),
-            "-i", mixed_audio,
-            "-c:v", "libx264",
-            "-pix_fmt", "yuv420p",
-            "-preset", "fast",
-            "-crf", "20",
-            "-c:a", "aac",
-            "-b:a", "192k",
-            "-shortest",
-            out_mp4
-        ], check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        proc.stdin.close()
+        proc.wait()
 
         if progress_callback:
             progress_callback(1.0, "Video render complete!")
@@ -140,5 +145,4 @@ async def render_video_job(
         return out_mp4
 
     finally:
-        # Cleanup temp directory
         shutil.rmtree(temp_dir, ignore_errors=True)
