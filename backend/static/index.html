@@ -297,8 +297,14 @@
       <!-- Recent Creations (Real database records or clean empty state) -->
       <section class="creations-section" aria-label="Recent Creations">
         <div class="creations-header">
-          <h3>Recent Creations</h3>
-          <button type="button" class="btn btn-sm btn-ghost" id="refresh-creations-btn">↻ Refresh</button>
+          <div class="creations-title" style="font-family: var(--font-display); font-size: 16px; font-weight: 700; color: var(--text-primary);">Recent Creations</div>
+          <div style="display: flex; gap: 8px; align-items: center;">
+            <button type="button" class="btn btn-sm btn-outline" id="home-view-all-projects-btn">View All Projects →</button>
+            <button type="button" class="btn btn-sm btn-ghost" id="refresh-creations-btn" title="Refresh projects from engine">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M23 4v6h-6M1 20v-6h6"></path><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path></svg>
+              Refresh
+            </button>
+          </div>
         </div>
         <div id="home-creations-container">
           <!-- Dynamically populated or falls back to empty state -->
@@ -314,31 +320,123 @@
   </main>
 
   <!-- =========================================================================
-       VIEW 2: PROJECTS PAGE (Real Project Records)
+       VIEW 2: PROJECTS PAGE (Real Project Records Workspace)
        ========================================================================= -->
   <section class="view-container" id="view-projects" aria-label="Saved Projects">
     <div class="home-wrapper">
-      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px;">
-        <h2 style="font-family: var(--font-display); font-size: 24px; font-weight: 700; margin: 0;">Projects</h2>
-        <span class="badge badge-accent" id="projects-count-badge">0 Projects</span>
+      <div class="workspace-header">
+        <div class="workspace-title-group">
+          <h2>Projects</h2>
+          <p class="workspace-subtitle">Browse, inspect, and continue working on your saved production projects.</p>
+        </div>
+        <div class="workspace-actions">
+          <span class="badge badge-accent" id="projects-count-badge">0 Projects</span>
+          <button type="button" class="btn btn-sm btn-outline" id="projects-refresh-btn">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M23 4v6h-6M1 20v-6h6"></path><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path></svg>
+            Refresh
+          </button>
+          <button type="button" class="btn btn-sm btn-primary" id="projects-new-btn">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+            New Video
+          </button>
+        </div>
       </div>
+
+      <!-- Projects Search & Filter Toolbar -->
+      <div class="workspace-toolbar" id="projects-toolbar">
+        <div class="workspace-search-box">
+          <svg class="search-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+          <input type="text" id="projects-search-input" placeholder="Search projects by name..." />
+        </div>
+        <select id="projects-filter-mode" class="workspace-filter-select" aria-label="Filter by Production Mode">
+          <option value="">All Production Modes</option>
+          <option value="prompt_to_video">Prompt to Video</option>
+          <option value="reference_reconstruction">Reference Reconstruction</option>
+          <option value="manual_storyboard">Manual Storyboard</option>
+        </select>
+        <select id="projects-filter-status" class="workspace-filter-select" aria-label="Filter by Status">
+          <option value="">All Statuses</option>
+          <option value="draft">Draft</option>
+          <option value="planning">Planning</option>
+          <option value="rendering">Rendering</option>
+          <option value="completed">Completed</option>
+          <option value="failed">Failed</option>
+        </select>
+        <select id="projects-filter-ratio" class="workspace-filter-select" aria-label="Filter by Aspect Ratio">
+          <option value="">All Aspect Ratios</option>
+          <option value="9:16">9:16 (Vertical)</option>
+          <option value="16:9">16:9 (Landscape)</option>
+          <option value="1:1">1:1 (Square)</option>
+          <option value="4:5">4:5 (Portrait)</option>
+        </select>
+        <button type="button" class="btn btn-sm btn-ghost" id="projects-clear-filters-btn">Clear</button>
+      </div>
+
+      <!-- Projects Grid / Content -->
       <div id="projects-list-container">
         <!-- Rendered dynamically -->
+      </div>
+
+      <!-- Projects Pagination -->
+      <div class="workspace-pagination" id="projects-pagination" style="display: none;">
+        <div class="pagination-info" id="projects-pagination-info">Showing 0-0 of 0</div>
+        <div class="pagination-controls">
+          <button type="button" class="btn btn-sm btn-outline" id="projects-prev-btn" disabled>← Previous</button>
+          <span style="font-size: 12px; color: var(--text-muted);" id="projects-page-number">Page 1</span>
+          <button type="button" class="btn btn-sm btn-outline" id="projects-next-btn" disabled>Next →</button>
+        </div>
       </div>
     </div>
   </section>
 
   <!-- =========================================================================
-       VIEW 3: HISTORY PAGE (Real Production Render Jobs)
+       VIEW 3: HISTORY PAGE (Real Production Render Jobs Workspace)
        ========================================================================= -->
   <section class="view-container" id="view-history" aria-label="Render History">
     <div class="home-wrapper">
-      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px;">
-        <h2 style="font-family: var(--font-display); font-size: 24px; font-weight: 700; margin: 0;">Render History</h2>
-        <span class="badge badge-accent" id="history-count-badge">0 Jobs</span>
+      <div class="workspace-header">
+        <div class="workspace-title-group">
+          <h2>Render History</h2>
+          <p class="workspace-subtitle">Review production render jobs, inspect failures, and download completed videos.</p>
+        </div>
+        <div class="workspace-actions">
+          <span class="badge badge-accent" id="history-count-badge">0 Jobs</span>
+          <button type="button" class="btn btn-sm btn-outline" id="history-refresh-btn">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M23 4v6h-6M1 20v-6h6"></path><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path></svg>
+            Refresh
+          </button>
+        </div>
       </div>
+
+      <!-- History Search & Filter Toolbar -->
+      <div class="workspace-toolbar" id="history-toolbar">
+        <div class="workspace-search-box">
+          <svg class="search-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+          <input type="text" id="history-search-input" placeholder="Search jobs by topic or ID..." />
+        </div>
+        <select id="history-filter-status" class="workspace-filter-select" aria-label="Filter by Status">
+          <option value="">All Job Statuses</option>
+          <option value="completed">Completed</option>
+          <option value="processing">Processing</option>
+          <option value="queued">Queued</option>
+          <option value="failed">Failed</option>
+        </select>
+        <button type="button" class="btn btn-sm btn-ghost" id="history-clear-filters-btn">Clear</button>
+      </div>
+
+      <!-- History Grid / Content -->
       <div id="history-list-container">
         <!-- Rendered dynamically -->
+      </div>
+
+      <!-- History Pagination -->
+      <div class="workspace-pagination" id="history-pagination" style="display: none;">
+        <div class="pagination-info" id="history-pagination-info">Showing 0-0 of 0</div>
+        <div class="pagination-controls">
+          <button type="button" class="btn btn-sm btn-outline" id="history-prev-btn" disabled>← Previous</button>
+          <span style="font-size: 12px; color: var(--text-muted);" id="history-page-number">Page 1</span>
+          <button type="button" class="btn btn-sm btn-outline" id="history-next-btn" disabled>Next →</button>
+        </div>
       </div>
     </div>
   </section>
@@ -810,6 +908,113 @@
         </div>
       </div>
 
+    </div>
+  </div>
+
+  <!-- Modal: Job Error Inspection -->
+  <div class="modal" id="job-error-modal" style="display: none;" role="dialog" aria-labelledby="job-error-modal-title" aria-modal="true">
+    <div class="modal-dialog">
+      <div class="modal-header">
+        <div style="display: flex; align-items: center; gap: 8px;">
+          <span style="font-size: 20px;">⚠️</span>
+          <h3 class="modal-title" id="job-error-modal-title">Job Failure Details</h3>
+        </div>
+        <button type="button" class="modal-close" id="job-error-modal-close" aria-label="Close error modal">×</button>
+      </div>
+      <div style="display: grid; gap: 14px;">
+        <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px;">
+          <div>
+            <span class="badge badge-error" id="job-error-code-badge">ERROR_CODE</span>
+            <span class="badge badge-neutral" id="job-error-stage-badge" style="margin-left: 6px;">Stage: Unknown</span>
+          </div>
+          <span style="font-size: 11px; color: var(--text-muted);" id="job-error-time">Timestamp</span>
+        </div>
+        <div>
+          <div style="font-size: 12px; color: var(--text-muted); margin-bottom: 4px;">Job Identifier</div>
+          <code id="job-error-id" style="font-family: var(--font-mono); font-size: 12px; color: var(--text-primary); background: var(--surface); padding: 4px 8px; border-radius: var(--radius-sm); border: 1px solid var(--border); display: block; word-break: break-all;"></code>
+        </div>
+        <div>
+          <div style="font-size: 12px; color: var(--text-muted); margin-bottom: 4px;">Error Details</div>
+          <div id="job-error-message-box" style="background: rgba(240, 107, 117, 0.08); border: 1px solid var(--error); border-radius: var(--radius-sm); padding: 12px; font-size: 13px; color: #ffb4b9; line-height: 1.5; font-family: var(--font-mono); white-space: pre-wrap; word-break: break-word;"></div>
+        </div>
+        <div id="job-error-project-action" style="display: none; padding-top: 6px; border-top: 1px solid var(--border);">
+          <div style="font-size: 12px; color: var(--text-muted); margin-bottom: 8px;">Associated Project</div>
+          <button type="button" class="btn btn-sm btn-outline" id="job-error-reopen-project-btn" style="width: 100%;">
+            📂 Reopen Associated Project
+          </button>
+        </div>
+      </div>
+      <div style="display: flex; justify-content: flex-end; gap: 8px; margin-top: 8px;">
+        <button type="button" class="btn btn-secondary" id="job-error-modal-dismiss-btn">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Video Preview Player -->
+  <div class="modal" id="job-preview-modal" style="display: none;" role="dialog" aria-labelledby="job-preview-modal-title" aria-modal="true">
+    <div class="modal-dialog" style="max-width: 640px;">
+      <div class="modal-header">
+        <h3 class="modal-title" id="job-preview-modal-title">Completed Video Preview</h3>
+        <button type="button" class="modal-close" id="job-preview-modal-close" aria-label="Close preview modal">×</button>
+      </div>
+      <div style="display: grid; gap: 12px;">
+        <div style="background: #000; border-radius: var(--radius-md); overflow: hidden; display: flex; justify-content: center; align-items: center; min-height: 240px;">
+          <video id="job-preview-player" controls playsinline style="max-width: 100%; max-height: 480px; width: 100%;"></video>
+        </div>
+        <div style="display: flex; justify-content: space-between; align-items: center; font-size: 12px; color: var(--text-muted); flex-wrap: wrap; gap: 8px;">
+          <span id="job-preview-meta-topic">Topic</span>
+          <span id="job-preview-meta-size">Size: -</span>
+        </div>
+      </div>
+      <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 8px;">
+        <button type="button" class="btn btn-secondary" id="job-preview-dismiss-btn">Close</button>
+        <a id="job-preview-download-link" href="#" download class="btn btn-primary" style="text-decoration: none;">
+          ⬇ Download MP4
+        </a>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Unfinished Draft Project Inspector -->
+  <div class="modal" id="project-draft-modal" style="display: none;" role="dialog" aria-labelledby="project-draft-modal-title" aria-modal="true">
+    <div class="modal-dialog">
+      <div class="modal-header">
+        <div style="display: flex; align-items: center; gap: 8px;">
+          <span style="font-size: 18px;">📝</span>
+          <h3 class="modal-title" id="project-draft-modal-title">Project Details</h3>
+        </div>
+        <button type="button" class="modal-close" id="project-draft-modal-close" aria-label="Close modal">×</button>
+      </div>
+      <div style="display: grid; gap: 14px;">
+        <div style="background: rgba(242, 184, 75, 0.1); border: 1px solid var(--warning); border-radius: var(--radius-sm); padding: 12px; font-size: 13px; color: var(--warning); display: flex; align-items: flex-start; gap: 10px;">
+          <span style="font-size: 18px; line-height: 1;">⚠️</span>
+          <div>
+            <div style="font-weight: 700; margin-bottom: 2px;">Unfinished Draft</div>
+            <div style="color: var(--text-secondary); font-size: 12px;">This project does not have a compiled production plan yet. You can generate a creative plan from its saved configuration without creating a duplicate project.</div>
+          </div>
+        </div>
+
+        <div class="project-meta-table">
+          <div class="project-meta-item"><span class="meta-label">Mode:</span> <span id="draft-meta-mode" style="font-weight: 600;">prompt_to_video</span></div>
+          <div class="project-meta-item"><span class="meta-label">Ratio:</span> <span id="draft-meta-ratio" style="font-weight: 600;">9:16</span></div>
+          <div class="project-meta-item"><span class="meta-label">Resolution:</span> <span id="draft-meta-res" style="font-weight: 600;">720p</span></div>
+          <div class="project-meta-item"><span class="meta-label">Frame Rate:</span> <span id="draft-meta-fps" style="font-weight: 600;">30 fps</span></div>
+          <div class="project-meta-item" style="grid-column: 1 / -1;"><span class="meta-label">Created:</span> <span id="draft-meta-created">-</span></div>
+          <div class="project-meta-item" style="grid-column: 1 / -1;"><span class="meta-label">Project ID:</span> <code id="draft-meta-id" style="font-size: 11px;">-</code></div>
+        </div>
+
+        <div>
+          <label for="draft-rename-input" style="font-size: 12px; color: var(--text-secondary); display: block; margin-bottom: 4px;">Project Name</label>
+          <div style="display: flex; gap: 8px;">
+            <input type="text" id="draft-rename-input" class="form-control" style="flex: 1; padding: 6px 10px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-sm); color: var(--text-primary);" />
+            <button type="button" class="btn btn-sm btn-outline" id="draft-save-name-btn">Save Name</button>
+          </div>
+        </div>
+      </div>
+      <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 8px; flex-wrap: wrap; gap: 8px;">
+        <button type="button" class="btn btn-secondary" id="project-draft-modal-dismiss-btn">Close</button>
+        <button type="button" class="btn btn-primary" id="draft-continue-creation-btn">✨ Generate Production Plan</button>
+      </div>
     </div>
   </div>
 
@@ -2406,11 +2611,440 @@
         };
       }
 
-      // 9. Recent Creations & Projects List Loading
+      // -------------------------------------------------------------
+      // STAGE 3: COMPLETE PROJECTS & HISTORY WORKSPACES
+      // -------------------------------------------------------------
+
+      // Pagination & Filter State
+      let projectsOffset = 0;
+      const projectsLimit = 12;
+      let projectsTotal = 0;
+      let projectsData = [];
+
+      let historyOffset = 0;
+      const historyLimit = 12;
+      let historyTotal = 0;
+      let historyData = [];
+
+      // Helper to render restored plan into Storyboard step
+      function renderStoryboardFromPlan(plan, project) {
+        const script = plan.script || {};
+        const hookEl = document.getElementById('guide-script-hook');
+        const ctaEl = document.getElementById('guide-script-cta');
+        const badgeEl = document.getElementById('guide-plan-timing-badge');
+        const scenesContainer = document.getElementById('guide-scenes-breakdown');
+
+        if (hookEl) hookEl.textContent = script.hook || 'High-retention intro narrative';
+        if (ctaEl) ctaEl.textContent = script.cta || 'Follow for Part 2';
+        if (badgeEl) {
+          const dur = plan.actual_duration_seconds || plan.target_duration_seconds || (plan.project_settings && plan.project_settings.duration_seconds) || 30;
+          badgeEl.textContent = `${Number(dur).toFixed(1)}s · ${plan.storyboard ? plan.storyboard.length : 0} Scenes`;
+        }
+
+        if (scenesContainer) {
+          scenesContainer.innerHTML = '';
+          const scenes = plan.storyboard || [];
+          scenes.forEach((sc, idx) => {
+            const sceneCard = document.createElement('div');
+            sceneCard.className = 'storyboard-scene-card';
+            sceneCard.style.cssText = 'background: var(--surface-elevated); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 12px; display: flex; flex-direction: column; gap: 8px;';
+            
+            sceneCard.innerHTML = `
+              <div style="display: flex; justify-content: space-between; align-items: center;">
+                <span style="font-family: var(--font-display); font-size: 13px; font-weight: 700; color: var(--accent-soft);">
+                  Scene ${String(idx + 1).padStart(2, '0')} · ${Number(sc.duration || sc.duration_seconds || 5).toFixed(1)}s
+                </span>
+                <div style="display: flex; gap: 6px;">
+                  <button type="button" class="btn btn-sm btn-ghost btn-regen-scene" data-scene-id="${sc.scene_id}" title="Regenerate this specific scene">
+                    🔄 Regenerate
+                  </button>
+                </div>
+              </div>
+              <div>
+                <label style="font-size: 11px; color: var(--text-muted); display: block; margin-bottom: 2px;">Scene Title</label>
+                <input type="text" class="input scene-edit-title" value="${escapeHtml(sc.title || '')}" style="width: 100%; font-size: 13px;">
+              </div>
+              <div>
+                <label style="font-size: 11px; color: var(--text-muted); display: block; margin-bottom: 2px;">Voiceover Narration</label>
+                <textarea class="textarea scene-edit-narration" rows="2" style="width: 100%; font-size: 12px;">${escapeHtml(sc.narration || '')}</textarea>
+              </div>
+              <div style="display: flex; gap: 8px; font-size: 11px; color: var(--text-muted);">
+                <span>Visual Prompt: <strong style="color: var(--text-secondary);">${escapeHtml(sc.visual_prompt || sc.metaphor || 'abstract')}</strong></span>
+              </div>
+            `;
+
+            const titleInput = sceneCard.querySelector('.scene-edit-title');
+            const narrInput = sceneCard.querySelector('.scene-edit-narration');
+            titleInput.addEventListener('change', (e) => {
+              sc.title = e.target.value;
+            });
+            narrInput.addEventListener('change', (e) => {
+              sc.narration = e.target.value;
+            });
+
+            const regenBtn = sceneCard.querySelector('.btn-regen-scene');
+            regenBtn.addEventListener('click', async () => {
+              if (!currentProjectId || !sc.scene_id) return;
+              regenBtn.textContent = '⏳ Regenerating...';
+              regenBtn.disabled = true;
+              try {
+                const regenRes = await fetch(`${apiBase}/api/projects/${currentProjectId}/creative/plan/scenes/${sc.scene_id}/regenerate`, {
+                  method: 'POST',
+                  headers: { 'Content-Type': 'application/json' },
+                  body: JSON.stringify({ instructions: 'Make visual metaphor and hook more punchy' })
+                });
+                if (regenRes.ok) {
+                  const updatedScene = await regenRes.json();
+                  sc.title = updatedScene.title;
+                  sc.narration = updatedScene.narration;
+                  titleInput.value = updatedScene.title;
+                  narrInput.value = updatedScene.narration;
+                  regenBtn.textContent = '✓ Done';
+                  setTimeout(() => { regenBtn.textContent = '🔄 Regenerate'; regenBtn.disabled = false; }, 1500);
+                } else {
+                  throw new Error(`HTTP ${regenRes.status}`);
+                }
+              } catch (re) {
+                alert(`Regeneration failed: ${re.message}`);
+                regenBtn.textContent = '🔄 Regenerate';
+                regenBtn.disabled = false;
+              }
+            });
+
+            scenesContainer.appendChild(sceneCard);
+          });
+        }
+      }
+
+      // Open Project Workflow
+      async function openProject(projectId) {
+        if (!projectId) return;
+
+        try {
+          // 1. Fetch project record
+          const pRes = await fetch(`${apiBase}/api/projects/${projectId}`);
+          if (!pRes.ok) {
+            let msg = `Project not found (${pRes.status})`;
+            try {
+              const err = await pRes.json();
+              msg = err.detail || (err.error && err.error.message) || msg;
+            } catch (e) {}
+            alert(`Could not open project: ${msg}`);
+            return;
+          }
+          const project = await pRes.json();
+
+          // 2. Fetch saved production plan
+          let savedPlan = null;
+          try {
+            const planRes = await fetch(`${apiBase}/api/projects/${projectId}/creative/plan`);
+            if (planRes.ok) {
+              savedPlan = await planRes.json();
+            } else if (planRes.status === 404) {
+              savedPlan = null; // Unfinished draft
+            }
+          } catch (pe) {
+            console.warn('Could not retrieve plan:', pe);
+          }
+
+          if (savedPlan && savedPlan.plan_id) {
+            // Case A: Production plan exists -> Restore project and storyboard
+            currentProjectId = project.project_id;
+            currentPlan = savedPlan;
+            currentJobId = null;
+            if (activeJobPollInterval) {
+              clearInterval(activeJobPollInterval);
+              activeJobPollInterval = null;
+            }
+
+            const cd = savedPlan.creative_direction || {};
+            const ps = savedPlan.project_settings || {};
+            const audio = savedPlan.audio || {};
+
+            activeBrief = {
+              topic: cd.topic || project.name,
+              prompt: cd.concept || cd.topic || project.name,
+              creation_mode: savedPlan.creation_mode || project.production_mode || 'prompt_to_video',
+              target_duration_seconds: cd.target_duration_seconds || ps.duration_seconds || 30,
+              aspect_ratio: ps.aspect_ratio || project.aspect_ratio || '9:16',
+              selected_direction_id: cd.direction_id
+            };
+            selectedDirection = cd;
+
+            // Restore form option fields in guided modal
+            const optStyle = document.getElementById('guide-opt-style');
+            const optRatio = document.getElementById('guide-opt-ratio');
+            const optDuration = document.getElementById('guide-opt-duration');
+            const optVoice = document.getElementById('guide-opt-voice');
+            const optMusic = document.getElementById('guide-opt-music');
+
+            if (optStyle && cd.visual_style) optStyle.value = cd.visual_style;
+            if (optRatio && ps.aspect_ratio) optRatio.value = ps.aspect_ratio;
+            if (optDuration) optDuration.value = String(activeBrief.target_duration_seconds);
+            if (optVoice && audio.voice_id) optVoice.value = audio.voice_id;
+            if (optMusic && audio.music_track) optMusic.value = audio.music_track;
+
+            // Navigate guided modal directly to Step 3 (Storyboard)
+            openGuidedModal();
+            goToStep(3);
+
+            renderStoryboardFromPlan(savedPlan, project);
+
+            // Notice banner in Step 3
+            let banner = document.getElementById('project-reopen-banner');
+            const scenesContainer = document.getElementById('guide-scenes-breakdown');
+            if (!banner && scenesContainer) {
+              banner = document.createElement('div');
+              banner.id = 'project-reopen-banner';
+              scenesContainer.parentNode.insertBefore(banner, scenesContainer);
+            }
+            if (banner) {
+              banner.innerHTML = `
+                <div style="background: rgba(118, 87, 255, 0.12); border: 1px solid var(--accent); border-radius: var(--radius-md); padding: 10px 14px; margin-bottom: 12px; display: flex; justify-content: space-between; align-items: center; font-size: 13px;">
+                  <div>📂 Project: <strong>${escapeHtml(project.name)}</strong> · Restored Plan <code>${escapeHtml(savedPlan.plan_id)}</code></div>
+                  <span class="badge badge-accent">${escapeHtml(project.status || 'planning')}</span>
+                </div>
+              `;
+            }
+          } else {
+            // Case B: No saved plan -> Clearly identify as an unfinished draft
+            showProjectDraftModal(project);
+          }
+        } catch (err) {
+          console.error('Error opening project:', err);
+          alert(`Failed to open project: ${err.message}`);
+        }
+      }
+
+      // Continue Unfinished Draft without duplicate project creation
+      async function continueDraftCreationFlow(projectId, projectName) {
+        currentProjectId = projectId;
+        currentPlan = null;
+        currentJobId = null;
+        activeBrief = null;
+        activeDirections = [];
+        selectedDirection = null;
+        if (activeJobPollInterval) {
+          clearInterval(activeJobPollInterval);
+          activeJobPollInterval = null;
+        }
+
+        guideFooterBtnNext.disabled = true;
+        openGuidedModal();
+        goToStep(1);
+
+        directionsContainer.innerHTML = `
+          <div style="text-align: center; padding: 30px; color: var(--text-muted);">
+            <div class="spinner" style="margin: 0 auto 12px auto;"></div>
+            <div>Loading creative directions for draft project...</div>
+          </div>
+        `;
+
+        try {
+          const ratio = currentCreationMode === 'advanced' ? homeOptRatio.value : '9:16';
+          activeBrief = {
+            topic: projectName || 'Commercial Concept',
+            prompt: projectName || 'Commercial Concept',
+            creation_mode: 'prompt_to_video',
+            target_duration_seconds: 30,
+            aspect_ratio: ratio
+          };
+
+          const dirRes = await fetch(`${apiBase}/api/projects/${currentProjectId}/creative/directions`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(activeBrief)
+          });
+
+          if (!dirRes.ok) {
+            let errMsg = `Creative directions request failed (${dirRes.status})`;
+            try {
+              const errPayload = await dirRes.json();
+              errMsg = errPayload.detail || errMsg;
+            } catch (e) {}
+            throw new Error(errMsg);
+          }
+
+          activeDirections = await dirRes.json();
+          renderDirectionsOptions(activeDirections);
+        } catch (err) {
+          directionsContainer.innerHTML = `
+            <div style="background: var(--surface-elevated); border: 1px solid var(--error); border-radius: var(--radius-md); padding: 18px; text-align: left;">
+              <div style="font-weight: 700; color: var(--error); font-family: var(--font-display);">Directions Generation Failed</div>
+              <div style="font-size: 13px; color: var(--text-secondary); margin-top: 6px;">${escapeHtml(err.message)}</div>
+            </div>
+          `;
+        }
+      }
+
+      // Unfinished Draft Modal Inspector
+      function showProjectDraftModal(project) {
+        const modal = document.getElementById('project-draft-modal');
+        if (!modal) return;
+
+        document.getElementById('project-draft-modal-title').textContent = project.name || 'Untitled Draft';
+        document.getElementById('draft-meta-mode').textContent = project.production_mode || 'prompt_to_video';
+        document.getElementById('draft-meta-ratio').textContent = project.aspect_ratio || '9:16';
+        document.getElementById('draft-meta-res').textContent = project.resolution || '720p';
+        document.getElementById('draft-meta-fps').textContent = `${project.frame_rate || 30} fps`;
+        document.getElementById('draft-meta-created').textContent = project.creation_date ? new Date(project.creation_date).toLocaleString() : 'Recent';
+        document.getElementById('draft-meta-id').textContent = project.project_id;
+        
+        const renameInput = document.getElementById('draft-rename-input');
+        renameInput.value = project.name || '';
+
+        const saveNameBtn = document.getElementById('draft-save-name-btn');
+        saveNameBtn.onclick = async () => {
+          const newName = renameInput.value.trim();
+          if (!newName) return;
+          saveNameBtn.disabled = true;
+          saveNameBtn.textContent = 'Saving...';
+          try {
+            const pPatch = await fetch(`${apiBase}/api/projects/${project.project_id}`, {
+              method: 'PATCH',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ name: newName })
+            });
+            if (pPatch.ok) {
+              project.name = newName;
+              document.getElementById('project-draft-modal-title').textContent = newName;
+              saveNameBtn.textContent = 'Saved ✓';
+              setTimeout(() => { saveNameBtn.textContent = 'Save Name'; saveNameBtn.disabled = false; }, 1500);
+              loadProjectsView();
+              loadRecentCreations();
+            } else {
+              throw new Error(`HTTP ${pPatch.status}`);
+            }
+          } catch (ne) {
+            alert(`Could not rename: ${ne.message}`);
+            saveNameBtn.disabled = false;
+            saveNameBtn.textContent = 'Save Name';
+          }
+        };
+
+        const continueBtn = document.getElementById('draft-continue-creation-btn');
+        continueBtn.onclick = () => {
+          modal.style.display = 'none';
+          continueDraftCreationFlow(project.project_id, project.name || 'Commercial Concept');
+        };
+
+        modal.style.display = 'flex';
+      }
+
+      // Quick Rename Prompt
+      async function handleRenameProjectPrompt(projectId, currentName) {
+        const newName = prompt('Enter new project name:', currentName || '');
+        if (!newName || newName.trim() === '' || newName === currentName) return;
+
+        try {
+          const res = await fetch(`${apiBase}/api/projects/${projectId}`, {
+            method: 'PATCH',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ name: newName.trim() })
+          });
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
+          loadProjectsView();
+          loadRecentCreations();
+        } catch (err) {
+          alert(`Could not rename project: ${err.message}`);
+        }
+      }
+
+      // Job Error Inspection Modal
+      async function showJobErrorModal(jobId, projectId = null) {
+        const modal = document.getElementById('job-error-modal');
+        if (!modal) return;
+
+        const codeBadge = document.getElementById('job-error-code-badge');
+        const stageBadge = document.getElementById('job-error-stage-badge');
+        const idBox = document.getElementById('job-error-id');
+        const timeBox = document.getElementById('job-error-time');
+        const msgBox = document.getElementById('job-error-message-box');
+        const projectAction = document.getElementById('job-error-project-action');
+        const reopenBtn = document.getElementById('job-error-reopen-project-btn');
+
+        idBox.textContent = jobId;
+        msgBox.textContent = 'Fetching error diagnostics from engine...';
+        modal.style.display = 'flex';
+
+        try {
+          const res = await fetch(`${apiBase}/api/jobs/${jobId}/errors`);
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
+          const errData = await res.json();
+
+          codeBadge.textContent = errData.error_code || 'RENDER_FAILED';
+          stageBadge.textContent = `Stage: ${errData.stage || 'unknown'}`;
+          timeBox.textContent = errData.timestamp ? new Date(errData.timestamp).toLocaleString() : '';
+          msgBox.textContent = errData.error_message || 'An unspecified error occurred during rendering.';
+
+          if (projectId) {
+            projectAction.style.display = 'block';
+            reopenBtn.onclick = () => {
+              modal.style.display = 'none';
+              openProject(projectId);
+            };
+          } else {
+            projectAction.style.display = 'none';
+          }
+        } catch (err) {
+          codeBadge.textContent = 'FETCH_FAILED';
+          msgBox.textContent = `Could not retrieve failure diagnostics: ${err.message}`;
+          projectAction.style.display = 'none';
+        }
+      }
+
+      // Video Preview Modal
+      function showJobPreviewModal(videoUrl, topic, fileSize) {
+        const modal = document.getElementById('job-preview-modal');
+        if (!modal) return;
+
+        const player = document.getElementById('job-preview-player');
+        const topicMeta = document.getElementById('job-preview-meta-topic');
+        const sizeMeta = document.getElementById('job-preview-meta-size');
+        const dlLink = document.getElementById('job-preview-download-link');
+
+        player.src = videoUrl;
+        topicMeta.textContent = topic;
+        sizeMeta.textContent = fileSize ? `Size: ${fileSize} MB` : '';
+        dlLink.href = videoUrl;
+
+        modal.style.display = 'flex';
+        player.play().catch(() => {});
+      }
+
+      // Modal Close Handlers
+      function setupModalClose(modalId, closeBtnId, dismissBtnId, onCloseCallback) {
+        const modal = document.getElementById(modalId);
+        const closeBtn = document.getElementById(closeBtnId);
+        const dismissBtn = document.getElementById(dismissBtnId);
+        const close = () => {
+          if (modal) modal.style.display = 'none';
+          if (onCloseCallback) onCloseCallback();
+        };
+        if (closeBtn) closeBtn.onclick = close;
+        if (dismissBtn) dismissBtn.onclick = close;
+        if (modal) {
+          modal.addEventListener('click', (e) => {
+            if (e.target === modal) close();
+          });
+        }
+      }
+
+      setupModalClose('job-error-modal', 'job-error-modal-close', 'job-error-modal-dismiss-btn');
+      setupModalClose('project-draft-modal', 'project-draft-modal-close', 'project-draft-modal-dismiss-btn');
+      setupModalClose('job-preview-modal', 'job-preview-modal-close', 'job-preview-dismiss-btn', () => {
+        const player = document.getElementById('job-preview-player');
+        if (player) {
+          player.pause();
+          player.src = '';
+        }
+      });
+
+      // 9. Recent Creations Loading (Home Screen)
       async function loadRecentCreations() {
         const container = document.getElementById('home-creations-container');
         try {
-          const res = await fetch(`${apiBase}/api/projects`);
+          const res = await fetch(`${apiBase}/api/projects?limit=6`);
           if (!res.ok) throw new Error('Fetch failed');
           const projects = await res.json();
 
@@ -2431,25 +3065,29 @@
           projects.slice(0, 6).forEach(p => {
             const card = document.createElement('div');
             card.className = 'project-card-item';
-            const dateStr = p.creation_date ? new Date(p.creation_date).toLocaleDateString() : 'Recent';
+            const dateStr = p.creation_date ? new Date(p.creation_date).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' }) : 'Recent';
             
+            const statusBadgeClass = p.status === 'completed' ? 'badge-success' :
+              (p.status === 'failed' ? 'badge-error' :
+              (p.status === 'rendering' ? 'badge-warning' :
+              (p.status === 'planning' ? 'badge-info' : 'badge-neutral')));
+
             card.innerHTML = `
-              <div class="project-card-title">${escapeHtml(p.name || 'Untitled Video')}</div>
+              <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 8px;">
+                <div class="project-card-title">${escapeHtml(p.name || 'Untitled Video')}</div>
+                <span class="badge ${statusBadgeClass}">${escapeHtml(p.status || 'draft')}</span>
+              </div>
               <div class="project-card-meta">
                 <span class="badge badge-accent">${escapeHtml(p.production_mode || 'prompt_to_video')}</span>
                 <span>📐 ${escapeHtml(p.aspect_ratio || '9:16')}</span>
                 <span>📅 ${dateStr}</span>
               </div>
-              <div style="display: flex; gap: 8px; margin-top: 4px;">
-                <button type="button" class="btn btn-sm btn-outline open-proj-studio-btn" style="flex: 1;">Open in Studio</button>
+              <div style="display: flex; gap: 8px; margin-top: auto; padding-top: 8px;">
+                <button type="button" class="btn btn-sm btn-primary open-proj-home-btn" style="flex: 1;">Open Project</button>
               </div>
             `;
 
-            card.querySelector('.open-proj-studio-btn').addEventListener('click', () => {
-              switchView('studio');
-              if ($('pr')) $('pr').value = p.topic || p.name;
-              $('g').click();
-            });
+            card.querySelector('.open-proj-home-btn').addEventListener('click', () => openProject(p.project_id));
 
             grid.appendChild(card);
           });
@@ -2459,126 +3097,484 @@
         }
       }
 
+      // 10. Projects Workspace Loading
       async function loadProjectsView() {
         const container = document.getElementById('projects-list-container');
         const badge = document.getElementById('projects-count-badge');
-        container.innerHTML = '<div style="padding: 20px; color: var(--text-muted); text-align: center;">Loading saved projects...</div>';
+        const paginationBar = document.getElementById('projects-pagination');
+        const paginationInfo = document.getElementById('projects-pagination-info');
+        const prevBtn = document.getElementById('projects-prev-btn');
+        const nextBtn = document.getElementById('projects-next-btn');
+        const pageNumber = document.getElementById('projects-page-number');
+
+        container.innerHTML = `
+          <div style="text-align: center; padding: 48px 16px; color: var(--text-muted);">
+            <div class="spinner" style="margin: 0 auto 12px auto;"></div>
+            <div>Loading saved projects from engine...</div>
+          </div>
+        `;
 
         try {
-          const res = await fetch(`${apiBase}/api/projects`);
-          if (!res.ok) throw new Error('Fetch failed');
+          const res = await fetch(`${apiBase}/api/projects?limit=${projectsLimit}&offset=${projectsOffset}`);
+          if (!res.ok) {
+            let errText = `HTTP ${res.status}`;
+            try {
+              const errJson = await res.json();
+              errText = errJson.detail || (errJson.error && errJson.error.message) || errText;
+            } catch (e) {}
+            throw new Error(errText);
+          }
+
           const projects = await res.json();
+          projectsData = projects || [];
 
-          badge.textContent = `${projects.length} Project${projects.length === 1 ? '' : 's'}`;
+          // Total count check
+          const countRes = await fetch(`${apiBase}/api/projects?limit=500`);
+          if (countRes.ok) {
+            const allProjects = await countRes.json();
+            projectsTotal = allProjects.length;
+          } else {
+            projectsTotal = projectsData.length;
+          }
 
-          if (projects.length === 0) {
+          badge.textContent = `${projectsTotal} Project${projectsTotal === 1 ? '' : 's'}`;
+
+          // Filters
+          const searchTerm = (document.getElementById('projects-search-input')?.value || '').trim().toLowerCase();
+          const filterMode = document.getElementById('projects-filter-mode')?.value || '';
+          const filterStatus = document.getElementById('projects-filter-status')?.value || '';
+          const filterRatio = document.getElementById('projects-filter-ratio')?.value || '';
+
+          let filteredProjects = projectsData.filter(p => {
+            if (searchTerm) {
+              const nameMatch = (p.name || '').toLowerCase().includes(searchTerm);
+              const idMatch = (p.project_id || '').toLowerCase().includes(searchTerm);
+              if (!nameMatch && !idMatch) return false;
+            }
+            if (filterMode && p.production_mode !== filterMode) return false;
+            if (filterStatus && p.status !== filterStatus) return false;
+            if (filterRatio && p.aspect_ratio !== filterRatio) return false;
+            return true;
+          });
+
+          if (projectsTotal === 0) {
+            paginationBar.style.display = 'none';
             container.innerHTML = `
-              <div class="empty-state" style="padding: 40px; border: 1px dashed var(--border); border-radius: var(--radius-lg); text-align: center;">
-                <div class="empty-state-title" style="font-family: var(--font-display); font-size: 16px; font-weight: 600;">No projects saved yet</div>
-                <div class="empty-state-desc" style="font-size: 13px; color: var(--text-muted); margin-top: 6px;">Start from the Home screen by generating a video.</div>
+              <div class="empty-state" style="padding: 48px 20px; border: 1px dashed var(--border); border-radius: var(--radius-lg); text-align: center; background: var(--surface);">
+                <div style="font-size: 32px; margin-bottom: 12px;">📁</div>
+                <div style="font-family: var(--font-display); font-size: 17px; font-weight: 700; color: var(--text-primary);">No saved projects yet</div>
+                <div style="font-size: 13px; color: var(--text-muted); margin-top: 6px; max-width: 400px; margin-left: auto; margin-right: auto;">
+                  Turn your ideas into extraordinary videos from the Home screen. Every video you plan or render is preserved here.
+                </div>
+                <button type="button" class="btn btn-primary" id="btn-empty-create-project" style="margin-top: 16px;">
+                  ✨ Create Your First Video
+                </button>
               </div>
             `;
+            document.getElementById('btn-empty-create-project')?.addEventListener('click', () => switchView('home'));
             return;
           }
 
-          container.innerHTML = '<div class="creations-grid" id="full-projects-grid"></div>';
+          if (filteredProjects.length === 0) {
+            paginationBar.style.display = 'none';
+            container.innerHTML = `
+              <div class="empty-state" style="padding: 40px 20px; border: 1px dashed var(--border); border-radius: var(--radius-lg); text-align: center; background: var(--surface);">
+                <div style="font-size: 28px; margin-bottom: 10px;">🔍</div>
+                <div style="font-family: var(--font-display); font-size: 16px; font-weight: 600;">No projects match your filters</div>
+                <div style="font-size: 13px; color: var(--text-muted); margin-top: 4px;">Try clearing search keywords or selecting different filter options.</div>
+                <button type="button" class="btn btn-sm btn-outline" id="btn-reset-proj-filters" style="margin-top: 14px;">Reset Filters</button>
+              </div>
+            `;
+            document.getElementById('btn-reset-proj-filters')?.addEventListener('click', () => {
+              const sInp = document.getElementById('projects-search-input');
+              const mSel = document.getElementById('projects-filter-mode');
+              const stSel = document.getElementById('projects-filter-status');
+              const rSel = document.getElementById('projects-filter-ratio');
+              if (sInp) sInp.value = '';
+              if (mSel) mSel.value = '';
+              if (stSel) stSel.value = '';
+              if (rSel) rSel.value = '';
+              loadProjectsView();
+            });
+            return;
+          }
+
+          container.innerHTML = '<div class="projects-grid" id="full-projects-grid"></div>';
           const grid = document.getElementById('full-projects-grid');
 
-          projects.forEach(p => {
+          filteredProjects.forEach(p => {
             const card = document.createElement('div');
-            card.className = 'project-card-item';
-            const dateStr = p.creation_date ? new Date(p.creation_date).toLocaleString() : 'Recent';
+            card.className = 'project-card';
+            const createdStr = p.creation_date ? new Date(p.creation_date).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' }) : 'Recent';
+            const updatedStr = p.updated_at ? new Date(p.updated_at).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' }) : createdStr;
             
+            const statusBadgeClass = p.status === 'completed' ? 'badge-success' :
+              (p.status === 'failed' ? 'badge-error' :
+              (p.status === 'rendering' ? 'badge-warning' :
+              (p.status === 'planning' ? 'badge-info' : 'badge-neutral')));
+
             card.innerHTML = `
-              <div style="display: flex; justify-content: space-between; align-items: center;">
-                <div class="project-card-title">${escapeHtml(p.name || 'Untitled')}</div>
-                <span class="badge badge-info">${escapeHtml(p.status || 'draft')}</span>
+              <div class="project-card-header">
+                <h3 class="project-card-title">${escapeHtml(p.name || 'Untitled Video')}</h3>
+                <span class="badge ${statusBadgeClass}">${escapeHtml(p.status || 'draft')}</span>
               </div>
-              <div class="project-card-meta">
-                <span>Mode: ${escapeHtml(p.production_mode || 'prompt_to_video')}</span>
-                <span>Ratio: ${escapeHtml(p.aspect_ratio || '9:16')}</span>
-                <span>Resolution: ${escapeHtml(p.resolution || '720p')}</span>
+              <div style="display: flex; gap: 6px; flex-wrap: wrap;">
+                <span class="badge badge-accent">${escapeHtml(p.production_mode || 'prompt_to_video')}</span>
               </div>
-              <div style="font-size: 11px; color: var(--text-muted);">Created: ${dateStr}</div>
-              <div style="display: flex; gap: 8px; margin-top: 6px;">
-                <button type="button" class="btn btn-sm btn-primary open-proj-btn" style="flex: 1;">Open in Studio</button>
+              <div class="project-meta-table">
+                <div class="project-meta-item"><span class="meta-label">Ratio:</span> <strong>${escapeHtml(p.aspect_ratio || '9:16')}</strong></div>
+                <div class="project-meta-item"><span class="meta-label">Res:</span> <strong>${escapeHtml(p.resolution || '720p')}</strong></div>
+                <div class="project-meta-item"><span class="meta-label">FPS:</span> <strong>${escapeHtml(String(p.frame_rate || 30))} fps</strong></div>
+                <div class="project-meta-item"><span class="meta-label">Updated:</span> <span>${updatedStr}</span></div>
+                <div class="project-meta-item" style="grid-column: 1 / -1;"><span class="meta-label">Created:</span> <span>${createdStr}</span></div>
+              </div>
+              <div style="display: flex; gap: 8px; margin-top: auto;">
+                <button type="button" class="btn btn-sm btn-primary btn-open-project" data-id="${p.project_id}" style="flex: 1;">
+                  Open Project
+                </button>
+                <button type="button" class="btn btn-sm btn-ghost btn-rename-project" data-id="${p.project_id}" data-name="${escapeHtml(p.name)}" title="Rename project">
+                  ✏️
+                </button>
               </div>
             `;
 
-            card.querySelector('.open-proj-btn').addEventListener('click', () => {
-              switchView('studio');
-              if ($('pr')) $('pr').value = p.topic || p.name;
-              $('g').click();
-            });
+            card.querySelector('.btn-open-project').addEventListener('click', () => openProject(p.project_id));
+            card.querySelector('.btn-rename-project').addEventListener('click', () => handleRenameProjectPrompt(p.project_id, p.name));
 
             grid.appendChild(card);
           });
 
-        } catch (e) {
-          container.innerHTML = '<div style="color: var(--error);">Failed to load projects.</div>';
+          // Pagination
+          const startIdx = projectsOffset + 1;
+          const endIdx = Math.min(projectsOffset + projectsData.length, projectsTotal);
+          const currentPage = Math.floor(projectsOffset / projectsLimit) + 1;
+          const totalPages = Math.ceil(projectsTotal / projectsLimit) || 1;
+
+          paginationInfo.textContent = `Showing ${startIdx}-${endIdx} of ${projectsTotal} projects`;
+          pageNumber.textContent = `Page ${currentPage} of ${totalPages}`;
+          prevBtn.disabled = projectsOffset <= 0;
+          nextBtn.disabled = projectsOffset + projectsLimit >= projectsTotal;
+          paginationBar.style.display = projectsTotal > projectsLimit ? 'flex' : 'none';
+
+        } catch (err) {
+          console.error('Projects load failed:', err);
+          paginationBar.style.display = 'none';
+          container.innerHTML = `
+            <div style="background: var(--surface-elevated); border: 1px solid var(--error); border-radius: var(--radius-md); padding: 24px; text-align: center;">
+              <div style="color: var(--error); font-weight: 700; font-family: var(--font-display); font-size: 16px;">Failed to Load Projects</div>
+              <div style="font-size: 13px; color: var(--text-secondary); margin-top: 6px;">${escapeHtml(err.message)}</div>
+              <button type="button" class="btn btn-sm btn-outline" id="projects-retry-btn" style="margin-top: 14px;">Try Again</button>
+            </div>
+          `;
+          document.getElementById('projects-retry-btn')?.addEventListener('click', loadProjectsView);
         }
       }
 
+      // 11. History Workspace Loading
       async function loadHistoryView() {
         const container = document.getElementById('history-list-container');
         const badge = document.getElementById('history-count-badge');
-        container.innerHTML = '<div style="padding: 20px; color: var(--text-muted); text-align: center;">Loading render history...</div>';
+        const paginationBar = document.getElementById('history-pagination');
+        const paginationInfo = document.getElementById('history-pagination-info');
+        const prevBtn = document.getElementById('history-prev-btn');
+        const nextBtn = document.getElementById('history-next-btn');
+        const pageNumber = document.getElementById('history-page-number');
+
+        container.innerHTML = `
+          <div style="text-align: center; padding: 48px 16px; color: var(--text-muted);">
+            <div class="spinner" style="margin: 0 auto 12px auto;"></div>
+            <div>Loading render history from engine...</div>
+          </div>
+        `;
 
         try {
-          const res = await fetch(`${apiBase}/api/jobs`);
-          if (!res.ok) throw new Error('Fetch failed');
+          const filterStatus = document.getElementById('history-filter-status')?.value || '';
+          let statusQuery = filterStatus ? `&status=${encodeURIComponent(filterStatus)}` : '';
+
+          const res = await fetch(`${apiBase}/api/jobs?limit=${historyLimit}&offset=${historyOffset}${statusQuery}`);
+          if (!res.ok) {
+            let errText = `HTTP ${res.status}`;
+            try {
+              const errJson = await res.json();
+              errText = errJson.detail || (errJson.error && errJson.error.message) || errText;
+            } catch (e) {}
+            throw new Error(errText);
+          }
+
           const jobs = await res.json();
+          historyData = jobs || [];
 
-          badge.textContent = `${jobs.length} Job${jobs.length === 1 ? '' : 's'}`;
+          // Total count check
+          const countRes = await fetch(`${apiBase}/api/jobs?limit=500${statusQuery}`);
+          if (countRes.ok) {
+            const allJobs = await countRes.json();
+            historyTotal = allJobs.length;
+          } else {
+            historyTotal = historyData.length;
+          }
 
-          if (jobs.length === 0) {
+          badge.textContent = `${historyTotal} Job${historyTotal === 1 ? '' : 's'}`;
+
+          const searchTerm = (document.getElementById('history-search-input')?.value || '').trim().toLowerCase();
+          let filteredJobs = historyData.filter(j => {
+            if (searchTerm) {
+              const topicMatch = (j.topic || '').toLowerCase().includes(searchTerm);
+              const idMatch = (j.id || '').toLowerCase().includes(searchTerm);
+              if (!topicMatch && !idMatch) return false;
+            }
+            return true;
+          });
+
+          if (historyTotal === 0) {
+            paginationBar.style.display = 'none';
             container.innerHTML = `
-              <div class="empty-state" style="padding: 40px; border: 1px dashed var(--border); border-radius: var(--radius-lg); text-align: center;">
-                <div class="empty-state-title" style="font-family: var(--font-display); font-size: 16px; font-weight: 600;">No render jobs found</div>
-                <div class="empty-state-desc" style="font-size: 13px; color: var(--text-muted); margin-top: 6px;">Completed production video renders will be archived here.</div>
+              <div class="empty-state" style="padding: 48px 20px; border: 1px dashed var(--border); border-radius: var(--radius-lg); text-align: center; background: var(--surface);">
+                <div style="font-size: 32px; margin-bottom: 12px;">🎬</div>
+                <div style="font-family: var(--font-display); font-size: 17px; font-weight: 700; color: var(--text-primary);">No render jobs found</div>
+                <div style="font-size: 13px; color: var(--text-muted); margin-top: 6px; max-width: 400px; margin-left: auto; margin-right: auto;">
+                  Rendered videos and active generation jobs will appear here in chronological order.
+                </div>
+                <button type="button" class="btn btn-primary" id="btn-empty-start-render" style="margin-top: 16px;">
+                  ✨ Start Video Creation
+                </button>
               </div>
             `;
+            document.getElementById('btn-empty-start-render')?.addEventListener('click', () => switchView('home'));
             return;
           }
 
-          container.innerHTML = '<div class="creations-grid" id="full-history-grid"></div>';
+          if (filteredJobs.length === 0) {
+            paginationBar.style.display = 'none';
+            container.innerHTML = `
+              <div class="empty-state" style="padding: 40px 20px; border: 1px dashed var(--border); border-radius: var(--radius-lg); text-align: center; background: var(--surface);">
+                <div style="font-size: 28px; margin-bottom: 10px;">🔍</div>
+                <div style="font-family: var(--font-display); font-size: 16px; font-weight: 600;">No jobs match your search</div>
+                <div style="font-size: 13px; color: var(--text-muted); margin-top: 4px;">Try searching for a different topic keyword or clearing the search.</div>
+                <button type="button" class="btn btn-sm btn-outline" id="btn-reset-job-filters" style="margin-top: 14px;">Reset Filters</button>
+              </div>
+            `;
+            document.getElementById('btn-reset-job-filters')?.addEventListener('click', () => {
+              const sInp = document.getElementById('history-search-input');
+              const stSel = document.getElementById('history-filter-status');
+              if (sInp) sInp.value = '';
+              if (stSel) stSel.value = '';
+              loadHistoryView();
+            });
+            return;
+          }
+
+          container.innerHTML = '<div class="history-grid" id="full-history-grid"></div>';
           const grid = document.getElementById('full-history-grid');
 
-          jobs.forEach(j => {
+          filteredJobs.forEach(j => {
             const card = document.createElement('div');
-            card.className = 'project-card-item';
-            const dateStr = j.created_at ? new Date(j.created_at).toLocaleString() : 'Recent';
+            card.className = 'job-card';
+            const createdStr = j.created_at ? new Date(j.created_at).toLocaleString() : 'Recent';
             const isCompleted = j.status === 'completed';
-            
+            const isFailed = j.status === 'failed';
+            const isProcessing = j.status === 'processing';
+            const isQueued = j.status === 'queued';
+
+            const statusBadgeClass = isCompleted ? 'badge-success' :
+              (isFailed ? 'badge-error' :
+              (isProcessing ? 'badge-warning' : 'badge-info'));
+
+            const progressVal = Math.round(j.progress || 0);
+
             card.innerHTML = `
-              <div style="display: flex; justify-content: space-between; align-items: center;">
-                <div class="project-card-title">${escapeHtml(j.topic || 'Video Render')}</div>
-                <span class="badge ${isCompleted ? 'badge-success' : (j.status === 'failed' ? 'badge-error' : 'badge-warning')}">${escapeHtml(j.status)}</span>
+              <div class="job-card-header">
+                <h3 class="job-card-title">${escapeHtml(j.topic || 'Video Production Render')}</h3>
+                <span class="badge ${statusBadgeClass}">${escapeHtml(j.status)}</span>
               </div>
-              <div class="project-card-meta">
-                <span>Progress: ${Math.round(j.progress || 0)}%</span>
-                ${j.file_size_mb ? `<span>Size: ${j.file_size_mb} MB</span>` : ''}
-              </div>
-              <div style="font-size: 11px; color: var(--text-muted);">Timestamp: ${dateStr}</div>
-              ${isCompleted && j.download_url ? `
-                <div style="margin-top: 6px;">
-                  <a href="${apiBase}${j.download_url}" download class="btn btn-sm btn-primary" style="display: block; text-align: center; text-decoration: none;">
-                    ⬇ Download MP4
-                  </a>
+              
+              <div>
+                <div style="display: flex; justify-content: space-between; font-size: 12px; color: var(--text-secondary); margin-bottom: 4px;">
+                  <span>Stage: <strong>${escapeHtml(j.stage || 'queued')}</strong></span>
+                  <span>${progressVal}%</span>
                 </div>
-              ` : ''}
+                <div class="job-progress-bar-bg">
+                  <div class="job-progress-bar-fill ${j.status}" style="width: ${Math.max(5, progressVal)}%;"></div>
+                </div>
+              </div>
+
+              <div class="project-meta-table">
+                <div class="project-meta-item"><span class="meta-label">Type:</span> <span>${escapeHtml(j.job_type || 'video_render')}</span></div>
+                ${j.file_size_mb ? `<div class="project-meta-item"><span class="meta-label">Size:</span> <span>${j.file_size_mb} MB</span></div>` : '<div class="project-meta-item"><span class="meta-label">Output:</span> <span>MP4</span></div>'}
+                <div class="project-meta-item" style="grid-column: 1 / -1;"><span class="meta-label">Time:</span> <span>${createdStr}</span></div>
+                <div class="project-meta-item" style="grid-column: 1 / -1;"><span class="meta-label">Job ID:</span> <code style="font-size: 11px;">${j.id.slice(0, 18)}...</code></div>
+              </div>
+
+              <div style="display: flex; gap: 8px; flex-wrap: wrap; margin-top: auto;">
+                ${isCompleted && j.download_url ? `
+                  <a href="${apiBase}${j.download_url}" download class="btn btn-sm btn-primary" style="flex: 1; text-align: center; text-decoration: none; display: flex; align-items: center; justify-content: center; gap: 4px;">
+                    ⬇ Download
+                  </a>
+                  <button type="button" class="btn btn-sm btn-outline btn-preview-job" data-url="${apiBase}${j.download_url}" data-topic="${escapeHtml(j.topic || 'Video')}" data-size="${j.file_size_mb || '-'}" style="flex: 1;">
+                    ▶ Preview
+                  </button>
+                ` : ''}
+
+                ${isFailed ? `
+                  <button type="button" class="btn btn-sm btn-outline btn-inspect-failure" data-id="${j.id}" style="flex: 1; border-color: var(--error); color: var(--error);">
+                    ⚠️ Failure Details
+                  </button>
+                ` : ''}
+
+                ${j.project_id ? `
+                  <button type="button" class="btn btn-sm btn-ghost btn-reopen-job-project" data-project-id="${j.project_id}" title="Open associated project">
+                    📂 Project
+                  </button>
+                ` : ''}
+              </div>
             `;
+
+            const previewBtn = card.querySelector('.btn-preview-job');
+            if (previewBtn) {
+              previewBtn.addEventListener('click', () => {
+                showJobPreviewModal(previewBtn.getAttribute('data-url'), previewBtn.getAttribute('data-topic'), previewBtn.getAttribute('data-size'));
+              });
+            }
+
+            const inspectBtn = card.querySelector('.btn-inspect-failure');
+            if (inspectBtn) {
+              inspectBtn.addEventListener('click', () => {
+                showJobErrorModal(inspectBtn.getAttribute('data-id'), j.project_id);
+              });
+            }
+
+            const reopenBtn = card.querySelector('.btn-reopen-job-project');
+            if (reopenBtn) {
+              reopenBtn.addEventListener('click', () => {
+                openProject(reopenBtn.getAttribute('data-project-id'));
+              });
+            }
 
             grid.appendChild(card);
           });
 
-        } catch (e) {
-          container.innerHTML = '<div style="color: var(--error);">Failed to load history.</div>';
+          // Pagination
+          const startIdx = historyOffset + 1;
+          const endIdx = Math.min(historyOffset + historyData.length, historyTotal);
+          const currentPage = Math.floor(historyOffset / historyLimit) + 1;
+          const totalPages = Math.ceil(historyTotal / historyLimit) || 1;
+
+          paginationInfo.textContent = `Showing ${startIdx}-${endIdx} of ${historyTotal} jobs`;
+          pageNumber.textContent = `Page ${currentPage} of ${totalPages}`;
+          prevBtn.disabled = historyOffset <= 0;
+          nextBtn.disabled = historyOffset + historyLimit >= historyTotal;
+          paginationBar.style.display = historyTotal > historyLimit ? 'flex' : 'none';
+
+        } catch (err) {
+          console.error('History load failed:', err);
+          paginationBar.style.display = 'none';
+          container.innerHTML = `
+            <div style="background: var(--surface-elevated); border: 1px solid var(--error); border-radius: var(--radius-md); padding: 24px; text-align: center;">
+              <div style="color: var(--error); font-weight: 700; font-family: var(--font-display); font-size: 16px;">Failed to Load History</div>
+              <div style="font-size: 13px; color: var(--text-secondary); margin-top: 6px;">${escapeHtml(err.message)}</div>
+              <button type="button" class="btn btn-sm btn-outline" id="history-retry-btn" style="margin-top: 14px;">Try Again</button>
+            </div>
+          `;
+          document.getElementById('history-retry-btn')?.addEventListener('click', loadHistoryView);
         }
       }
 
+      // Event Listeners for Projects & History Toolbars & Pagination
       const refreshBtn = document.getElementById('refresh-creations-btn');
       if (refreshBtn) refreshBtn.addEventListener('click', loadRecentCreations);
+
+      const homeViewAllBtn = document.getElementById('home-view-all-projects-btn');
+      if (homeViewAllBtn) homeViewAllBtn.addEventListener('click', () => switchView('projects'));
+
+      const projectsRefreshBtn = document.getElementById('projects-refresh-btn');
+      if (projectsRefreshBtn) projectsRefreshBtn.addEventListener('click', loadProjectsView);
+
+      const projectsNewBtn = document.getElementById('projects-new-btn');
+      if (projectsNewBtn) projectsNewBtn.addEventListener('click', () => switchView('home'));
+
+      const projectsSearchInput = document.getElementById('projects-search-input');
+      if (projectsSearchInput) projectsSearchInput.addEventListener('input', loadProjectsView);
+
+      const projectsFilterMode = document.getElementById('projects-filter-mode');
+      if (projectsFilterMode) projectsFilterMode.addEventListener('change', loadProjectsView);
+
+      const projectsFilterStatus = document.getElementById('projects-filter-status');
+      if (projectsFilterStatus) projectsFilterStatus.addEventListener('change', loadProjectsView);
+
+      const projectsFilterRatio = document.getElementById('projects-filter-ratio');
+      if (projectsFilterRatio) projectsFilterRatio.addEventListener('change', loadProjectsView);
+
+      const projectsClearFiltersBtn = document.getElementById('projects-clear-filters-btn');
+      if (projectsClearFiltersBtn) {
+        projectsClearFiltersBtn.addEventListener('click', () => {
+          if (projectsSearchInput) projectsSearchInput.value = '';
+          if (projectsFilterMode) projectsFilterMode.value = '';
+          if (projectsFilterStatus) projectsFilterStatus.value = '';
+          if (projectsFilterRatio) projectsFilterRatio.value = '';
+          loadProjectsView();
+        });
+      }
+
+      const projectsPrevBtn = document.getElementById('projects-prev-btn');
+      if (projectsPrevBtn) {
+        projectsPrevBtn.addEventListener('click', () => {
+          if (projectsOffset > 0) {
+            projectsOffset = Math.max(0, projectsOffset - projectsLimit);
+            loadProjectsView();
+          }
+        });
+      }
+
+      const projectsNextBtn = document.getElementById('projects-next-btn');
+      if (projectsNextBtn) {
+        projectsNextBtn.addEventListener('click', () => {
+          if (projectsOffset + projectsLimit < projectsTotal) {
+            projectsOffset += projectsLimit;
+            loadProjectsView();
+          }
+        });
+      }
+
+      const historyRefreshBtn = document.getElementById('history-refresh-btn');
+      if (historyRefreshBtn) historyRefreshBtn.addEventListener('click', loadHistoryView);
+
+      const historySearchInput = document.getElementById('history-search-input');
+      if (historySearchInput) historySearchInput.addEventListener('input', loadHistoryView);
+
+      const historyFilterStatus = document.getElementById('history-filter-status');
+      if (historyFilterStatus) historyFilterStatus.addEventListener('change', () => {
+        historyOffset = 0;
+        loadHistoryView();
+      });
+
+      const historyClearFiltersBtn = document.getElementById('history-clear-filters-btn');
+      if (historyClearFiltersBtn) {
+        historyClearFiltersBtn.addEventListener('click', () => {
+          if (historySearchInput) historySearchInput.value = '';
+          if (historyFilterStatus) historyFilterStatus.value = '';
+          historyOffset = 0;
+          loadHistoryView();
+        });
+      }
+
+      const historyPrevBtn = document.getElementById('history-prev-btn');
+      if (historyPrevBtn) {
+        historyPrevBtn.addEventListener('click', () => {
+          if (historyOffset > 0) {
+            historyOffset = Math.max(0, historyOffset - historyLimit);
+            loadHistoryView();
+          }
+        });
+      }
+
+      const historyNextBtn = document.getElementById('history-next-btn');
+      if (historyNextBtn) {
+        historyNextBtn.addEventListener('click', () => {
+          if (historyOffset + historyLimit < historyTotal) {
+            historyOffset += historyLimit;
+            loadHistoryView();
+          }
+        });
+      }
 
       function escapeHtml(str) {
         return String(str ?? '').replace(/[&<>"']/g, ch => ({
