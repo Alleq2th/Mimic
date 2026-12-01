@@ -415,3 +415,50 @@ async def test_existing_renderer_backward_compatibility_retained(tmp_path):
     rendered = await renderer.render_plan(plan, out_file)
     assert os.path.exists(rendered)
     assert os.path.getsize(rendered) > 50_000
+
+def test_plan_adapter_rejects_excessive_and_invalid_3d_dimensions():
+    # Test plan with excessive dimensions (>2048 or >4MP) and negative/zero dimensions
+    excessive_plan = ProductionPlanSchema(
+        schema_version="1.0.0",
+        plan_id="plan_excessive_3d",
+        project_id="proj_test",
+        project_settings=ProjectSettingsSummary(aspect_ratio="9:16", resolution="720p", fps=30),
+        creative_direction=CreativeDirectionSummary(topic="Test", visual_style="cyber_minimal_motion"),
+        script=ProductionScript(
+            title="Test", hook="Hook",
+            beats=[ScriptBeat(beat_id="b1", title="B1", narration="Narration", estimated_seconds=1.0)],
+            cta="CTA", full_narration="Narration"
+        ),
+        storyboard=[
+            SceneSchema(
+                scene_id="sc_excessive_dims",
+                title="Excessive Dimensions Scene",
+                narration="Testing warning generation for excessive 3D dimensions.",
+                duration=1.0,
+                objects=[
+                    SceneObject(
+                        object_id="obj_huge_3d",
+                        type="3d",
+                        shape_type="box",
+                        properties={"render_width": 3000, "render_height": 3000}
+                    ),
+                    SceneObject(
+                        object_id="obj_zero_3d",
+                        type="3d",
+                        shape_type="box",
+                        properties={"render_width": 0, "render_height": 100}
+                    ),
+                    SceneObject(
+                        object_id="obj_surface_limit_3d",
+                        type="3d",
+                        shape_type="box",
+                        properties={"render_width": 2048, "render_height": 2049}
+                    )
+                ]
+            )
+        ]
+    )
+    _, warnings = PlanToMotionInstructionAdapter.convert(excessive_plan)
+    assert any("exceed 2048x2048 limit" in w for w in warnings)
+    assert any("must be positive non-zero" in w for w in warnings)
+    assert any("exceeds 4-megapixel limit" in w for w in warnings)

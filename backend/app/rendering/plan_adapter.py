@@ -235,6 +235,20 @@ class PlanToMotionInstructionAdapter:
                         mat_type = str(mat_3d.get("type", "standard")).lower()
                         if mat_type not in {"standard", "physical", "phong", "basic"}:
                             unsupported.append(f"scene[{index}].objects[{o_idx}] unsupported 3D material type '{mat_type}'; defaulted to 'standard'")
+                    r_w = props.get("render_width") if props.get("render_width") is not None else props.get("width")
+                    r_h = props.get("render_height") if props.get("render_height") is not None else props.get("height")
+                    if r_w is not None or r_h is not None:
+                        try:
+                            rw_val = float(r_w) if r_w is not None else 468.0
+                            rh_val = float(r_h) if r_h is not None else rw_val
+                            if rw_val <= 0 or rh_val <= 0:
+                                unsupported.append(f"scene[{index}].objects[{o_idx}] 3D render dimensions must be positive non-zero ({rw_val}x{rh_val})")
+                            if rw_val > 2048 or rh_val > 2048:
+                                unsupported.append(f"scene[{index}].objects[{o_idx}] 3D render dimensions exceed 2048x2048 limit ({rw_val}x{rh_val})")
+                            if rw_val * rh_val > 4 * 1024 * 1024:
+                                unsupported.append(f"scene[{index}].objects[{o_idx}] 3D render surface exceeds 4-megapixel limit ({rw_val * rh_val} px)")
+                        except (ValueError, TypeError):
+                            unsupported.append(f"scene[{index}].objects[{o_idx}] invalid 3D render dimensions; non-numeric values rejected")
 
                 converted_objects.append({
                     "object_id": obj.object_id,

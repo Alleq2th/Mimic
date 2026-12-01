@@ -1,9 +1,15 @@
 /**
- * 3D Rendering Engine Adapter for Mimic (Task 05.4).
+ * 3D Rendering Engine Adapter for Mimic (Task 05.4 / Task 05.4.1 Hardened).
  *
  * Provides deterministic, frame-sampled headless 3D rendering compositing into
  * @napi-rs/canvas 2D contexts, supporting both procedural 3D geometries and
  * GLB/GLTF binary models with full PBR materials, cameras, lighting, and exploded views.
+ *
+ * Task 05.4.1 Hardening:
+ * - Strict asset security: manifest registration, approved commercial license, SHA-256 verification, realpath traversal checks.
+ * - Rigorous memory management: per-frame disposal of temporary geometries, materials, textures, and shadow maps.
+ * - Resource bounds: LRU canvas cache, bounded model cache, preservation of shared cached assets.
+ * - Dimension limits: 2048x2048 max, 4-megapixel max surface, zero/negative/invalid dimension rejection.
  */
 'use strict';
 
@@ -15,11 +21,11 @@ const { clamp, easeOutCubic, easeInCubic, lerp } = require('./easing');
 
 // Auto-configure Vulkan environment for headless Mesa / LavaPipe software rasterization
 function setupVulkanEnvironment() {
-  if (!process.env.VK_ICD_FILENAMES) {
+  if (!process.env.VK_ICD_FILENAMES || !fs.existsSync(process.env.VK_ICD_FILENAMES)) {
     const defaultIcdPaths = [
+      '/usr/share/vulkan/icd.d/lvp_icd.x86_64.json',
       '/usr/share/vulkan/icd.d/lvp_icd.json',
       '/etc/vulkan/icd.d/lvp_icd.json',
-      '/usr/share/vulkan/icd.d/lvp_icd.x86_64.json',
       '/usr/share/vulkan/icd.d/lvp_icd.i686.json',
       '/tmp/lavapipe_icd.json'
     ];
@@ -29,8 +35,7 @@ function setupVulkanEnvironment() {
         break;
       }
     }
-    if (!process.env.VK_ICD_FILENAMES) {
-      // Check for libvulkan_lvp.so in common library paths
+    if (!process.env.VK_ICD_FILENAMES || !fs.existsSync(process.env.VK_ICD_FILENAMES)) {
       const lvpLibPaths = [
         '/lib/libvulkan_lvp.so',
         '/usr/lib/x86_64-linux-gnu/libvulkan_lvp.so',
@@ -55,13 +60,21 @@ function setupVulkanEnvironment() {
     }
   }
 
-  // Check for Nix or Debian vulkan loader library paths
-  if (!process.env.LD_LIBRARY_PATH || !process.env.LD_LIBRARY_PATH.includes('vulkan')) {
-    const nixLoaderDir = '/nix/store/7c3l00g8sp15iqkxswis78c8qgcgabm1-vulkan-loader-1.4.341.0/lib';
-    if (fs.existsSync(nixLoaderDir)) {
-      process.env.LD_LIBRARY_PATH = nixLoaderDir + (process.env.LD_LIBRARY_PATH ? ':' + process.env.LD_LIBRARY_PATH : '');
+  // Check for Nix or Debian vulkan loader and mesa library paths
+  const candidateLdDirs = [
+    '/nix/store/7c3l00g8sp15iqkxswis78c8qgcgabm1-vulkan-loader-1.4.341.0/lib',
+    '/nix/store/smskpmw6v5nxd25kqdhi5sjjmxgs8qaz-mesa-26.1.8/lib',
+    '/usr/lib/x86_64-linux-gnu',
+    '/usr/lib',
+    '/lib'
+  ];
+  let currentLd = process.env.LD_LIBRARY_PATH || '';
+  for (const d of candidateLdDirs) {
+    if (fs.existsSync(d) && !currentLd.includes(d)) {
+      currentLd = currentLd ? `${d}:${currentLd}` : d;
     }
   }
+  process.env.LD_LIBRARY_PATH = currentLd;
 }
 
 setupVulkanEnvironment();
@@ -71,6 +84,18 @@ const { Renderer, loadGltfFromFile } = require('@headless-three/renderer');
 
 const MAX_MODEL_FILE_SIZE = 25 * 1024 * 1024; // 25 MB limit for 3D model assets
 const DEFAULT_CACHE_LIMIT = 8;
+const MAX_DIMENSION = 2048; // Maximum width or height
+const MAX_SURFACE_PIXELS = 4 * 1024 * 1024; // 4 Megapixels surface limit (4,194,304 pixels)
+const MAX_CANVAS_CACHE = 4; // Bound offscreen canvas allocations
+
+const APPROVED_COMMERCIAL_LICENSES = new Set([
+  'CC0-1.0',
+  'MIT',
+  'Apache-2.0',
+  'BSD-2-Clause',
+  'BSD-3-Clause'
+]);
+
 const SUPPORTED_PRIMITIVES = new Set([
   'box', 'cube', 'sphere', 'cylinder', 'torus', 'cone', 'plane', 'ring', 'capsule', 'smart_device', 'product'
 ]);
@@ -81,6 +106,8 @@ const SUPPORTED_MATERIALS = new Set([
 class ThreeEngine {
   constructor(options = {}) {
     this.repoRoot = options.repoRoot || path.resolve(__dirname, '../..');
+    this.manifestPath = options.manifestPath || path.join(this.repoRoot, 'assets', 'manifest.json');
+    this.approvedModelsDir = options.approvedModelsDir || path.join(this.repoRoot, 'assets', 'models');
     this.cacheLimit = options.cacheLimit || DEFAULT_CACHE_LIMIT;
     this.warnings = [];
     this.modelCache = new Map();
@@ -90,10 +117,12 @@ class ThreeEngine {
   }
 
   init() {
+    if (this.disposed) throw new Error('Cannot initialize a disposed ThreeEngine.');
     return this;
   }
 
   ensureRenderer() {
+    if (this.disposed) return null;
     if (this.renderer) return this.renderer;
     try {
       this.renderer = new Renderer();
@@ -112,10 +141,41 @@ class ThreeEngine {
   }
 
   /**
+   * Validates render dimensions against 3D rendering limits.
+   * Enforces 2048x2048 maximum, 4-megapixel surface maximum, positive non-zero, finite values.
+   */
+  validateDimensions(width, height) {
+    const numW = Number(width);
+    const numH = Number(height);
+
+    if (!Number.isFinite(numW) || !Number.isFinite(numH)) {
+      throw new Error(`Invalid 3D render dimensions: width and height must be finite numbers (received width=${width}, height=${height}).`);
+    }
+
+    if (numW <= 0 || numH <= 0) {
+      throw new Error(`Invalid 3D render dimensions: width and height must be positive non-zero values (received ${numW}x${numH}).`);
+    }
+
+    const roundedW = Math.round(numW);
+    const roundedH = Math.round(numH);
+
+    if (roundedW > MAX_DIMENSION || roundedH > MAX_DIMENSION) {
+      throw new Error(`3D render dimensions exceed maximum allowed limit of ${MAX_DIMENSION}x${MAX_DIMENSION} (received ${roundedW}x${roundedH}).`);
+    }
+
+    const surfacePixels = roundedW * roundedH;
+    if (surfacePixels > MAX_SURFACE_PIXELS) {
+      throw new Error(`3D render surface exceeds maximum 4-megapixel limit (${surfacePixels} > ${MAX_SURFACE_PIXELS} pixels).`);
+    }
+
+    return { width: roundedW, height: roundedH };
+  }
+
+  /**
    * Preloads any 3D models referenced in the production plan.
    */
   async preloadPlan(plan) {
-    if (!plan) return;
+    if (!plan || this.disposed) return;
     const scenes = plan.storyboard || plan.scenes || [];
     for (const scene of scenes) {
       const objects = scene.objects || [];
@@ -136,84 +196,126 @@ class ThreeEngine {
   }
 
   /**
-   * Resolves and validates a model asset from manifest or local filesystem.
+   * Resolves and validates a model asset from the asset manifest and filesystem.
+   *
+   * Hardened security requirements:
+   * 1. Rejects remote URLs.
+   * 2. Requires a valid asset manifest entry; rejects unregistered local assets.
+   * 3. Requires an approved commercial-use license (CC0-1.0, MIT, Apache-2.0, BSD-2-Clause, BSD-3-Clause).
+   * 4. Requires a valid 64-character SHA-256 hash in the manifest and verifies file bytes against it.
+   * 5. Resolves filesystem paths using real paths (realpathSync), rejecting symlink escapes and paths outside approved directory.
    */
   resolveModelAsset(sourceOrId) {
-    if (!sourceOrId || typeof sourceOrId !== 'string') return null;
-    if (/^https?:\/\//i.test(sourceOrId)) {
+    if (!sourceOrId || typeof sourceOrId !== 'string') {
+      throw new Error(`Invalid 3D model identifier: expected non-empty string, received '${sourceOrId}'.`);
+    }
+
+    // 1. Reject remote URLs
+    if (/^https?:\/\//i.test(sourceOrId) || /^[a-zA-Z][a-zA-Z0-9+.-]*:\/\//.test(sourceOrId)) {
       throw new Error(`Remote 3D model URLs are not supported for offline rendering security: '${sourceOrId}'`);
     }
 
-    const manifestPath = path.join(this.repoRoot, 'assets', 'manifest.json');
-    let assetRecord = null;
-    if (fs.existsSync(manifestPath)) {
-      try {
-        const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
-        if (Array.isArray(manifest.assets)) {
-          const normalized = sourceOrId.replace(/\\/g, '/');
-          assetRecord = manifest.assets.find(
-            (a) => a.id === sourceOrId || a.file_location === normalized || a.file_location === `assets/models/${sourceOrId}`
-          );
-        }
-      } catch (err) {
-        this.warn(`Error reading asset manifest: ${err.message}`);
-      }
+    // 2. Read and parse asset manifest
+    const manifestPath = this.manifestPath;
+    if (!fs.existsSync(manifestPath)) {
+      throw new Error(`Asset manifest not found at '${manifestPath}'; cannot verify 3D model assets.`);
     }
 
-    let filePath;
-    const resolvedRoot = path.resolve(this.repoRoot);
-
-    if (assetRecord) {
-      filePath = path.isAbsolute(assetRecord.file_location)
-        ? assetRecord.file_location
-        : path.join(this.repoRoot, assetRecord.file_location);
-    } else {
-      // Local fallback in assets/models or direct path relative to repoRoot
-      const candidatePaths = [
-        path.join(this.repoRoot, 'assets', 'models', sourceOrId),
-        path.join(this.repoRoot, sourceOrId)
-      ];
-      filePath = candidatePaths.find((p) => {
-        const resolved = path.resolve(p);
-        if (!resolved.startsWith(resolvedRoot)) return false;
-        return fs.existsSync(resolved);
-      });
+    let manifest;
+    try {
+      manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
+    } catch (err) {
+      throw new Error(`Failed to parse asset manifest at '${manifestPath}': ${err.message}`);
     }
 
-    if (!filePath || !fs.existsSync(filePath)) {
-      throw new Error(`3D model asset '${sourceOrId}' not found on disk.`);
+    if (!Array.isArray(manifest.assets)) {
+      throw new Error(`Asset manifest at '${manifestPath}' does not contain an 'assets' array.`);
     }
 
-    const resolvedPath = path.resolve(filePath);
-    if (!resolvedPath.startsWith(resolvedRoot)) {
-      throw new Error(`Path traversal attempt rejected for 3D model: '${sourceOrId}'`);
+    // 3. Match against manifest entry
+    const normalized = sourceOrId.replace(/\\/g, '/');
+    const assetRecord = manifest.assets.find((a) => {
+      if (!a) return false;
+      const fileLoc = (a.file_location || '').replace(/\\/g, '/');
+      return (
+        a.id === sourceOrId ||
+        fileLoc === normalized ||
+        fileLoc === `assets/models/${normalized}` ||
+        (path.basename(fileLoc) === normalized && !normalized.includes('/'))
+      );
+    });
+
+    if (!assetRecord) {
+      throw new Error(`3D model asset is not registered in the asset manifest: '${sourceOrId}'`);
     }
 
-    const stat = fs.statSync(filePath);
+    // 4. Require approved commercial-use licensing
+    if (!assetRecord.license || typeof assetRecord.license !== 'string' || !APPROVED_COMMERCIAL_LICENSES.has(assetRecord.license)) {
+      throw new Error(
+        `3D model asset '${sourceOrId}' lacks approved commercial-use license (found '${assetRecord.license || 'none'}'). Approved licenses: ${Array.from(APPROVED_COMMERCIAL_LICENSES).join(', ')}`
+      );
+    }
+
+    // 5. Require valid SHA-256 hash in manifest
+    if (!assetRecord.sha256 || typeof assetRecord.sha256 !== 'string' || !/^[a-fA-F0-9]{64}$/.test(assetRecord.sha256)) {
+      throw new Error(`3D model asset '${sourceOrId}' lacks required SHA-256 hash in asset manifest.`);
+    }
+
+    // 6. Resolve and validate filesystem paths
+    const approvedDir = path.resolve(this.approvedModelsDir);
+    if (!fs.existsSync(approvedDir)) {
+      throw new Error(`Approved 3D models directory not found on disk: '${approvedDir}'`);
+    }
+    const realApprovedDir = fs.realpathSync(approvedDir);
+
+    const rawLocation = assetRecord.file_location;
+    if (!rawLocation || typeof rawLocation !== 'string') {
+      throw new Error(`3D model asset '${sourceOrId}' manifest entry missing 'file_location'.`);
+    }
+
+    const resolvedFilePath = path.resolve(this.repoRoot, rawLocation);
+
+    // Lexical check: path must be inside approved models directory
+    const relFromApproved = path.relative(approvedDir, resolvedFilePath);
+    if (relFromApproved === '..' || relFromApproved.startsWith(`..${path.sep}`) || path.isAbsolute(relFromApproved)) {
+      throw new Error(`3D model path outside approved asset directory: '${sourceOrId}'`);
+    }
+
+    // File existence check
+    if (!fs.existsSync(resolvedFilePath)) {
+      throw new Error(`3D model file not found on disk: '${resolvedFilePath}'`);
+    }
+
+    // Real path check: resolves symlinks and rejects escapes
+    const realFilePath = fs.realpathSync(resolvedFilePath);
+    const realRel = path.relative(realApprovedDir, realFilePath);
+    if (realRel === '..' || realRel.startsWith(`..${path.sep}`) || path.isAbsolute(realRel)) {
+      throw new Error(`3D model symlink traversal or path escape rejected: '${sourceOrId}'`);
+    }
+
+    // File size check
+    const stat = fs.statSync(realFilePath);
     if (stat.size > MAX_MODEL_FILE_SIZE) {
       throw new Error(`3D model file exceeds maximum allowed size (${stat.size} > ${MAX_MODEL_FILE_SIZE} bytes).`);
     }
 
-    if (assetRecord) {
-      if (assetRecord.license && !['CC0-1.0', 'MIT', 'Apache-2.0', 'BSD-2-Clause', 'BSD-3-Clause'].includes(assetRecord.license)) {
-        throw new Error(`Asset '${sourceOrId}' has non-commercial or unsupported license '${assetRecord.license}'.`);
-      }
-      if (assetRecord.sha256) {
-        const fileBytes = fs.readFileSync(filePath);
-        const computed = crypto.createHash('sha256').update(fileBytes).digest('hex');
-        if (computed !== assetRecord.sha256) {
-          throw new Error(`Asset '${sourceOrId}' SHA-256 hash mismatch: expected ${assetRecord.sha256}, got ${computed}`);
-        }
-      }
+    // 7. Verify file SHA-256 against manifest
+    const fileBytes = fs.readFileSync(realFilePath);
+    const computedSha = crypto.createHash('sha256').update(fileBytes).digest('hex');
+    if (computedSha.toLowerCase() !== assetRecord.sha256.toLowerCase()) {
+      throw new Error(`Asset '${sourceOrId}' SHA-256 hash mismatch: expected ${assetRecord.sha256}, got ${computedSha}`);
     }
 
-    return { filePath, assetRecord };
+    return { filePath: realFilePath, assetRecord };
   }
 
   /**
    * Loads a GLB/GLTF model into memory and caches it.
+   * Evicts and disposes oldest cache entries to keep memory bounded.
+   * Preserves shared cached GLB resources until the owning engine is disposed.
    */
   async loadModel(sourceOrId) {
+    if (this.disposed) throw new Error('Cannot load model on a disposed ThreeEngine.');
     if (this.modelCache.has(sourceOrId)) {
       return this.modelCache.get(sourceOrId);
     }
@@ -224,15 +326,36 @@ class ThreeEngine {
       throw new Error(`Model file at '${filePath}' contains no valid 3D scene.`);
     }
 
-    // Keep cache bounded
+    // Keep cache bounded with explicit disposal of evicted model
     if (this.modelCache.size >= this.cacheLimit) {
       const oldestKey = this.modelCache.keys().next().value;
+      const evicted = this.modelCache.get(oldestKey);
+      if (evicted && evicted.scene) {
+        this.disposeSceneResources(evicted.scene, false);
+      }
       this.modelCache.delete(oldestKey);
     }
 
+    // Tag all geometries, materials, and textures in the loaded GLTF as shared assets
     gltf.scene.traverse((child) => {
+      child.userData.isSharedAsset = true;
       if (child.isMesh) {
         child.userData.initialPosition = child.position.clone();
+      }
+      if (child.geometry) {
+        child.geometry.userData.isSharedAsset = true;
+      }
+      if (child.material) {
+        const mats = Array.isArray(child.material) ? child.material : [child.material];
+        for (const mat of mats) {
+          mat.userData.isSharedAsset = true;
+          for (const key of Object.keys(mat)) {
+            const val = mat[key];
+            if (val && typeof val === 'object' && val.isTexture) {
+              val.userData.isSharedAsset = true;
+            }
+          }
+        }
       }
     });
 
@@ -499,7 +622,59 @@ class ThreeEngine {
   }
 
   /**
+   * Recursively disposes Three.js geometries, materials, textures, and lights in a scene or object tree.
+   * If preserveShared is true, assets tagged with userData.isSharedAsset (such as cached GLB resources) are preserved.
+   */
+  disposeSceneResources(root, preserveShared = true) {
+    if (!root) return;
+    root.traverse((child) => {
+      if (child.geometry) {
+        if (!preserveShared || !child.geometry.userData?.isSharedAsset) {
+          try {
+            child.geometry.dispose();
+          } catch (_) {}
+        }
+      }
+      if (child.material) {
+        const mats = Array.isArray(child.material) ? child.material : [child.material];
+        for (const mat of mats) {
+          if (!preserveShared || !mat.userData?.isSharedAsset) {
+            for (const key of Object.keys(mat)) {
+              const val = mat[key];
+              if (val && typeof val === 'object' && val.isTexture) {
+                if (!preserveShared || !val.userData?.isSharedAsset) {
+                  try {
+                    val.dispose();
+                  } catch (_) {}
+                }
+              }
+            }
+            try {
+              mat.dispose();
+            } catch (_) {}
+          }
+        }
+      }
+      if (child.isLight && child.shadow && child.shadow.map) {
+        try {
+          child.shadow.map.dispose();
+        } catch (_) {}
+      }
+      if (typeof child.dispose === 'function') {
+        try {
+          child.dispose();
+        } catch (_) {}
+      }
+    });
+
+    while (root.children && root.children.length > 0) {
+      root.remove(root.children[0]);
+    }
+  }
+
+  /**
    * Renders a 3D object directly into a 2D Canvas context at the given sceneTime.
+   * Enforces dimension limits, memory bounds, and guaranteed cleanup in both success and failure states.
    */
   render(ctx, obj, sceneTime = 0.0, sceneDuration = 5.0, width = 720, height = 1280, accentColor = '#3b82f6') {
     if (this.disposed || !ctx) return false;
@@ -507,104 +682,175 @@ class ThreeEngine {
     if (!renderer) return false;
 
     const props = obj.properties || {};
-    const renderW = Math.max(64, Math.round(Number(props.render_width || props.width || width * (props.viewport_scale || 0.65))));
-    const renderH = Math.max(64, Math.round(Number(props.render_height || props.height || renderW)));
+    let rawW;
+    let rawH;
+
+    if (props.render_width !== undefined && props.render_width !== null) {
+      rawW = props.render_width;
+    } else if (props.width !== undefined && props.width !== null) {
+      rawW = props.width;
+    } else {
+      rawW = width * (props.viewport_scale || 0.65);
+    }
+
+    if (props.render_height !== undefined && props.render_height !== null) {
+      rawH = props.render_height;
+    } else if (props.height !== undefined && props.height !== null) {
+      rawH = props.height;
+    } else {
+      rawH = rawW;
+    }
+
+    // 1. Enforce strict rendering limits BEFORE allocating any offscreen canvases or GPU resources
+    const { width: renderW, height: renderH } = this.validateDimensions(rawW, rawH);
     const aspect = renderW / renderH;
 
-    const scene3d = new THREE.Scene();
-    scene3d.background = null;
+    let scene3d = null;
+    let object3d = null;
 
-    // Lighting setup
-    this.setupLighting(scene3d, props.lighting_3d || {}, accentColor);
+    try {
+      scene3d = new THREE.Scene();
+      scene3d.background = null;
 
-    // Object setup: load GLB model or create procedural mesh
-    let object3d;
-    const sourceOrId = obj.asset_id || obj.source || props.asset_id || props.source || props.model_path;
+      // Lighting setup
+      this.setupLighting(scene3d, props.lighting_3d || {}, accentColor);
 
-    if (sourceOrId && this.modelCache.has(sourceOrId)) {
-      const cached = this.modelCache.get(sourceOrId);
-      object3d = cached.scene.clone(true);
-    } else if (sourceOrId) {
-      // Synchronous fallback or on-the-fly load attempt
-      try {
+      // Object setup: load GLB model or create procedural mesh
+      const sourceOrId = obj.asset_id || obj.source || props.asset_id || props.source || props.model_path;
+
+      if (sourceOrId && this.modelCache.has(sourceOrId)) {
+        const cached = this.modelCache.get(sourceOrId);
+        object3d = cached.scene.clone(true);
+      } else if (sourceOrId) {
+        // Enforce asset security check even if preloading was missed
         const { filePath } = this.resolveModelAsset(sourceOrId);
-        // If not preloaded, log a warning and fall back to procedural product
-        this.warn(`Model '${sourceOrId}' was not preloaded; rendering procedural mesh fallback.`);
+        this.warn(`3D model '${sourceOrId}' was not preloaded; rendering procedural mesh fallback.`);
         object3d = this.createProceduralMesh(props.geometry || 'smart_device', props, accentColor);
-      } catch (err) {
-        this.warn(`Cannot load 3D model '${sourceOrId}': ${err.message}; rendering procedural fallback.`);
-        object3d = this.createProceduralMesh(props.geometry || 'smart_device', props, accentColor);
+      } else {
+        object3d = this.createProceduralMesh(obj.shape_type || props.geometry || 'smart_device', props, accentColor);
       }
-    } else {
-      object3d = this.createProceduralMesh(obj.shape_type || props.geometry || 'smart_device', props, accentColor);
-    }
 
-    // 3D Object Rotation & Animation
-    const anim3d = props.animation_3d || {};
-    const baseRotX = Number.isFinite(Number(props.rotation_x)) ? Number(props.rotation_x) : 0.2;
-    const baseRotY = Number.isFinite(Number(props.rotation_y)) ? Number(props.rotation_y) : 0.0;
-    const baseRotZ = Number.isFinite(Number(props.rotation_z)) ? Number(props.rotation_z) : 0.0;
+      // 3D Object Rotation & Animation
+      const anim3d = props.animation_3d || {};
+      const baseRotX = Number.isFinite(Number(props.rotation_x)) ? Number(props.rotation_x) : 0.2;
+      const baseRotY = Number.isFinite(Number(props.rotation_y)) ? Number(props.rotation_y) : 0.0;
+      const baseRotZ = Number.isFinite(Number(props.rotation_z)) ? Number(props.rotation_z) : 0.0;
 
-    const speedX = Number.isFinite(Number(props.rotation_speed_x || anim3d.speed_x)) ? Number(props.rotation_speed_x || anim3d.speed_x) : 0.0;
-    const speedY = Number.isFinite(Number(props.rotation_speed_y || anim3d.speed_y)) ? Number(props.rotation_speed_y || anim3d.speed_y) : 0.8;
-    const speedZ = Number.isFinite(Number(props.rotation_speed_z || anim3d.speed_z)) ? Number(props.rotation_speed_z || anim3d.speed_z) : 0.0;
+      const speedX = Number.isFinite(Number(props.rotation_speed_x || anim3d.speed_x)) ? Number(props.rotation_speed_x || anim3d.speed_x) : 0.0;
+      const speedY = Number.isFinite(Number(props.rotation_speed_y || anim3d.speed_y)) ? Number(props.rotation_speed_y || anim3d.speed_y) : 0.8;
+      const speedZ = Number.isFinite(Number(props.rotation_speed_z || anim3d.speed_z)) ? Number(props.rotation_speed_z || anim3d.speed_z) : 0.0;
 
-    object3d.rotation.x = baseRotX + sceneTime * speedX;
-    object3d.rotation.y = baseRotY + sceneTime * speedY;
-    object3d.rotation.z = baseRotZ + sceneTime * speedZ;
+      object3d.rotation.x = baseRotX + sceneTime * speedX;
+      object3d.rotation.y = baseRotY + sceneTime * speedY;
+      object3d.rotation.z = baseRotZ + sceneTime * speedZ;
 
-    // Exploded view
-    if (props.exploded_view || anim3d.exploded_view) {
-      const maxFactor = Number.isFinite(Number(props.explode_factor || anim3d.explode_factor))
-        ? Number(props.explode_factor || anim3d.explode_factor)
-        : 1.0;
-      let factor = maxFactor;
-      if (anim3d.exploded_view && !props.exploded_view) {
-        const explodeStart = Number.isFinite(Number(anim3d.explode_start)) ? Number(anim3d.explode_start) : 0.0;
-        const explodeDuration = Number.isFinite(Number(anim3d.explode_duration)) ? Number(anim3d.explode_duration) : sceneDuration;
-        const prog = clamp((sceneTime - explodeStart) / Math.max(0.1, explodeDuration), 0, 1);
-        factor = easeOutCubic(prog) * maxFactor;
+      // Exploded view
+      if (props.exploded_view || anim3d.exploded_view) {
+        const maxFactor = Number.isFinite(Number(props.explode_factor || anim3d.explode_factor))
+          ? Number(props.explode_factor || anim3d.explode_factor)
+          : 1.0;
+        let factor = maxFactor;
+        if (anim3d.exploded_view && !props.exploded_view) {
+          const explodeStart = Number.isFinite(Number(anim3d.explode_start)) ? Number(anim3d.explode_start) : 0.0;
+          const explodeDuration = Number.isFinite(Number(anim3d.explode_duration)) ? Number(anim3d.explode_duration) : sceneDuration;
+          const prog = clamp((sceneTime - explodeStart) / Math.max(0.1, explodeDuration), 0, 1);
+          factor = easeOutCubic(prog) * maxFactor;
+        }
+        this.applyExplodedView(object3d, factor);
       }
-      this.applyExplodedView(object3d, factor);
+
+      scene3d.add(object3d);
+
+      // Camera setup
+      const camera = this.setupCamera(props.camera_3d || {}, aspect, sceneTime);
+
+      // Render 3D frame via wgpu/LavaPipe to raw RGBA
+      const rgbaBuffer = this.renderer.render(scene3d, camera, {
+        width: renderW,
+        height: renderH,
+        format: 'rgba'
+      });
+
+      // Composite into Canvas context with bounded canvas cache
+      const cacheKey = `${renderW}x${renderH}`;
+      let offscreen = this.canvasCache.get(cacheKey);
+      if (!offscreen) {
+        if (this.canvasCache.size >= MAX_CANVAS_CACHE) {
+          const oldestKey = this.canvasCache.keys().next().value;
+          this.canvasCache.delete(oldestKey);
+        }
+        offscreen = createCanvas(renderW, renderH);
+        this.canvasCache.set(cacheKey, offscreen);
+      }
+      const offCtx = offscreen.getContext('2d');
+      const imgData = new ImageData(
+        new Uint8ClampedArray(rgbaBuffer.buffer, rgbaBuffer.byteOffset, rgbaBuffer.byteLength),
+        renderW,
+        renderH
+      );
+      offCtx.putImageData(imgData, 0, 0);
+
+      // Draw centered on 2D context
+      ctx.drawImage(offscreen, -renderW / 2, -renderH / 2, renderW, renderH);
+      return true;
+    } finally {
+      // Ensure all temporary Three.js resources are disposed after both successful and failed renders
+      if (object3d && object3d.parent !== scene3d) {
+        this.disposeSceneResources(object3d, true);
+      }
+      if (scene3d) {
+        this.disposeSceneResources(scene3d, true);
+      }
     }
-
-    scene3d.add(object3d);
-
-    // Camera setup
-    const camera = this.setupCamera(props.camera_3d || {}, aspect, sceneTime);
-
-    // Render 3D frame via wgpu/LavaPipe to raw RGBA
-    const rgbaBuffer = this.renderer.render(scene3d, camera, {
-      width: renderW,
-      height: renderH,
-      format: 'rgba'
-    });
-
-    // Composite into Canvas context
-    const cacheKey = `${renderW}x${renderH}`;
-    let offscreen = this.canvasCache.get(cacheKey);
-    if (!offscreen) {
-      offscreen = createCanvas(renderW, renderH);
-      this.canvasCache.set(cacheKey, offscreen);
-    }
-    const offCtx = offscreen.getContext('2d');
-    const imgData = new ImageData(
-      new Uint8ClampedArray(rgbaBuffer.buffer, rgbaBuffer.byteOffset, rgbaBuffer.byteLength),
-      renderW,
-      renderH
-    );
-    offCtx.putImageData(imgData, 0, 0);
-
-    // Draw centered on 2D context
-    ctx.drawImage(offscreen, -renderW / 2, -renderH / 2, renderW, renderH);
-    return true;
   }
 
+  /**
+   * Returns resource counts for diagnostic and accumulation tracking.
+   */
+  getResourceCounts() {
+    let cachedGeometries = 0;
+    let cachedMaterials = 0;
+    let cachedTextures = 0;
+    for (const record of this.modelCache.values()) {
+      if (record && record.scene) {
+        record.scene.traverse((child) => {
+          if (child.geometry) cachedGeometries++;
+          if (child.material) {
+            const mats = Array.isArray(child.material) ? child.material : [child.material];
+            cachedMaterials += mats.length;
+          }
+        });
+      }
+    }
+    return {
+      cachedModels: this.modelCache.size,
+      cachedCanvases: this.canvasCache.size,
+      cachedGeometries,
+      cachedMaterials,
+      cachedTextures,
+      warningsCount: this.warnings.length
+    };
+  }
+
+  /**
+   * Completely disposes engine, freeing all cached models, canvases, and headless renderer.
+   */
   dispose() {
     if (this.disposed) return;
     this.disposed = true;
+
+    // 1. Dispose all shared cached GLB models completely
+    for (const record of this.modelCache.values()) {
+      if (record && record.scene) {
+        this.disposeSceneResources(record.scene, false);
+      }
+    }
     this.modelCache.clear();
+
+    // 2. Clear canvas cache
     this.canvasCache.clear();
+
+    // 3. Dispose headless renderer
     if (this.renderer && typeof this.renderer.dispose === 'function') {
       try {
         this.renderer.dispose();
@@ -618,5 +864,10 @@ module.exports = {
   ThreeEngine,
   setupVulkanEnvironment,
   SUPPORTED_PRIMITIVES,
-  SUPPORTED_MATERIALS
+  SUPPORTED_MATERIALS,
+  APPROVED_COMMERCIAL_LICENSES,
+  MAX_DIMENSION,
+  MAX_SURFACE_PIXELS,
+  MAX_CANVAS_CACHE,
+  MAX_MODEL_FILE_SIZE
 };

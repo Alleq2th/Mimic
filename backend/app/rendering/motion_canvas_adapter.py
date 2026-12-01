@@ -128,6 +128,7 @@ class MotionCanvasRendererAdapter(RendererInterface):
             sub_env = os.environ.copy()
             if "VK_ICD_FILENAMES" not in sub_env:
                 for icd in [
+                    "/usr/share/vulkan/icd.d/lvp_icd.x86_64.json",
                     "/usr/share/vulkan/icd.d/lvp_icd.json",
                     "/etc/vulkan/icd.d/lvp_icd.json",
                     "/tmp/lavapipe_icd.json",
@@ -137,9 +138,10 @@ class MotionCanvasRendererAdapter(RendererInterface):
                         break
 
             candidate_ld_dirs = ["/usr/lib/x86_64-linux-gnu", "/usr/lib", "/lib"]
-            nix_vulkan = "/nix/store/7c3l00g8sp15iqkxswis78c8qgcgabm1-vulkan-loader-1.4.341.0/lib"
-            if os.path.exists(nix_vulkan):
-                candidate_ld_dirs.insert(0, nix_vulkan)
+            import glob
+            for d in glob.glob("/nix/store/*vulkan-loader*/lib") + glob.glob("/nix/store/*mesa*/lib"):
+                if os.path.isdir(d) and d not in candidate_ld_dirs:
+                    candidate_ld_dirs.insert(0, d)
 
             curr_ld = sub_env.get("LD_LIBRARY_PATH", "")
             ld_parts = [p for p in curr_ld.split(":") if p]

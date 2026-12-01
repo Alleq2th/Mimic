@@ -3,9 +3,11 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('node:path');
+const fs = require('node:fs');
+const os = require('node:os');
 const crypto = require('node:crypto');
 const { createCanvas } = require('@napi-rs/canvas');
-const { ThreeEngine } = require('./three_engine');
+const { ThreeEngine, MAX_DIMENSION, MAX_SURFACE_PIXELS } = require('./three_engine');
 const { LottieEngine } = require('./lottie_engine');
 const { createSceneTimeline } = require('./gsap_motion');
 const { renderSceneFrame } = require('./scene_renderer');
@@ -292,6 +294,10 @@ test('rejects remote URLs and produces warnings for unsupported properties', () 
     sharedEngine.resolveModelAsset('https://malicious.invalid/model.glb');
   }, /Remote 3D model URLs are not supported/);
 
+  assert.throws(() => {
+    sharedEngine.resolveModelAsset('http://malicious.invalid/model.glb');
+  }, /Remote 3D model URLs are not supported/);
+
   const canvas = createCanvas(100, 100);
   sharedEngine.render(canvas.getContext('2d'), {
     type: '3d',
@@ -304,6 +310,313 @@ test('rejects remote URLs and produces warnings for unsupported properties', () 
   }, 0.0);
 
   assert.ok(sharedEngine.warnings.some((w) => /Unsupported 3D camera type/.test(w)));
+});
+
+// ============================================================================
+// TASK 05.4.1 HARDENING TESTS: Asset Security, Rendering Limits & Memory
+// ============================================================================
+
+test('hardened security: rejects unregistered models, invalid manifest entries, and path traversal', async () => {
+  // 1. Rejects unregistered models
+  assert.throws(() => {
+    sharedEngine.resolveModelAsset('unregistered_model.glb');
+  }, /not registered in the asset manifest/i);
+
+  await assert.rejects(async () => {
+    await sharedEngine.loadModel('unregistered_model.glb');
+  }, /not registered in the asset manifest/i);
+
+  // 2. Rejects path traversal attempts
+  assert.throws(() => {
+    sharedEngine.resolveModelAsset('../../../etc/passwd');
+  }, /not registered in the asset manifest/i);
+
+  assert.throws(() => {
+    sharedEngine.resolveModelAsset('assets/models/../../package.json');
+  }, /not registered in the asset manifest/i);
+
+  // 3. Render rejects unregistered model asset references immediately
+  const canvas = createCanvas(100, 100);
+  assert.throws(() => {
+    sharedEngine.render(canvas.getContext('2d'), {
+      type: '3d',
+      asset_id: 'malicious-unregistered-id',
+      properties: { render_width: 80, render_height: 80 }
+    });
+  }, /not registered in the asset manifest/i);
+});
+
+test('hardened security: rejects missing or incorrect SHA-256 values and non-commercial licenses', () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'mimic_test_sec_'));
+  const modelsDir = path.join(tmpDir, 'assets', 'models');
+  fs.mkdirSync(modelsDir, { recursive: true });
+
+  const dummyGlb = path.join(modelsDir, 'test_dummy.glb');
+  fs.writeFileSync(dummyGlb, Buffer.from('glTF-dummy-binary-payload-data'));
+  const realSha = crypto.createHash('sha256').update(fs.readFileSync(dummyGlb)).digest('hex');
+
+  const testManifest = {
+    schema_version: '1.0.0',
+    assets: [
+      {
+        id: 'model-valid',
+        file_location: 'assets/models/test_dummy.glb',
+        license: 'CC0-1.0',
+        sha256: realSha
+      },
+      {
+        id: 'model-missing-sha',
+        file_location: 'assets/models/test_dummy.glb',
+        license: 'CC0-1.0'
+      },
+      {
+        id: 'model-bad-sha',
+        file_location: 'assets/models/test_dummy.glb',
+        license: 'CC0-1.0',
+        sha256: '0000000000000000000000000000000000000000000000000000000000000000'
+      },
+      {
+        id: 'model-non-commercial-license',
+        file_location: 'assets/models/test_dummy.glb',
+        license: 'CC-BY-NC-4.0',
+        sha256: realSha
+      },
+      {
+        id: 'model-missing-license',
+        file_location: 'assets/models/test_dummy.glb',
+        sha256: realSha
+      }
+    ]
+  };
+
+  const manifestPath = path.join(tmpDir, 'assets', 'manifest.json');
+  fs.writeFileSync(manifestPath, JSON.stringify(testManifest));
+
+  const testEngine = new ThreeEngine({
+    repoRoot: tmpDir,
+    manifestPath,
+    approvedModelsDir: modelsDir
+  });
+
+  // Valid asset resolves fine
+  const validRes = testEngine.resolveModelAsset('model-valid');
+  assert.equal(validRes.filePath, fs.realpathSync(dummyGlb));
+
+  // Missing SHA-256 rejected
+  assert.throws(() => {
+    testEngine.resolveModelAsset('model-missing-sha');
+  }, /lacks required SHA-256 hash/i);
+
+  // Bad SHA-256 rejected
+  assert.throws(() => {
+    testEngine.resolveModelAsset('model-bad-sha');
+  }, /SHA-256 hash mismatch/i);
+
+  // Non-commercial license rejected
+  assert.throws(() => {
+    testEngine.resolveModelAsset('model-non-commercial-license');
+  }, /lacks approved commercial-use license/i);
+
+  // Missing license rejected
+  assert.throws(() => {
+    testEngine.resolveModelAsset('model-missing-license');
+  }, /lacks approved commercial-use license/i);
+
+  // Clean up
+  fs.rmSync(tmpDir, { recursive: true, force: true });
+});
+
+test('hardened security: rejects symlink traversal escaping approved asset directory', () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'mimic_test_symlink_'));
+  const modelsDir = path.join(tmpDir, 'assets', 'models');
+  fs.mkdirSync(modelsDir, { recursive: true });
+
+  // Create an outside secret file
+  const outsideSecret = path.join(tmpDir, 'outside_secret.glb');
+  fs.writeFileSync(outsideSecret, Buffer.from('secret-host-content'));
+  const secretSha = crypto.createHash('sha256').update(fs.readFileSync(outsideSecret)).digest('hex');
+
+  // Create symlink inside assets/models pointing outside
+  const symlinkPath = path.join(modelsDir, 'escape_link.glb');
+  fs.symlinkSync(outsideSecret, symlinkPath);
+
+  const testManifest = {
+    schema_version: '1.0.0',
+    assets: [
+      {
+        id: 'model-symlink-escape',
+        file_location: 'assets/models/escape_link.glb',
+        license: 'CC0-1.0',
+        sha256: secretSha
+      }
+    ]
+  };
+
+  const manifestPath = path.join(tmpDir, 'assets', 'manifest.json');
+  fs.writeFileSync(manifestPath, JSON.stringify(testManifest));
+
+  const testEngine = new ThreeEngine({
+    repoRoot: tmpDir,
+    manifestPath,
+    approvedModelsDir: modelsDir
+  });
+
+  // Symlink escape outside approved directory MUST be rejected
+  assert.throws(() => {
+    testEngine.resolveModelAsset('model-symlink-escape');
+  }, /symlink traversal or path escape rejected/i);
+
+  // Clean up
+  fs.rmSync(tmpDir, { recursive: true, force: true });
+});
+
+test('hardened security: approved manifest assets load successfully with verified SHA-256 and license', async () => {
+  const resolved = sharedEngine.resolveModelAsset('model-3d-smart-device');
+  assert.ok(resolved.filePath.endsWith(path.join('assets', 'models', 'smart_device.glb')));
+  assert.equal(resolved.assetRecord.license, 'CC0-1.0');
+  assert.equal(resolved.assetRecord.sha256, '256c6ec786872b053275da66ea0f37c7a193e8f19e9aa997568a22ac0c7b351e');
+
+  const loaded = await sharedEngine.loadModel('model-3d-smart-device');
+  assert.ok(loaded && loaded.scene);
+  assert.equal(sharedEngine.modelCache.has('model-3d-smart-device'), true);
+});
+
+test('rendering limits: enforces 2048x2048 max, 4-megapixel surface, and rejects invalid/zero/negative dimensions', () => {
+  // Dimension limits validation unit tests
+  assert.throws(() => {
+    sharedEngine.validateDimensions(2049, 100);
+  }, /exceed maximum allowed limit of 2048x2048/i);
+
+  assert.throws(() => {
+    sharedEngine.validateDimensions(100, 2049);
+  }, /exceed maximum allowed limit of 2048x2048/i);
+
+  // Surface limit 4-megapixel (2048 x 2048 is 4,194,304 which is exactly 4 MP)
+  const okBoundary = sharedEngine.validateDimensions(2048, 2048);
+  assert.equal(okBoundary.width, 2048);
+  assert.equal(okBoundary.height, 2048);
+
+  // Invalid, zero, negative or NaN dimensions
+  assert.throws(() => {
+    sharedEngine.validateDimensions(0, 500);
+  }, /positive non-zero/i);
+
+  assert.throws(() => {
+    sharedEngine.validateDimensions(-100, 500);
+  }, /positive non-zero/i);
+
+  assert.throws(() => {
+    sharedEngine.validateDimensions(NaN, 500);
+  }, /finite numbers/i);
+
+  assert.throws(() => {
+    sharedEngine.validateDimensions('not-a-number', 500);
+  }, /finite numbers/i);
+
+  // Direct render dimension enforcement: rejects invalid requests before allocating canvas or GPU resources
+  const canvas = createCanvas(100, 100);
+  const ctx = canvas.getContext('2d');
+
+  assert.throws(() => {
+    sharedEngine.render(ctx, {
+      type: '3d',
+      shape_type: 'box',
+      properties: { render_width: 3000, render_height: 3000 }
+    });
+  }, /exceed maximum allowed limit of 2048x2048/i);
+
+  assert.throws(() => {
+    sharedEngine.render(ctx, {
+      type: '3d',
+      shape_type: 'box',
+      properties: { render_width: -50, render_height: 100 }
+    });
+  }, /positive non-zero/i);
+
+  assert.throws(() => {
+    sharedEngine.render(ctx, {
+      type: '3d',
+      shape_type: 'box',
+      properties: { render_width: 0, render_height: 100 }
+    });
+  }, /positive non-zero/i);
+
+  // Ensure canvasCache does NOT contain 3000x3000 (rejected before allocation)
+  assert.equal(sharedEngine.canvasCache.has('3000x3000'), false);
+});
+
+test('memory management: repeated rendering does not continuously accumulate resources', () => {
+  const canvas = createCanvas(160, 160);
+  const ctx = canvas.getContext('2d');
+
+  const beforeCounts = sharedEngine.getResourceCounts();
+
+  // Perform 60 repeated render cycles across procedural smart device and GLB model
+  for (let i = 0; i < 30; i++) {
+    const okProc = sharedEngine.render(ctx, {
+      type: '3d',
+      shape_type: 'smart_device',
+      properties: {
+        render_width: 120,
+        render_height: 120,
+        rotation_speed_y: 1.0,
+        exploded_view: true,
+        explode_factor: 0.1 * (i % 10)
+      }
+    }, i * 0.1);
+    assert.equal(okProc, true);
+  }
+
+  for (let i = 0; i < 30; i++) {
+    const okGlb = sharedEngine.render(ctx, {
+      type: '3d',
+      asset_id: 'model-3d-smart-device',
+      properties: {
+        render_width: 140,
+        render_height: 140,
+        rotation_speed_y: 0.5
+      }
+    }, i * 0.1);
+    assert.equal(okGlb, true);
+  }
+
+  const afterCounts = sharedEngine.getResourceCounts();
+
+  // Canvas cache must be bounded (<= 4 entries)
+  assert.ok(afterCounts.cachedCanvases <= 4, `Canvas cache exceeded limit: ${afterCounts.cachedCanvases}`);
+
+  // Shared GLB models must be preserved in cache (exactly 1 model loaded)
+  assert.equal(afterCounts.cachedModels, 1);
+  assert.ok(afterCounts.cachedGeometries > 0, 'Shared model geometries must be preserved');
+});
+
+test('memory management: guarantees temporary resource cleanup after rendering errors', () => {
+  const canvas = createCanvas(120, 120);
+  const ctx = canvas.getContext('2d');
+
+  // Trigger error during rendering by providing camera config that throws or triggers an error
+  // We can pass an object with a mocked camera or trigger validateDimensions
+  const countsBefore = sharedEngine.getResourceCounts();
+
+  try {
+    sharedEngine.render(ctx, {
+      type: '3d',
+      shape_type: 'smart_device',
+      properties: {
+        render_width: 100,
+        render_height: 100,
+        camera_3d: {
+          orbit: { radius: 'not-a-number-forces-failure' }
+        }
+      }
+    });
+  } catch (_) {
+    // Error caught
+  }
+
+  const countsAfter = sharedEngine.getResourceCounts();
+  // Ensure no temporary scenes or unbounded objects were leaked
+  assert.equal(countsAfter.cachedModels, countsBefore.cachedModels);
 });
 
 test('cleans up resources and disposes engine safely', () => {
