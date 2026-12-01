@@ -7,6 +7,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const crypto = require('node:crypto');
 const { createCanvas } = require('@napi-rs/canvas');
+const THREE = require('three');
 const { ThreeEngine, MAX_DIMENSION, MAX_SURFACE_PIXELS } = require('./three_engine');
 const { LottieEngine } = require('./lottie_engine');
 const { createSceneTimeline } = require('./gsap_motion');
@@ -513,6 +514,37 @@ test('rendering limits: enforces 2048x2048 max, 4-megapixel surface, and rejects
     sharedEngine.validateDimensions('not-a-number', 500);
   }, /finite numbers/i);
 
+  // Reject fractional dimensions that round to zero
+  assert.throws(() => {
+    sharedEngine.validateDimensions(0.4, 100);
+  }, /positive non-zero integer/i);
+
+  assert.throws(() => {
+    sharedEngine.validateDimensions(100, 0.49);
+  }, /positive non-zero integer/i);
+
+  assert.throws(() => {
+    sharedEngine.validateDimensions(0.001, 100);
+  }, /positive non-zero integer/i);
+
+  // Fractional dimensions rounding to positive integer
+  const okFraction = sharedEngine.validateDimensions(99.6, 199.4);
+  assert.equal(okFraction.width, 100);
+  assert.equal(okFraction.height, 199);
+
+  // Validate rounded dimensions against maximum limits
+  const okMaxFraction = sharedEngine.validateDimensions(2047.6, 2048.4);
+  assert.equal(okMaxFraction.width, 2048);
+  assert.equal(okMaxFraction.height, 2048);
+
+  assert.throws(() => {
+    sharedEngine.validateDimensions(2048.5, 100);
+  }, /exceed maximum allowed limit of 2048x2048/i);
+
+  assert.throws(() => {
+    sharedEngine.validateDimensions(100, 2048.6);
+  }, /exceed maximum allowed limit of 2048x2048/i);
+
   // Direct render dimension enforcement: rejects invalid requests before allocating canvas or GPU resources
   const canvas = createCanvas(100, 100);
   const ctx = canvas.getContext('2d');
@@ -540,6 +572,14 @@ test('rendering limits: enforces 2048x2048 max, 4-megapixel surface, and rejects
       properties: { render_width: 0, render_height: 100 }
     });
   }, /positive non-zero/i);
+
+  assert.throws(() => {
+    sharedEngine.render(ctx, {
+      type: '3d',
+      shape_type: 'box',
+      properties: { render_width: 0.4, render_height: 100 }
+    });
+  }, /positive non-zero integer/i);
 
   // Ensure canvasCache does NOT contain 3000x3000 (rejected before allocation)
   assert.equal(sharedEngine.canvasCache.has('3000x3000'), false);
@@ -590,33 +630,244 @@ test('memory management: repeated rendering does not continuously accumulate res
   assert.ok(afterCounts.cachedGeometries > 0, 'Shared model geometries must be preserved');
 });
 
-test('memory management: guarantees temporary resource cleanup after rendering errors', () => {
+test('rendering limits: validates dimensions before renderer initialization without allocating renderer or GPU', () => {
+  const freshEngine = new ThreeEngine({ repoRoot: ROOT });
+  assert.equal(freshEngine.renderer, null, 'Fresh engine must not have an initialized renderer');
+
+  const canvas = createCanvas(100, 100);
+  const ctx = canvas.getContext('2d');
+
+  // Negative dimension must throw before ensureRenderer()
+  assert.throws(() => {
+    freshEngine.render(ctx, {
+      type: '3d',
+      shape_type: 'box',
+      properties: { render_width: -50, render_height: 100 }
+    });
+  }, /positive non-zero/i);
+  assert.equal(freshEngine.renderer, null, 'Renderer must not be initialized after invalid negative width');
+
+  // Fractional dimension rounding to zero must throw before ensureRenderer()
+  assert.throws(() => {
+    freshEngine.render(ctx, {
+      type: '3d',
+      shape_type: 'box',
+      properties: { render_width: 0.4, render_height: 100 }
+    });
+  }, /positive non-zero integer/i);
+  assert.equal(freshEngine.renderer, null, 'Renderer must not be initialized after fractional width rounding to zero');
+
+  // Excessive dimension must throw before ensureRenderer()
+  assert.throws(() => {
+    freshEngine.render(ctx, {
+      type: '3d',
+      shape_type: 'box',
+      properties: { render_width: 3000, render_height: 1000 }
+    });
+  }, /exceed maximum allowed limit of 2048x2048/i);
+  assert.equal(freshEngine.renderer, null, 'Renderer must not be initialized after excessive width');
+
+  // Surface exceeding 4-MP must throw before ensureRenderer()
+  assert.throws(() => {
+    freshEngine.render(ctx, {
+      type: '3d',
+      shape_type: 'box',
+      properties: { render_width: 2048, render_height: 2049 }
+    });
+  }, /exceed maximum allowed limit of 2048x2048|exceeds maximum 4-megapixel limit/i);
+  assert.equal(freshEngine.renderer, null, 'Renderer must not be initialized after surface limit exceeded');
+
+  freshEngine.dispose();
+});
+
+test('memory management: guarantees genuine temporary resource cleanup after rendering errors', async () => {
+  // 1. Ensure shared cached GLB model is loaded
+  const cachedModel = await sharedEngine.loadModel('model-3d-smart-device');
+  assert.ok(cachedModel && cachedModel.scene, 'Shared GLB model must be loaded in cache');
+  assert.equal(sharedEngine.modelCache.has('model-3d-smart-device'), true);
+
+  // 2. Instrument disposal on shared cached GLB resources to detect any wrongful disposal
+  let cachedGeomDisposedCount = 0;
+  let cachedMatDisposedCount = 0;
+  let cachedTexDisposedCount = 0;
+
+  cachedModel.scene.traverse((child) => {
+    if (child.geometry) {
+      const origGeomDispose = child.geometry.dispose.bind(child.geometry);
+      child.geometry.dispose = () => {
+        cachedGeomDisposedCount++;
+        origGeomDispose();
+      };
+    }
+    if (child.material) {
+      const mats = Array.isArray(child.material) ? child.material : [child.material];
+      for (const mat of mats) {
+        const origMatDispose = mat.dispose.bind(mat);
+        mat.dispose = () => {
+          cachedMatDisposedCount++;
+          origMatDispose();
+        };
+        for (const k of Object.keys(mat)) {
+          const val = mat[k];
+          if (val && typeof val === 'object' && val.isTexture) {
+            const origTexDispose = val.dispose.bind(val);
+            val.dispose = () => {
+              cachedTexDisposedCount++;
+              origTexDispose();
+            };
+          }
+        }
+      }
+    }
+  });
+
+  // Attach a shared texture to one of the cached materials to verify cached textures stay intact
+  const sharedTexture = new THREE.Texture();
+  sharedTexture.userData.isSharedAsset = true;
+  let sharedTexDisposedCount = 0;
+  sharedTexture.dispose = () => {
+    sharedTexDisposedCount++;
+    THREE.Texture.prototype.dispose.call(sharedTexture);
+  };
+  const firstMesh = cachedModel.scene.children.find((c) => c.isMesh);
+  if (firstMesh && firstMesh.material) {
+    firstMesh.material.map = sharedTexture;
+  }
+
+  // 3. Instrument Three.js prototypes to count disposal of temporary resources
+  const origBufferGeomDispose = THREE.BufferGeometry.prototype.dispose;
+  const origMaterialDispose = THREE.Material.prototype.dispose;
+  const origTextureDispose = THREE.Texture.prototype.dispose;
+
+  let tempGeomDisposedCount = 0;
+  let tempMatDisposedCount = 0;
+  let tempTexDisposedCount = 0;
+
+  THREE.BufferGeometry.prototype.dispose = function () {
+    if (!this.userData?.isSharedAsset) {
+      tempGeomDisposedCount++;
+    }
+    return origBufferGeomDispose.apply(this, arguments);
+  };
+
+  THREE.Material.prototype.dispose = function () {
+    if (!this.userData?.isSharedAsset) {
+      tempMatDisposedCount++;
+    }
+    return origMaterialDispose.apply(this, arguments);
+  };
+
+  THREE.Texture.prototype.dispose = function () {
+    if (!this.userData?.isSharedAsset) {
+      tempTexDisposedCount++;
+    }
+    return origTextureDispose.apply(this, arguments);
+  };
+
+  // 4. Create explicit temporary texture and verify its specific disposal as well
+  const tempTexture = new THREE.Texture();
+  let specificTempTexDisposed = false;
+  tempTexture.dispose = function () {
+    specificTempTexDisposed = true;
+    return THREE.Texture.prototype.dispose.apply(this, arguments);
+  };
+
   const canvas = createCanvas(120, 120);
   const ctx = canvas.getContext('2d');
 
-  // Trigger error during rendering by providing camera config that throws or triggers an error
-  // We can pass an object with a mocked camera or trigger validateDimensions
-  const countsBefore = sharedEngine.getResourceCounts();
+  // Object with temporary geometry (BoxGeometry), temporary material (MeshStandardMaterial), and temporary texture
+  const renderObj = {
+    type: '3d',
+    shape_type: 'box',
+    properties: {
+      render_width: 100,
+      render_height: 100,
+      material: {
+        map: tempTexture,
+        roughness: 0.4,
+        metalness: 0.6
+      }
+    }
+  };
+
+  // 5. Deliberately force an exception AFTER temporary resources (scene, mesh, geometry, material, texture, lights, camera) are created
+  const deliberateRenderError = new Error('Deliberate forced rendering failure for genuine cleanup testing');
+  const origRendererRender = sharedEngine.renderer.render;
+
+  let exceptionTriggered = false;
+  sharedEngine.renderer.render = (scene, camera, options) => {
+    // Confirm resources exist at the moment of failure
+    assert.ok(scene, 'Scene must be created before render call');
+    assert.ok(camera, 'Camera must be configured before render call');
+    assert.ok(scene.children.length > 0, 'Scene must contain object and lights');
+    exceptionTriggered = true;
+    throw deliberateRenderError;
+  };
 
   try {
-    sharedEngine.render(ctx, {
-      type: '3d',
-      shape_type: 'smart_device',
-      properties: {
-        render_width: 100,
-        render_height: 100,
-        camera_3d: {
-          orbit: { radius: 'not-a-number-forces-failure' }
-        }
+    // 6. Verify original error is propagated
+    assert.throws(
+      () => {
+        sharedEngine.render(ctx, renderObj, 0.0, 5.0, 120, 120, '#3b82f6');
+      },
+      (err) => {
+        assert.equal(err, deliberateRenderError);
+        assert.equal(err.message, 'Deliberate forced rendering failure for genuine cleanup testing');
+        return true;
       }
-    });
-  } catch (_) {
-    // Error caught
-  }
+    );
 
-  const countsAfter = sharedEngine.getResourceCounts();
-  // Ensure no temporary scenes or unbounded objects were leaked
-  assert.equal(countsAfter.cachedModels, countsBefore.cachedModels);
+    assert.equal(exceptionTriggered, true, 'Deliberate exception must have been triggered');
+
+    // 7. Verify temporary geometries, materials, and textures were disposed
+    assert.ok(tempGeomDisposedCount >= 1, `Temporary geometry must be disposed (got ${tempGeomDisposedCount})`);
+    assert.ok(tempMatDisposedCount >= 1, `Temporary material must be disposed (got ${tempMatDisposedCount})`);
+    assert.ok(tempTexDisposedCount >= 1, `Temporary texture must be disposed (got ${tempTexDisposedCount})`);
+    assert.equal(specificTempTexDisposed, true, 'Specific temporary texture passed to render must be disposed');
+
+    // 8. Verify shared cached GLB resources remain intact
+    assert.equal(cachedGeomDisposedCount, 0, 'Shared cached geometries must NOT be disposed during render failure');
+    assert.equal(cachedMatDisposedCount, 0, 'Shared cached materials must NOT be disposed during render failure');
+    assert.equal(cachedTexDisposedCount, 0, 'Shared cached textures must NOT be disposed during render failure');
+    assert.equal(sharedTexDisposedCount, 0, 'Shared texture on cached model must NOT be disposed');
+    assert.equal(sharedEngine.modelCache.has('model-3d-smart-device'), true, 'Model must remain in cache');
+    assert.ok(cachedModel.scene.children.length > 0, 'Cached model scene must remain intact');
+
+    // Also verify rendering cached model itself during forced failure keeps shared resources intact
+    sharedEngine.renderer.render = () => {
+      throw deliberateRenderError;
+    };
+    assert.throws(
+      () => {
+        sharedEngine.render(ctx, {
+          type: '3d',
+          asset_id: 'model-3d-smart-device',
+          properties: { render_width: 100, render_height: 100 }
+        });
+      },
+      (err) => {
+        assert.equal(err, deliberateRenderError);
+        return true;
+      }
+    );
+    assert.equal(cachedGeomDisposedCount, 0, 'Cached geometries must remain intact after rendering cached model fails');
+    assert.equal(cachedMatDisposedCount, 0, 'Cached materials must remain intact after rendering cached model fails');
+
+    // 9. Restore renderer and verify shared cached model can still render successfully
+    sharedEngine.renderer.render = origRendererRender;
+    const okRender = sharedEngine.render(ctx, {
+      type: '3d',
+      asset_id: 'model-3d-smart-device',
+      properties: { render_width: 100, render_height: 100 }
+    });
+    assert.equal(okRender, true, 'Cached model must still render successfully after error cleanup');
+  } finally {
+    // Always restore monkeypatches
+    sharedEngine.renderer.render = origRendererRender;
+    THREE.BufferGeometry.prototype.dispose = origBufferGeomDispose;
+    THREE.Material.prototype.dispose = origMaterialDispose;
+    THREE.Texture.prototype.dispose = origTextureDispose;
+  }
 });
 
 test('cleans up resources and disposes engine safely', () => {

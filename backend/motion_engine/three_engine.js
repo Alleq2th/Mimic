@@ -159,6 +159,12 @@ class ThreeEngine {
     const roundedW = Math.round(numW);
     const roundedH = Math.round(numH);
 
+    // Reject fractional values that round to zero
+    if (roundedW <= 0 || roundedH <= 0) {
+      throw new Error(`Invalid 3D render dimensions: width and height after rounding must be positive non-zero integers (received ${width}x${height} which rounded to ${roundedW}x${roundedH}).`);
+    }
+
+    // Validate the final integer width and height after rounding
     if (roundedW > MAX_DIMENSION || roundedH > MAX_DIMENSION) {
       throw new Error(`3D render dimensions exceed maximum allowed limit of ${MAX_DIMENSION}x${MAX_DIMENSION} (received ${roundedW}x${roundedH}).`);
     }
@@ -389,6 +395,11 @@ class ThreeEngine {
     if (matProps.emissive) {
       material.emissive = new THREE.Color(matProps.emissive);
       material.emissiveIntensity = Number.isFinite(Number(matProps.emissiveIntensity)) ? Number(matProps.emissiveIntensity) : 0.5;
+    }
+
+    const textureObj = matProps.map || matProps.texture || properties.map || properties.texture;
+    if (textureObj && typeof textureObj === "object" && textureObj.isTexture) {
+      material.map = textureObj;
     }
 
     let geometry;
@@ -678,10 +689,8 @@ class ThreeEngine {
    */
   render(ctx, obj, sceneTime = 0.0, sceneDuration = 5.0, width = 720, height = 1280, accentColor = '#3b82f6') {
     if (this.disposed || !ctx) return false;
-    const renderer = this.ensureRenderer();
-    if (!renderer) return false;
 
-    const props = obj.properties || {};
+    const props = (obj && obj.properties) || {};
     let rawW;
     let rawH;
 
@@ -701,9 +710,12 @@ class ThreeEngine {
       rawH = rawW;
     }
 
-    // 1. Enforce strict rendering limits BEFORE allocating any offscreen canvases or GPU resources
+    // 1. Enforce strict rendering limits BEFORE renderer initialization, canvas, or GPU allocation
     const { width: renderW, height: renderH } = this.validateDimensions(rawW, rawH);
     const aspect = renderW / renderH;
+
+    const renderer = this.ensureRenderer();
+    if (!renderer) return false;
 
     let scene3d = null;
     let object3d = null;
