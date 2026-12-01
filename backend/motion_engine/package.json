@@ -4,14 +4,16 @@
   "description": "",
   "main": "index.js",
   "scripts": {
-    "test": "node --test gsap_motion.test.js lottie_engine.test.js"
+    "test": "LD_LIBRARY_PATH=\"/lib:/usr/lib/x86_64-linux-gnu:${LD_LIBRARY_PATH:-}\" VK_ICD_FILENAMES=\"${VK_ICD_FILENAMES:-/etc/vulkan/icd.d/lvp_icd.json}\" node --test gsap_motion.test.js lottie_engine.test.js three_engine.test.js"
   },
   "keywords": [],
   "author": "",
   "license": "ISC",
   "dependencies": {
+    "@headless-three/renderer": "0.4.5",
     "@lottiefiles/dotlottie-web": "0.83.2",
     "@napi-rs/canvas": "^1.2.1",
-    "gsap": "3.15.1"
+    "gsap": "3.15.1",
+    "three": "0.183.0"
   }
 }

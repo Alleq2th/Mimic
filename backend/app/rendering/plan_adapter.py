@@ -204,7 +204,7 @@ class PlanToMotionInstructionAdapter:
                     obj_exit = "none"
 
                 obj_type = (obj.type or "metaphor").lower()
-                if obj_type not in {"metaphor", "shape", "card", "icon", "badge", "container", "lottie"}:
+                if obj_type not in {"metaphor", "shape", "card", "icon", "badge", "container", "lottie", "3d", "model_3d", "three_d"}:
                     unsupported.append(f"scene[{index}].objects[{o_idx}] type '{obj_type}' is unsupported; mapped to 'metaphor'")
                     obj_type = "metaphor"
                 if obj_type == "lottie" and not (obj.asset_id or obj.source):
@@ -217,11 +217,30 @@ class PlanToMotionInstructionAdapter:
                     unsupported.append(f"scene[{index}].objects[{o_idx}] invalid Lottie segment ignored")
                     segment = None
 
+                # 3D object validation
+                if obj_type in {"3d", "model_3d", "three_d"}:
+                    if obj.source and str(obj.source).lower().startswith(("http://", "https://")):
+                        unsupported.append(f"scene[{index}].objects[{o_idx}] remote 3D model sources are not supported; source ignored")
+                    props = obj.properties or {}
+                    geom = (props.get("geometry") or obj.shape_type or "").lower()
+                    if geom and geom not in {"box", "cube", "sphere", "cylinder", "torus", "cone", "plane", "ring", "capsule", "smart_device", "product"}:
+                        unsupported.append(f"scene[{index}].objects[{o_idx}] unsupported 3D geometry '{geom}'; defaulted to 'box'")
+                    cam_3d = props.get("camera_3d")
+                    if isinstance(cam_3d, dict):
+                        cam_type = str(cam_3d.get("type", "perspective")).lower()
+                        if cam_type not in {"perspective", "orthographic"}:
+                            unsupported.append(f"scene[{index}].objects[{o_idx}] unsupported 3D camera type '{cam_type}'; defaulted to 'perspective'")
+                    mat_3d = props.get("material")
+                    if isinstance(mat_3d, dict):
+                        mat_type = str(mat_3d.get("type", "standard")).lower()
+                        if mat_type not in {"standard", "physical", "phong", "basic"}:
+                            unsupported.append(f"scene[{index}].objects[{o_idx}] unsupported 3D material type '{mat_type}'; defaulted to 'standard'")
+
                 converted_objects.append({
                     "object_id": obj.object_id,
                     "type": obj_type,
                     "asset_id": obj.asset_id,
-                    "source": lottie_source,
+                    "source": None if (obj.source and str(obj.source).lower().startswith(("http://", "https://"))) else obj.source,
                     "playback_speed": float(obj.playback_speed),
                     "loop": bool(obj.loop),
                     "segment": segment,

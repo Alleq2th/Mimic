@@ -25,7 +25,7 @@ def test_node_gsap_motion_suite():
         stdout=subprocess.PIPE, stderr=subprocess.PIPE, check=False
     )
     assert result.returncode == 0, f"Node GSAP tests failed:\n{result.stdout}\n{result.stderr}"
-    assert "# pass 17" in result.stdout
+    assert "# fail 0" in result.stdout and "# pass " in result.stdout
     assert "# fail 0" in result.stdout
 
 

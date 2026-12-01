@@ -461,3 +461,37 @@ The production plan structure is renderer-independent. While the creative plan d
 ### Limitations and deployment
 - Unsupported: state machines, theme switching, selection of alternate animation names/indices, expression evaluation, embedded audio, 3D rendering, remote sources, arbitrary inline animation JSON, and non-Lottie formats. The adapter reports unsupported requests; it does not claim these features work.
 - Requires the existing Node.js + Canvas + FFmpeg rendering setup and checked-in npm lockfile; package minimum is Node 18.17, validated here on 22.23.5. No Python dependency, database migration, hosted service, API key, or GPU is required.
+
+---
+
+## 17. Task 05.4: 3D Rendering Engine Integration
+
+### Feasibility and runtime assessment
+- Evaluated headless 3D rendering in Node.js using Three.js (`three@0.183.0`, MIT) and the native WebGPU headless rasterizer `@headless-three/renderer@0.4.5` (MIT).
+- Verified that `@headless-three/renderer` runs without a display server or physical GPU by targeting Mesa's CPU-based Vulkan software rasterizer (Lavapipe / `libvulkan_lvp.so`).
+- Verified exact deterministic frame sampling at arbitrary timestamps `t`, perspective and orthographic camera projections, directional/fill/ambient lighting, PBR standard materials, transparent background rendering (`setClearColor(0, 0)`), and direct RGBA pixel compositing onto `@napi-rs/canvas` offscreen buffers.
+- Verified GLB binary model loading via official GLTF loader and procedural geometry generation (box, sphere, cylinder, torus, smart_device).
+
+### 3D engine and production-plan integration
+- Created `backend/motion_engine/three_engine.js` implementing the standard engine lifecycle (`init()`, `ensureRenderer()`, `preloadPlan(plan)`, `render(ctx, object, sceneTime, sceneDuration, width, height, accentColor)`, `dispose()`).
+- Added support for 3D object properties: `camera_3d` (perspective/orthographic, fov, position, target, orbit controls), `lighting_3d` (key/fill/ambient light colors and intensities), `exploded_view` and `animation_3d` (sub-assembly component separation), and 3D Euler rotations.
+- Integrated `ThreeEngine` into `scene_renderer.js` and `render_cli.js`. 3D objects (types `3d`, `model_3d`, `three_d`) render to transparent offscreen buffers and composite into the existing 2D/2.5D Canvas pipeline, respecting layering, GSAP transforms, Lottie overlays, and typography.
+- Extended `PlanToMotionInstructionAdapter` to preserve 3D object properties while issuing explicit warnings for remote model URLs, unsupported geometry primitives, camera types, or material shaders.
+- Asset security and integrity: model assets are validated against `assets/manifest.json`, verified for approved commercial license, enforced under 25 MB max size, checked for SHA-256 hash match, and strictly protected against path traversal outside the repository root.
+
+### Demonstration and verification
+- Authoring: Created original multi-component procedural GLB `assets/models/smart_device.glb` (85,516 bytes, CC0-1.0) and registered it in `assets/manifest.json`.
+- Generated 3-scene commercial demonstration MP4: `backend/static/demos/task_05_4_3d_commercial_demonstration.mp4` (11.0 seconds, 720×1280, 30 fps H.264, 1,309,410 bytes, 330 frames).
+  - Scene 1 (3.5s): Cinematic product reveal with perspective camera orbit and rim lighting.
+  - Scene 2 (4.0s): Exploded product view separating five precision sub-assemblies (chassis, bezel, display, optical sensor, crown) with Lottie badge and technical typography.
+  - Scene 3 (3.5s): Closing brand lockup with dramatic lighting and call-to-action typography.
+- Extracted and visually inspected representative frames at `t=1.5s`, `t=5.5s`, and `t=9.5s` confirming 3D metallic shading, specular highlights, clean exploded separation, and crisp Canvas compositing.
+- FFprobe confirmed container validity: H.264 video (`720x1280`, 30 fps, 330 frames, duration 11.0s).
+- Tests:
+  - Node engine suite: `npm test` in `backend/motion_engine/` → **27 passed, 0 failed** (10 Three.js tests + 9 Lottie tests + 8 GSAP tests).
+  - Python suite: `backend/tests/test_three_rendering_engine.py` → **4 passed, 0 failed**.
+  - Full backend test suite: `PYTHONPATH=. /tmp/venv/bin/pytest backend/tests/` → **218 passed, 0 failed, 2 existing deprecation warnings in 71s**.
+
+### Deployment and limitations
+- **Docker/Render requirements:** Added `libvulkan1` and `mesa-vulkan-drivers` to `Dockerfile`, copied `assets/` into `/app/assets/`, and set `ENV VK_ICD_FILENAMES=/usr/share/vulkan/icd.d/lvp_icd.json`. This provides Lavapipe software rendering in Render's Debian container without requiring GPU instances.
+- **Limitations:** Custom GLSL/WGSL shaders, post-processing bloom/depth-of-field passes, dynamic shadow map cascades, skeletal skinning, and remote model URLs are unsupported and produce explicit warnings.

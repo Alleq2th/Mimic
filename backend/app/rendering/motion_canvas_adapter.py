@@ -124,10 +124,36 @@ class MotionCanvasRendererAdapter(RendererInterface):
             if progress_callback:
                 progress_callback(0.15, "Initializing 2D motion graphics engine...")
 
+            # Prepare environment for headless 3D rasterization
+            sub_env = os.environ.copy()
+            if "VK_ICD_FILENAMES" not in sub_env:
+                for icd in [
+                    "/usr/share/vulkan/icd.d/lvp_icd.json",
+                    "/etc/vulkan/icd.d/lvp_icd.json",
+                    "/tmp/lavapipe_icd.json",
+                ]:
+                    if os.path.exists(icd):
+                        sub_env["VK_ICD_FILENAMES"] = icd
+                        break
+
+            candidate_ld_dirs = ["/usr/lib/x86_64-linux-gnu", "/usr/lib", "/lib"]
+            nix_vulkan = "/nix/store/7c3l00g8sp15iqkxswis78c8qgcgabm1-vulkan-loader-1.4.341.0/lib"
+            if os.path.exists(nix_vulkan):
+                candidate_ld_dirs.insert(0, nix_vulkan)
+
+            curr_ld = sub_env.get("LD_LIBRARY_PATH", "")
+            ld_parts = [p for p in curr_ld.split(":") if p]
+            for d in candidate_ld_dirs:
+                if os.path.exists(d) and d not in ld_parts:
+                    ld_parts.append(d)
+            if ld_parts:
+                sub_env["LD_LIBRARY_PATH"] = ":".join(ld_parts)
+
             proc = await asyncio.create_subprocess_exec(
                 *cmd,
                 stdout=asyncio.subprocess.PIPE,
-                stderr=asyncio.subprocess.PIPE
+                stderr=asyncio.subprocess.PIPE,
+                env=sub_env
             )
 
             async def read_progress():

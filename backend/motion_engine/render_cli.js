@@ -12,6 +12,7 @@ const { createCanvas } = require('@napi-rs/canvas');
 const { renderSceneFrame } = require('./scene_renderer');
 const { createSceneTimeline } = require('./gsap_motion');
 const { LottieEngine } = require('./lottie_engine');
+const { ThreeEngine } = require('./three_engine');
 
 function parseArgs() {
   const args = process.argv.slice(2);
@@ -80,6 +81,8 @@ async function main() {
 
   const lottieEngine = new LottieEngine().init();
   await lottieEngine.preloadPlan(plan);
+  const threeEngine = new ThreeEngine().init();
+  await threeEngine.preloadPlan(plan);
   const width = params.width;
   const height = params.height;
   const fps = params.fps;
@@ -157,7 +160,8 @@ async function main() {
       schedule.length,
       globalTime,
       item.timeline,
-      lottieEngine
+      lottieEngine,
+      threeEngine
     );
 
     // Extract raw RGBA bytes and stream into FFmpeg
@@ -188,6 +192,7 @@ async function main() {
   } finally {
     schedule.forEach(({ timeline }) => timeline.dispose());
     lottieEngine.dispose();
+    threeEngine.dispose();
   }
 
   ffmpeg.stdin.end();
@@ -215,7 +220,7 @@ async function main() {
     file_size_bytes: fileSize,
     elapsed_seconds: elapsed,
     rendering_fps: Number((totalFrames / Math.max(0.01, elapsed)).toFixed(1)),
-    animation_warnings: [...animationWarnings, ...lottieEngine.warnings]
+    animation_warnings: [...animationWarnings, ...lottieEngine.warnings, ...threeEngine.warnings]
   };
 
   process.stdout.write(JSON.stringify(result) + '\n');

@@ -1,6 +1,6 @@
 FROM python:3.11-slim
 
-# Install system dependencies: ffmpeg, tesseract-ocr, fonts, build tools, nodejs
+# Install system dependencies: ffmpeg, tesseract-ocr, fonts, build tools, nodejs, vulkan/lavapipe
 RUN apt-get update && apt-get install -y --no-install-recommends \
     ffmpeg \
     tesseract-ocr \
@@ -10,6 +10,8 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     curl \
     ca-certificates \
     gnupg \
+    libvulkan1 \
+    mesa-vulkan-drivers \
     && mkdir -p /etc/apt/keyrings \
     && curl -fsSL https://deb.nodesource.com/gpgkey/nodesource-repo.gpg.key | gpg --dearmor -o /etc/apt/keyrings/nodesource.gpg \
     && echo "deb [signed-by=/etc/apt/keyrings/nodesource.gpg] https://deb.nodesource.com/node_20.x nodistro main" | tee /etc/apt/sources.list.d/nodesource.list \
@@ -23,7 +25,8 @@ WORKDIR /app
 COPY backend/requirements.txt requirements.txt
 RUN pip install --no-cache-dir -r requirements.txt
 
-# Copy backend application and authoritative static files
+# Copy assets and backend application
+COPY assets/ /app/assets/
 COPY backend/ /app/
 
 # Install motion engine dependencies
@@ -38,6 +41,7 @@ ENV PYTHONUNBUFFERED=1
 ENV STATIC_DIR=/app/static
 ENV STORAGE_LOCAL_DIR=/app/outputs
 ENV TEMP_DIR=/app/temp
+ENV VK_ICD_FILENAMES=/usr/share/vulkan/icd.d/lvp_icd.json
 
 EXPOSE 10000
 

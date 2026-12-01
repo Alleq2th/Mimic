@@ -361,6 +361,27 @@
       "sha256": "a72c00f80daabf8a3d2022d18da6aab45f345606e742213d0c72b0da00ca5510",
       "license_verified_at": "2026-12-01",
       "license_url": "https://creativecommons.org/publicdomain/zero/1.0/"
+    },
+    {
+      "id": "model-3d-smart-device",
+      "asset_type": "model_3d",
+      "tags": [
+        "3d",
+        "model",
+        "glb",
+        "gltf",
+        "product",
+        "smart_device",
+        "hardware"
+      ],
+      "file_location": "assets/models/smart_device.glb",
+      "license": "CC0-1.0",
+      "author": "Mimic project contributors (original task-authored 3D assets)",
+      "source_url": "https://github.com/Alleq2th/Mimic",
+      "attribution_required": false,
+      "sha256": "256c6ec786872b053275da66ea0f37c7a193e8f19e9aa997568a22ac0c7b351e",
+      "license_verified_at": "2026-12-01",
+      "license_url": "https://creativecommons.org/publicdomain/zero/1.0/"
     }
   ]
 }

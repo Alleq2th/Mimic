@@ -48,6 +48,25 @@
       ],
       "source": "https://github.com/LottieFiles/dotlottie-web",
       "pinned_by": "package_version_and_asset_sha256"
+    },
+    {
+      "id": "three-3d-rendering-engine",
+      "version": "0.183.0",
+      "asset_manifest": "assets/manifest.json",
+      "adapter": "backend/motion_engine/three_engine.js:ThreeEngine",
+      "interface": [
+        "init()",
+        "ensureRenderer()",
+        "preloadPlan(plan)",
+        "render(ctx, object, sceneTime, sceneDuration, width, height, accentColor)",
+        "dispose()"
+      ],
+      "license_policy": [
+        "MIT",
+        "CC0-1.0"
+      ],
+      "source": "https://github.com/mrdoob/three.js",
+      "pinned_by": "package_version_and_asset_sha256"
     }
   ]
 }
