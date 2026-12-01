@@ -4,220 +4,87 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>MIMIC Studio · Multi-Voice AI Motion Graphics & Video Pipeline</title>
+  
+  <!-- Typography: Space Grotesk (Headings), Inter (Body & Interface), JetBrains Mono (Code) -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;900&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  
+  <!-- Centralised Design Tokens & Shared UI Components -->
+  <link rel="stylesheet" href="css/mimic-ui.css">
+  
   <style>
+    /* Direct fallback tokens matching css/mimic-ui.css */
     :root {
-      --bg: #07080c;
-      --surface: #10121a;
-      --surface-card: #151824;
-      --border: #232738;
-      --accent: #ffd23f;
-      --accent-alt: #ff4d5e;
-      --fg: #f4f5f8;
-      --muted: #9ba3b5;
+      --bg: #101116;
+      --surface: #191A22;
+      --surface-elevated: #22232D;
+      --surface-hover: #292A36;
+
+      --accent: #7657FF;
+      --accent-hover: #8B75FF;
+      --accent-soft: #B9A9FF;
+
+      --text-primary: #F4F5F8;
+      --text-secondary: #A1A1AE;
+      --text-muted: #747482;
+
+      --border: #30313C;
+      --border-strong: #414252;
+
+      --success: #35C98A;
+      --warning: #F2B84B;
+      --error: #F06B75;
+      --info: #35C8E8;
+
+      --radius-sm: 8px;
+      --radius-md: 12px;
+      --radius-lg: 16px;
+      --radius-xl: 22px;
+
+      --shadow-card: 0 8px 30px rgba(0,0,0,.18);
+      --transition-fast: 160ms ease;
+
+      /* Aliases for legacy references */
+      --fg: var(--text-primary);
+      --surface-card: var(--surface-elevated);
+      --muted: var(--text-muted);
+      --accent-alt: var(--accent-hover);
     }
-    * { box-sizing: border-box; }
+
     body {
-      margin: 0;
-      background: var(--bg);
-      color: var(--fg);
-      font-family: 'Inter', -apple-system, sans-serif;
       padding: 24px 16px;
       display: flex;
       flex-direction: column;
       align-items: center;
-      min-height: 100vh;
-    }
-    .studio-shell {
-      width: 100%;
-      max-width: 860px;
-      display: grid;
-      gap: 18px;
-    }
-    header {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      padding-bottom: 12px;
-      border-bottom: 1px solid var(--border);
-    }
-    .brand-title {
-      font-size: 20px;
-      font-weight: 900;
-      display: flex;
-      align-items: center;
-      gap: 10px;
-    }
-    .badge {
-      background: rgba(255, 210, 63, 0.15);
-      color: var(--accent);
-      border: 1px solid rgba(255, 210, 63, 0.35);
-      font-size: 11px;
-      font-weight: 700;
-      padding: 3px 8px;
-      border-radius: 999px;
-      text-transform: uppercase;
-      letter-spacing: 0.5px;
-    }
-    .card {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: 14px;
-      padding: 16px;
-      display: grid;
-      gap: 14px;
-    }
-    .card-title {
-      font-size: 13px;
-      font-weight: 700;
-      text-transform: uppercase;
-      letter-spacing: 0.8px;
-      color: var(--muted);
-      margin: 0;
-    }
-    textarea, input[type="text"] {
-      width: 100%;
-      background: #090a0f;
-      color: #fff;
-      border: 1px solid var(--border);
-      border-radius: 9px;
-      padding: 10px 12px;
-      font: inherit;
-      font-size: 14px;
-      line-height: 1.5;
-    }
-    textarea:focus, input[type="text"]:focus, select:focus {
-      outline: none;
-      border-color: var(--accent);
-    }
-    select {
-      background: #090a0f;
-      color: #fff;
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      padding: 8px 10px;
-      font: inherit;
-      font-size: 13px;
-      cursor: pointer;
-    }
-    .button-group {
-      display: flex;
-      gap: 8px;
-      flex-wrap: wrap;
-    }
-    button {
-      background: #1c202d;
-      color: #eee;
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      padding: 8px 14px;
-      font: inherit;
-      font-size: 13px;
-      font-weight: 600;
-      cursor: pointer;
-      transition: all 0.15s ease;
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-    }
-    button:hover {
-      background: #272c3e;
-      border-color: #3b435e;
-    }
-    button.on, button.primary {
-      background: var(--accent);
-      color: #111;
-      border-color: var(--accent);
-      font-weight: 700;
-    }
-    button.primary:hover {
-      filter: brightness(1.1);
-    }
-    button.accent-alt {
-      background: rgba(255, 77, 94, 0.15);
-      color: var(--accent-alt);
-      border-color: rgba(255, 77, 94, 0.35);
-    }
-    button.accent-alt:hover {
-      background: rgba(255, 77, 94, 0.25);
-    }
-    .layout-grid {
-      display: grid;
-      grid-template-columns: 1fr 340px;
-      gap: 18px;
-    }
-    @media (max-width: 768px) {
-      .layout-grid { grid-template-columns: 1fr; }
-    }
-    .viewport-box {
-      background: #000;
-      border-radius: 16px;
-      overflow: hidden;
-      border: 1px solid var(--border);
-      box-shadow: 0 12px 40px rgba(0, 0, 0, 0.7);
-      position: sticky;
-      top: 16px;
-    }
-    canvas {
-      width: 100%;
-      aspect-ratio: 9/16;
-      display: block;
-    }
-    .scene-card {
-      background: var(--surface-card);
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 14px;
-      display: grid;
-      gap: 10px;
-    }
-    .scene-header {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      font-size: 13px;
-      font-weight: 700;
-      color: var(--accent);
-      border-bottom: 1px solid rgba(255,255,255,0.06);
-      padding-bottom: 6px;
-    }
-    .tag {
-      background: rgba(255,255,255,0.08);
-      font-size: 11px;
-      padding: 3px 6px;
-      border-radius: 6px;
-      display: inline-flex;
-      align-items: center;
-      gap: 4px;
-    }
-    .progress-bar-container {
-      background: #000;
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      height: 12px;
-      overflow: hidden;
-      display: none;
-    }
-    .progress-bar-fill {
-      background: var(--accent);
-      height: 100%;
-      width: 0%;
-      transition: width 0.1s linear;
     }
   </style>
 </head>
 <body>
   <div class="studio-shell">
-    <header>
+    <!-- Studio Header with Brand Mark and Navigation -->
+    <header class="studio-header">
       <div class="brand-title">
-        <span>⚡ MIMIC STUDIO</span>
-        <span class="badge" style="background:#10b981;color:#fff;">v3.1 Render Native</span>
+        <div class="brand-logo" aria-label="Mimic Studio">
+          <!-- Geometric transformation mark: overlapping frames with electric violet accent -->
+          <svg class="brand-mark" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+            <rect x="3.5" y="7.5" width="17" height="21" rx="4" stroke="var(--border-strong)" stroke-width="2" fill="var(--surface)"/>
+            <rect x="11.5" y="3.5" width="17" height="21" rx="4" stroke="var(--accent)" stroke-width="2" fill="var(--surface-elevated)"/>
+            <path d="M17 10L23.5 14L17 18" stroke="var(--accent-soft)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+            <circle cx="15" cy="14" r="1.5" fill="var(--accent)"/>
+          </svg>
+          <div class="brand-text">
+            <span class="brand-wordmark">MIMIC</span>
+            <span class="brand-descriptor">STUDIO</span>
+          </div>
+        </div>
+        <span class="badge badge-accent">v3.1 Render Native</span>
       </div>
-      <div style="display:flex;gap:12px;align-items:center;">
-        <span style="font-size:12px;color:var(--muted)">Alleq2th/Mimic</span>
-        <a href="https://github.com/Alleq2th/Mimic" target="_blank" style="color:var(--accent);text-decoration:none;font-size:13px;font-weight:700;">GitHub Repo ↗</a>
+      <div class="header-actions">
+        <span class="repo-tag">Alleq2th/Mimic</span>
+        <a href="https://github.com/Alleq2th/Mimic" target="_blank" rel="noopener noreferrer" class="repo-link">
+          GitHub Repo ↗
+        </a>
       </div>
     </header>
 
@@ -228,93 +95,93 @@
 
     <!-- Quick Prompter & Presets -->
     <div class="card">
-      <div style="display:flex;justify-content:space-between;align-items:center;">
-        <label class="card-title">Prompt / Storyboard Topic</label>
-        <span style="font-size:11px;color:var(--muted)">Generates multi-scene storyboard with matched metaphors & SFX</span>
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;">
+        <label class="card-title" for="pr">Prompt / Storyboard Topic</label>
+        <span style="font-size:12px;color:var(--text-muted)">Generates multi-scene storyboard with matched metaphors & SFX</span>
       </div>
       <textarea id="pr" rows="2">A network port is like a front door to your server. When you leave port 80 open without a firewall, automated scanners breach your defenses in seconds. Now lock it down.</textarea>
       <div class="button-group">
-        <button id="ex-hack" style="font-size:11px;">🔐 Cybersecurity</button>
-        <button id="ex-tax" style="font-size:11px;">💰 Wealth & Tax</button>
-        <button id="ex-ai" style="font-size:11px;">🧠 AI & Neural Nets</button>
-        <button class="primary" id="g" style="margin-left:auto;">⚡ Direct Storyboard</button>
+        <button id="ex-hack" type="button" class="btn-sm">🔐 Cybersecurity</button>
+        <button id="ex-tax" type="button" class="btn-sm">💰 Wealth & Tax</button>
+        <button id="ex-ai" type="button" class="btn-sm">🧠 AI & Neural Nets</button>
+        <button class="primary" id="g" type="button" style="margin-left:auto;">Direct Storyboard</button>
       </div>
     </div>
 
     <!-- Reference Video Intelligence & Visual DNA Cloning -->
-    <div class="card" style="border: 1px solid rgba(0, 240, 255, 0.35); background: linear-gradient(180deg, #131824 0%, #0d121c 100%); margin-bottom: 18px;">
-      <div style="display:flex;justify-content:space-between;align-items:center;">
-        <label class="card-title" style="color:var(--accent);display:flex;align-items:center;gap:6px;">
-          <span>🧬 Video Intelligence & Visual DNA Reverse-Engineering</span>
-          <span id="dna-status-badge" style="font-size:10px;padding:2px 6px;border-radius:4px;background:#1e293b;color:#94a3b8;">READY</span>
+    <div class="card" style="border-color: rgba(118, 87, 255, 0.28);">
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
+        <label class="card-title" style="color:var(--text-primary);display:flex;align-items:center;gap:8px;">
+          <span>Video Intelligence & Visual DNA Reverse-Engineering</span>
+          <span id="dna-status-badge" class="badge badge-neutral">READY</span>
         </label>
-        <span style="font-size:11px;color:var(--muted)">Task 02 Engine · FFmpeg + Optical Flow + OCR</span>
+        <span style="font-size:12px;color:var(--text-muted)">Task 02 Engine · FFmpeg + Optical Flow + OCR</span>
       </div>
 
       <div style="display:flex;gap:10px;align-items:center;margin-top:8px;flex-wrap:wrap;">
-        <input type="file" id="ref-video-file" accept="video/mp4,video/quicktime,video/webm,video/x-matroska,video/x-msvideo" style="font-size:12px;color:#cbd5e1;flex:1;">
-        <button id="btn-analyze-video" class="primary" style="background:linear-gradient(90deg, #00f0ff, #10b981);color:#000;font-weight:700;">
-          🔬 Analyze Reference Video
+        <input type="file" id="ref-video-file" accept="video/mp4,video/quicktime,video/webm,video/x-matroska,video/x-msvideo" style="flex:1;">
+        <button id="btn-analyze-video" type="button" class="primary">
+          Analyze Reference Video
         </button>
       </div>
 
       <!-- Analysis Progress & Stage Indicator -->
       <div id="dna-progress-box" style="display:none;margin-top:10px;">
-        <div style="display:flex;justify-content:space-between;font-size:11px;color:var(--muted);font-family:'JetBrains Mono',monospace;">
+        <div style="display:flex;justify-content:space-between;font-size:12px;color:var(--text-muted);font-family:var(--font-mono);">
           <span id="dna-stage-msg">Initiating pipeline...</span>
           <span id="dna-pct">0%</span>
         </div>
-        <div style="height:6px;background:#202838;border-radius:3px;overflow:hidden;margin-top:4px;">
-          <div id="dna-bar-fill" style="width:0%;height:100%;background:linear-gradient(90deg,#00f0ff,#10b981);transition:width 0.2s;"></div>
+        <div class="progress-bar-container" style="display:block;margin-top:6px;">
+          <div id="dna-bar-fill" class="progress-bar-fill" style="width:0%;"></div>
         </div>
       </div>
 
       <!-- Visual DNA Output Profile Panel -->
-      <div id="dna-results-panel" style="display:none;margin-top:14px;border-top:1px solid rgba(255,255,255,0.08);padding-top:12px;">
-        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
-          <h4 style="margin:0;font-size:13px;color:#fff;text-transform:uppercase;letter-spacing:0.5px;">Visual DNA Profile: <span id="dna-profile-name" style="color:var(--accent);"></span></h4>
-          <button id="btn-apply-dna-palette" style="font-size:11px;padding:4px 8px;background:rgba(0,240,255,0.15);border:1px solid var(--accent);color:#fff;">
+      <div id="dna-results-panel" style="display:none;margin-top:14px;border-top:1px solid var(--border);padding-top:14px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;flex-wrap:wrap;gap:8px;">
+          <h4 style="margin:0;font-size:14px;color:var(--text-primary);letter-spacing:0.02em;">Visual DNA Profile: <span id="dna-profile-name" style="color:var(--accent-soft);"></span></h4>
+          <button id="btn-apply-dna-palette" type="button" class="btn-sm btn-outline">
             🎨 Apply Palette & Rhythm to Studio
           </button>
         </div>
 
         <!-- Video Metadata Badges -->
-        <div id="dna-metadata-badges" style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px;"></div>
+        <div id="dna-metadata-badges" style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px;"></div>
 
         <!-- Color Palette Swatches -->
-        <div style="margin-bottom:10px;">
-          <label style="font-size:11px;color:var(--muted);display:block;margin-bottom:4px;">EXTRACTED COLOR PALETTE</label>
+        <div style="margin-bottom:12px;">
+          <label style="font-size:11px;font-weight:600;color:var(--text-muted);display:block;margin-bottom:6px;text-transform:uppercase;letter-spacing:0.05em;">EXTRACTED COLOR PALETTE</label>
           <div id="dna-palette-swatches" style="display:flex;gap:8px;"></div>
         </div>
 
         <!-- Metrics Row (Rhythm, Motion, Audio, Confidence) -->
-        <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(140px, 1fr));gap:8px;margin-bottom:12px;">
-          <div style="background:#090d14;padding:8px;border-radius:6px;border:1px solid #1f293d;">
-            <div style="font-size:10px;color:var(--muted);text-transform:uppercase;">Editing Rhythm</div>
-            <div id="dna-rhythm-val" style="font-size:13px;font-weight:700;color:#fff;margin-top:2px;">-</div>
+        <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(140px, 1fr));gap:10px;margin-bottom:14px;">
+          <div style="background:var(--surface-elevated);padding:10px 12px;border-radius:var(--radius-sm);border:1px solid var(--border);">
+            <div style="font-size:10px;color:var(--text-muted);text-transform:uppercase;letter-spacing:0.05em;">Editing Rhythm</div>
+            <div id="dna-rhythm-val" style="font-size:14px;font-weight:600;font-family:var(--font-display);color:var(--text-primary);margin-top:4px;">-</div>
           </div>
-          <div style="background:#090d14;padding:8px;border-radius:6px;border:1px solid #1f293d;">
-            <div style="font-size:10px;color:var(--muted);text-transform:uppercase;">Camera Motion</div>
-            <div id="dna-motion-val" style="font-size:13px;font-weight:700;color:#fff;margin-top:2px;">-</div>
+          <div style="background:var(--surface-elevated);padding:10px 12px;border-radius:var(--radius-sm);border:1px solid var(--border);">
+            <div style="font-size:10px;color:var(--text-muted);text-transform:uppercase;letter-spacing:0.05em;">Camera Motion</div>
+            <div id="dna-motion-val" style="font-size:14px;font-weight:600;font-family:var(--font-display);color:var(--text-primary);margin-top:4px;">-</div>
           </div>
-          <div style="background:#090d14;padding:8px;border-radius:6px;border:1px solid #1f293d;">
-            <div style="font-size:10px;color:var(--muted);text-transform:uppercase;">Audio Dynamics</div>
-            <div id="dna-audio-val" style="font-size:13px;font-weight:700;color:#fff;margin-top:2px;">-</div>
+          <div style="background:var(--surface-elevated);padding:10px 12px;border-radius:var(--radius-sm);border:1px solid var(--border);">
+            <div style="font-size:10px;color:var(--text-muted);text-transform:uppercase;letter-spacing:0.05em;">Audio Dynamics</div>
+            <div id="dna-audio-val" style="font-size:14px;font-weight:600;font-family:var(--font-display);color:var(--text-primary);margin-top:4px;">-</div>
           </div>
-          <div style="background:#090d14;padding:8px;border-radius:6px;border:1px solid #1f293d;">
-            <div style="font-size:10px;color:var(--muted);text-transform:uppercase;">Overall Confidence</div>
-            <div id="dna-conf-val" style="font-size:13px;font-weight:700;color:#10b981;margin-top:2px;">-</div>
+          <div style="background:var(--surface-elevated);padding:10px 12px;border-radius:var(--radius-sm);border:1px solid var(--border);">
+            <div style="font-size:10px;color:var(--text-muted);text-transform:uppercase;letter-spacing:0.05em;">Overall Confidence</div>
+            <div id="dna-conf-val" style="font-size:14px;font-weight:600;font-family:var(--font-display);color:var(--success);margin-top:4px;">-</div>
           </div>
         </div>
 
         <!-- Detected Scenes Timeline -->
-        <div style="margin-bottom:10px;">
-          <label style="font-size:11px;color:var(--muted);display:block;margin-bottom:4px;">DETECTED SCENES & KEYFRAMES</label>
+        <div style="margin-bottom:12px;">
+          <label style="font-size:11px;font-weight:600;color:var(--text-muted);display:block;margin-bottom:6px;text-transform:uppercase;letter-spacing:0.05em;">DETECTED SCENES & KEYFRAMES</label>
           <div id="dna-scenes-list" style="display:grid;grid-template-columns:repeat(auto-fill, minmax(130px, 1fr));gap:8px;"></div>
         </div>
 
         <!-- Diagnostics & Unsupported Capabilities Notice -->
-        <div id="dna-warnings-box" style="font-size:11px;background:rgba(255,184,0,0.06);border:1px solid rgba(255,184,0,0.25);border-radius:6px;padding:8px;color:#fbbf24;line-height:1.4;">
+        <div id="dna-warnings-box" style="font-size:12px;background:rgba(242, 184, 75, 0.08);border:1px solid rgba(242, 184, 75, 0.28);border-radius:var(--radius-sm);padding:10px 12px;color:var(--warning);line-height:1.45;">
         </div>
       </div>
     </div>
@@ -324,8 +191,8 @@
       <!-- Left Column: Scene Storyboard Timeline Editor -->
       <div style="display:grid;gap:14px;">
         <div style="display:flex;justify-content:space-between;align-items:center;">
-          <h3 style="margin:0;font-size:15px;text-transform:uppercase;letter-spacing:1px;color:var(--muted)">Storyboard Timeline & Controls</h3>
-          <span id="storyboard-meta" style="font-size:12px;color:var(--accent);font-family:'JetBrains Mono',monospace;">0 Scenes · 0.0s</span>
+          <h3 style="margin:0;font-size:14px;text-transform:uppercase;letter-spacing:0.06em;color:var(--text-secondary)">Storyboard Timeline & Controls</h3>
+          <span id="storyboard-meta" style="font-size:12px;color:var(--accent-soft);font-family:var(--font-mono);">0 Scenes · 0.0s</span>
         </div>
 
         <div id="scenes-container" style="display:grid;gap:12px;"></div>
@@ -340,63 +207,61 @@
         <!-- Master Playback & Offline Render Buttons -->
         <div class="card">
           <div class="button-group" style="justify-content:space-between;">
-            <button id="pl" class="primary" style="flex:1;">▶ Play Preview</button>
-            <button id="st-btn">⏹ Stop</button>
+            <button id="pl" class="primary" type="button" style="flex:1;">▶ Play Preview</button>
+            <button id="st-btn" type="button">⏹ Stop</button>
           </div>
           
-          <button id="ex" class="accent-alt" style="width:100%;justify-content:center;font-weight:700;">
+          <button id="ex" class="accent-alt" type="button" style="width:100%;justify-content:center;font-weight:600;">
             💾 Render Full Storyboard (.webm)
           </button>
-          <div id="stat" style="font-size:11px;color:var(--muted);font-family:'JetBrains Mono',monospace;text-align:center;">
+          <div id="stat" style="font-size:11px;color:var(--text-muted);font-family:var(--font-mono);text-align:center;">
             Engine ready
           </div>
         </div>
 
-        
         <!-- Render Backend Connection (High-Performance MP4) -->
-        <div class="card" style="border:1px solid rgba(0, 240, 255, 0.4);background:linear-gradient(180deg, #161c28 0%, #0d121c 100%);">
+        <div class="card" style="border-color: rgba(118, 87, 255, 0.28);">
           <div style="display:flex;justify-content:space-between;align-items:center;">
-            <label class="card-title" style="color:var(--accent);display:flex;align-items:center;gap:6px;">
-              <span>⚡ Render Backend Engine</span>
-              <span id="backend-status-badge" style="font-size:10px;padding:2px 6px;border-radius:4px;background:#334155;color:#94a3b8;">DISCONNECTED</span>
+            <label class="card-title" style="color:var(--text-primary);display:flex;align-items:center;gap:8px;">
+              <span>Render Backend Engine</span>
+              <span id="backend-status-badge" class="badge badge-neutral">DISCONNECTED</span>
             </label>
           </div>
-          <div style="display:flex;gap:8px;margin-top:6px;">
-            <input type="text" id="backend-url" placeholder="https://mimic-ggt5.onrender.com" style="flex:1;font-size:12px;padding:8px;background:#0d1117;border:1px solid #30363d;border-radius:6px;color:#fff;">
-            <button id="backend-test-btn" style="font-size:11px;padding:6px 12px;">Ping</button>
+          <div style="display:flex;gap:8px;margin-top:4px;">
+            <input type="text" id="backend-url" placeholder="https://mimic-ggt5.onrender.com" style="flex:1;">
+            <button id="backend-test-btn" type="button" class="btn-sm">Ping</button>
           </div>
-          <button id="backend-render-btn" class="primary" style="width:100%;margin-top:10px;background:linear-gradient(90deg, #00f0ff, #7000ff);font-weight:700;border:none;">
+          <button id="backend-render-btn" class="primary" type="button" style="width:100%;margin-top:6px;">
             🚀 Render Production Video (Render.com MP4)
           </button>
           <div id="backend-progress" style="display:none;margin-top:8px;">
-            <div style="display:flex;justify-content:space-between;font-size:11px;color:var(--muted);font-family:'JetBrains Mono',monospace;">
+            <div style="display:flex;justify-content:space-between;font-size:12px;color:var(--text-muted);font-family:var(--font-mono);">
               <span id="backend-msg">Starting render...</span>
               <span id="backend-pct">0%</span>
             </div>
-            <div style="height:6px;background:#202838;border-radius:3px;overflow:hidden;margin-top:4px;">
-              <div id="backend-bar-fill" style="width:0%;height:100%;background:linear-gradient(90deg,#00f0ff,#7000ff);transition:width 0.2s;"></div>
+            <div class="progress-bar-container" style="display:block;margin-top:6px;">
+              <div id="backend-bar-fill" class="progress-bar-fill" style="width:0%;"></div>
             </div>
           </div>
-          <div id="backend-player-box" style="display:none;margin-top:16px;padding:12px;background:#0d1117;border:2px solid var(--accent);border-radius:12px;">
+          <div id="backend-player-box" style="display:none;margin-top:16px;padding:14px;background:var(--surface-elevated);border:1px solid var(--accent);border-radius:var(--radius-md);">
             <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
-              <span style="font-weight:700;font-size:12px;color:var(--accent);">✅ RENDER FINISHED</span>
-              <span id="backend-file-size" style="font-size:11px;color:#94a3b8;font-family:'JetBrains Mono',monospace;"></span>
+              <span style="font-weight:600;font-size:12px;color:var(--accent-soft);">✅ RENDER FINISHED</span>
+              <span id="backend-file-size" style="font-size:11px;color:var(--text-muted);font-family:var(--font-mono);"></span>
             </div>
-            <video id="backend-video-player" controls playsinline style="width:100%;border-radius:8px;background:#000;box-shadow:0 8px 24px rgba(0,0,0,0.5);"></video>
-            <a id="backend-download-link" href="#" download="mimic_render.mp4" class="primary" style="display:block;text-align:center;margin-top:10px;padding:12px;background:linear-gradient(90deg, #10b981, #00f0ff);color:#000;font-weight:800;font-size:14px;border-radius:8px;text-decoration:none;box-shadow:0 4px 14px rgba(0,240,255,0.3);">
+            <video id="backend-video-player" controls playsinline style="width:100%;border-radius:var(--radius-sm);background:#000;box-shadow:var(--shadow-elevated);"></video>
+            <a id="backend-download-link" href="#" download="mimic_render.mp4" class="btn btn-primary" style="display:flex;text-align:center;margin-top:12px;padding:12px;font-weight:700;font-size:14px;border-radius:var(--radius-sm);text-decoration:none;justify-content:center;">
               ⬇ DOWNLOAD PRODUCTION MP4
             </a>
           </div>
         </div>
 
-        
         <!-- Neural Voice & Soundtrack Engine -->
-        <div class="card" style="border:1px solid rgba(0, 240, 255, 0.4);background:linear-gradient(180deg, #161c28 0%, #0d121c 100%);">
+        <div class="card">
           <div style="display:flex;justify-content:space-between;align-items:center;">
-            <label class="card-title" style="color:var(--accent);">🎙 Neural Voiceover Model</label>
-            <button id="voice-test-btn" style="font-size:11px;padding:3px 8px;background:rgba(0,240,255,0.15);border:1px solid var(--accent);color:#fff;border-radius:4px;cursor:pointer;">🔊 Test Voice</button>
+            <label class="card-title">🎙 Neural Voiceover Model</label>
+            <button id="voice-test-btn" type="button" class="btn-sm btn-outline">🔊 Test Voice</button>
           </div>
-          <select id="master-voice-select" style="margin-top:6px;width:100%;padding:8px;background:#0d1117;border:1px solid #30363d;border-radius:6px;color:#fff;font-size:12px;">
+          <select id="master-voice-select" style="margin-top:4px;">
             <option value="en-US-ChristopherNeural" selected>Christopher (US Documentary / Tech Authority) [Free/Built-in]</option>
             <option value="en-US-GuyNeural">Guy (US Conversational Tech Creator) [Free/Built-in]</option>
             <option value="en-US-JennyNeural">Jenny (US Crisp Modern Female) [Free/Built-in]</option>
@@ -405,8 +270,8 @@
             <option value="eleven_adam">Adam (ElevenLabs Deep Narration) [Needs Key]</option>
             <option value="eleven_rachel">Rachel (ElevenLabs Natural Female) [Needs Key]</option>
           </select>
-          <div style="margin-top:8px;font-size:11px;color:var(--muted);line-height:1.4;">
-            <span style="color:var(--accent);font-weight:600;">Voice Engine:</span> Neural Edge-TTS is active (free, high quality). Custom ElevenLabs voices use the backend environment key when configured.
+          <div style="margin-top:6px;font-size:12px;color:var(--text-muted);line-height:1.45;">
+            <span style="color:var(--accent-soft);font-weight:600;">Voice Engine:</span> Neural Edge-TTS is active (free, high quality). Custom ElevenLabs voices use the backend environment key when configured.
           </div>
         </div>
 
@@ -414,14 +279,14 @@
         <div class="card">
           <label class="card-title">Motion Style</label>
           <div class="button-group" id="st">
-            <button data-s="neon" class="on">Neon</button>
-            <button data-s="chalk">Dark</button>
-            <button data-s="clean">SaaS</button>
-            <button data-s="retro">80s</button>
-            <button data-s="luxury">Gold</button>
+            <button data-s="neon" class="on" type="button">Neon</button>
+            <button data-s="chalk" type="button">Dark</button>
+            <button data-s="clean" type="button">SaaS</button>
+            <button data-s="retro" type="button">80s</button>
+            <button data-s="luxury" type="button">Gold</button>
           </div>
 
-          <label class="card-title" style="margin-top:6px;">Soundtrack Beat</label>
+          <label class="card-title" style="margin-top:8px;">Soundtrack Beat</label>
           <select id="music-select">
             <option value="tension">Sub-bass Tension</option>
             <option value="cyber">Cyber Arp (16th-note)</option>
@@ -475,7 +340,7 @@
         card.innerHTML = `
           <div class="scene-header">
             <span>SCENE 0${idx + 1} (${s.dur.toFixed(1)}s)</span>
-            <button class="accent-alt dl-scene" style="font-size:11px;padding:3px 8px;">💾 Export Clip</button>
+            <button class="btn-sm dl-scene" type="button">💾 Export Clip</button>
           </div>
 
           <!-- Script Narration -->
@@ -484,7 +349,7 @@
           <!-- Voiceover Actor & Timing -->
           <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
             <div>
-              <label style="font-size:11px;color:var(--muted);display:block;margin-bottom:3px;">Voice Actor</label>
+              <label style="font-size:11px;color:var(--text-muted);display:block;margin-bottom:3px;font-weight:500;">Voice Actor</label>
               <select class="scene-voice" style="width:100%;">
                 <option value="host-1" ${s.voiceId==='host-1'?'selected':''}>🎙️ Alex (Lead)</option>
                 <option value="expert-2" ${s.voiceId==='expert-2'?'selected':''}>⚡ Marcus (Fast)</option>
@@ -493,7 +358,7 @@
               </select>
             </div>
             <div>
-              <label style="font-size:11px;color:var(--muted);display:block;margin-bottom:3px;">Speech Speed</label>
+              <label style="font-size:11px;color:var(--text-muted);display:block;margin-bottom:3px;font-weight:500;">Speech Speed</label>
               <input type="range" class="scene-rate" min="0.8" max="1.4" step="0.05" value="${s.voiceRate || 1.05}" style="width:100%;">
             </div>
           </div>
@@ -501,24 +366,24 @@
           <!-- SFX Timeline Track -->
           <div>
             <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;">
-              <label style="font-size:11px;color:var(--muted);">Sound Effects Track</label>
-              <button class="add-sfx" style="font-size:10px;padding:2px 6px;">+ Add SFX</button>
+              <label style="font-size:11px;color:var(--text-muted);font-weight:500;">Sound Effects Track</label>
+              <button class="add-sfx btn-sm" type="button">+ Add SFX</button>
             </div>
             <div class="sfx-list" style="display:flex;gap:6px;flex-wrap:wrap;">
               ${(s.sfxTracks || []).map((tr, ti) => `
                 <span class="tag">
                   🎵 ${tr.sfx} (${tr.at.toFixed(1)}s)
-                  <b class="del-sfx" data-idx="${ti}" style="cursor:pointer;color:var(--accent-alt);margin-left:4px;">×</b>
+                  <b class="del-sfx" data-idx="${ti}" style="cursor:pointer;color:var(--error);margin-left:4px;">×</b>
                 </span>
               `).join('')}
             </div>
           </div>
 
           <!-- Live AI Video Footage Layer -->
-          <div style="border-top:1px solid rgba(255,255,255,0.06);padding-top:8px;">
-            <div style="display:flex;gap:8px;align-items:center;">
-              <button class="gen-footage" style="font-size:11px;">🎥 ${s.videoEl ? 'Regenerate Footage' : 'Generate AI Footage'}</button>
-              <span class="footage-status" style="font-size:11px;color:var(--muted);font-family:'JetBrains Mono',monospace;">
+          <div style="border-top:1px solid var(--border);padding-top:8px;">
+            <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+              <button class="gen-footage btn-sm" type="button">🎥 ${s.videoEl ? 'Regenerate Footage' : 'Generate AI Footage'}</button>
+              <span class="footage-status" style="font-size:11px;color:var(--text-muted);font-family:var(--font-mono);">
                 ${s.videoEl ? '✅ Background Attached' : 'Canvas Vector Only'}
               </span>
             </div>
@@ -700,23 +565,22 @@
       const url = backendUrlInput.value.trim().replace(/\/+$/, '');
       if (!url) return;
       backendStatusBadge.textContent = 'CHECKING...';
-      backendStatusBadge.style.background = '#334155';
-      backendStatusBadge.style.color = '#94a3b8';
+      backendStatusBadge.className = 'badge badge-neutral';
+      backendStatusBadge.style.background = '';
+      backendStatusBadge.style.color = '';
       try {
         const res = await fetch(`${url}/health`, { method: 'GET' });
         if (res.ok) {
           const data = await res.json();
           backendStatusBadge.textContent = 'ONLINE (v' + (data.version || '2') + ')';
-          backendStatusBadge.style.background = 'rgba(16, 185, 129, 0.2)';
-          backendStatusBadge.style.color = '#10b981';
+          backendStatusBadge.className = 'badge badge-success';
           return true;
         } else {
           throw new Error('Status ' + res.status);
         }
       } catch (e) {
         backendStatusBadge.textContent = 'OFFLINE';
-        backendStatusBadge.style.background = 'rgba(239, 68, 68, 0.2)';
-        backendStatusBadge.style.color = '#ef4444';
+        backendStatusBadge.className = 'badge badge-error';
         return false;
       }
     };
@@ -736,6 +600,7 @@
       backendMsg.textContent = 'Sending job to Render...';
       backendPct.textContent = '0%';
       backendBarFill.style.width = '5%';
+      backendBarFill.style.background = 'linear-gradient(90deg, var(--accent) 0%, var(--accent-hover) 100%)';
 
       try {
         const payload = {
@@ -792,7 +657,7 @@
             } else if (jobData.status === 'failed') {
               clearInterval(pollInterval);
               backendMsg.textContent = 'Failed: ' + (jobData.error || 'Unknown error');
-              backendBarFill.style.background = '#ef4444';
+              backendBarFill.style.background = 'var(--error)';
             }
           } catch (pollErr) {
             console.error('Polling error', pollErr);
@@ -801,15 +666,13 @@
 
       } catch (err) {
         backendMsg.textContent = 'Error: ' + err.message;
-        backendBarFill.style.background = '#ef4444';
+        backendBarFill.style.background = 'var(--error)';
       }
     };
-
 
     // Master Voice Selector & ElevenLabs Key Sync
     const masterVoiceSelect = $('master-voice-select');
     const voiceTestBtn = $('voice-test-btn');
-    // Obsolete client-side provider key removal
     try { localStorage.removeItem('mimic_elevenlabs_key'); } catch (e) {}
 
     voiceTestBtn.onclick = async () => {
@@ -849,11 +712,12 @@
 
       btnAnalyzeVideo.disabled = true;
       dnaStatusBadge.textContent = 'ANALYZING';
-      dnaStatusBadge.style.background = '#0284c7';
-      dnaStatusBadge.style.color = '#fff';
+      dnaStatusBadge.className = 'badge badge-info';
+      dnaStatusBadge.style.background = '';
+      dnaStatusBadge.style.color = '';
       dnaProgressBox.style.display = 'block';
       dnaResultsPanel.style.display = 'none';
-      dnaBarFill.style.background = 'linear-gradient(90deg,#00f0ff,#10b981)';
+      dnaBarFill.style.background = 'linear-gradient(90deg, var(--accent) 0%, var(--accent-hover) 100%)';
 
       try {
         await uploadReferenceVideoForAnalysis(file, {
@@ -871,8 +735,7 @@
             activeVisualDna = dna;
             btnAnalyzeVideo.disabled = false;
             dnaStatusBadge.textContent = 'COMPLETED';
-            dnaStatusBadge.style.background = '#10b981';
-            dnaStatusBadge.style.color = '#000';
+            dnaStatusBadge.className = 'badge badge-success';
             dnaBarFill.style.width = '100%';
             dnaStageMsg.textContent = 'Visual DNA profile extracted!';
             renderVisualDnaProfile(dna);
@@ -880,17 +743,17 @@
           onError: (err) => {
             btnAnalyzeVideo.disabled = false;
             dnaStatusBadge.textContent = 'FAILED';
-            dnaStatusBadge.style.background = '#ef4444';
-            dnaStatusBadge.style.color = '#fff';
+            dnaStatusBadge.className = 'badge badge-error';
             dnaStageMsg.textContent = 'Analysis error: ' + err.message;
-            dnaBarFill.style.background = '#ef4444';
+            dnaBarFill.style.background = 'var(--error)';
           }
         });
       } catch (err) {
         btnAnalyzeVideo.disabled = false;
         dnaStatusBadge.textContent = 'FAILED';
+        dnaStatusBadge.className = 'badge badge-error';
         dnaStageMsg.textContent = 'Error: ' + err.message;
-        dnaBarFill.style.background = '#ef4444';
+        dnaBarFill.style.background = 'var(--error)';
       }
     };
 
@@ -916,16 +779,16 @@
       const pal = dna.color_palette || {};
       const ps = $('dna-palette-swatches');
       ps.innerHTML = `
-        <div style="flex:1;background:${esc(safeColor(pal.primary))};height:36px;border-radius:6px;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;color:#000;">
+        <div style="flex:1;background:${esc(safeColor(pal.primary))};height:36px;border-radius:var(--radius-sm);display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;color:#000;">
           ${esc(safeColor(pal.primary))}
         </div>
-        <div style="flex:1;background:${esc(safeColor(pal.secondary))};height:36px;border-radius:6px;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;color:#000;">
+        <div style="flex:1;background:${esc(safeColor(pal.secondary))};height:36px;border-radius:var(--radius-sm);display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;color:#000;">
           ${esc(safeColor(pal.secondary))}
         </div>
-        <div style="flex:1;background:${esc(safeColor(pal.accent))};height:36px;border-radius:6px;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;color:#000;">
+        <div style="flex:1;background:${esc(safeColor(pal.accent))};height:36px;border-radius:var(--radius-sm);display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;color:#000;">
           ${esc(safeColor(pal.accent))}
         </div>
-        <div style="flex:1;background:${esc(safeColor(pal.background))};height:36px;border-radius:6px;border:1px solid #334155;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;color:#fff;">
+        <div style="flex:1;background:${esc(safeColor(pal.background))};height:36px;border-radius:var(--radius-sm);border:1px solid var(--border-strong);display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;color:#fff;">
           ${esc(safeColor(pal.background))}
         </div>
       `;
@@ -950,26 +813,26 @@
       sl.innerHTML = '';
       (dna.scenes || []).forEach(sc => {
         const item = document.createElement('div');
-        item.style.cssText = 'background:#090d14;border:1px solid #1f293d;border-radius:6px;padding:6px;font-size:10px;color:#cbd5e1;';
+        item.style.cssText = 'background:var(--surface-elevated);border:1px solid var(--border);border-radius:var(--radius-sm);padding:8px;font-size:11px;color:var(--text-secondary);';
         const frameUrl = sc.keyframe_url && /^\/api\//.test(sc.keyframe_url) ? `${apiBase}${sc.keyframe_url}` : sc.keyframe_url;
-        const kfImg = frameUrl ? `<img src="${esc(frameUrl)}" alt="Keyframe for scene ${Number(sc.scene_index) + 1}" style="width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:4px;margin-bottom:4px;background:#000;">` : '';
+        const kfImg = frameUrl ? `<img src="${esc(frameUrl)}" alt="Keyframe for scene ${Number(sc.scene_index) + 1}" style="width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:var(--radius-sm);margin-bottom:6px;background:#000;">` : '';
         item.innerHTML = `
           ${kfImg}
-          <div style="font-weight:700;color:var(--accent);">Scene ${String(Number(sc.scene_index) + 1).padStart(2, '0')}</div>
+          <div style="font-weight:700;font-family:var(--font-display);color:var(--accent-soft);">Scene ${String(Number(sc.scene_index) + 1).padStart(2, '0')}</div>
           <div>${Number(sc.start_seconds).toFixed(1)}s - ${Number(sc.end_seconds).toFixed(1)}s (${Number(sc.duration_seconds).toFixed(1)}s)</div>
-          <div>Motion: <b style="color:#fff;">${esc(sc.motion_type)}</b></div>
-          <div>Boundary: <b style="color:#fff;">${esc(sc.transition_in)}</b></div>
-          ${sc.detected_text && sc.detected_text.length ? `<div style="color:#10b981;font-size:9px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;" title="${esc(sc.detected_text.join(', '))}">📝 ${esc(sc.detected_text[0])}</div>` : ''}
+          <div>Motion: <b style="color:var(--text-primary);">${esc(sc.motion_type)}</b></div>
+          <div>Boundary: <b style="color:var(--text-primary);">${esc(sc.transition_in)}</b></div>
+          ${sc.detected_text && sc.detected_text.length ? `<div style="color:var(--success);font-size:10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;" title="${esc(sc.detected_text.join(', '))}">📝 ${esc(sc.detected_text[0])}</div>` : ''}
         `;
         sl.appendChild(item);
       });
 
-      // Warnings & diagnostics
+      // Diagnostics & warnings
       const wb = $('dna-warnings-box');
       const warnings = dna.warnings || [];
       const unsupported = dna.unsupported_capabilities || [];
       wb.innerHTML = `
-        <strong>⚡ Engine Observations & Guardrails:</strong><br>
+        <strong>Engine Observations & Guardrails:</strong><br>
         ${warnings.length ? warnings.map(w => '• ' + esc(w)).join('<br>') + '<br>' : ''}
         • Unsupported / Separate AI Models: ${unsupported.map(esc).join(', ')} (reported transparently without fabrication).
       `;
@@ -988,7 +851,6 @@
       }
       $('stat').textContent = 'Applied Visual DNA palette and style tokens to Studio!';
     };
-
-</script>
+  </script>
 </body>
 </html>
