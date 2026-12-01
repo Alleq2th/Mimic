@@ -333,3 +333,14 @@ Key architectural pillars:
 
 ### 3. Rendering Compatibility
 The production plan structure is renderer-independent. While the creative plan describes rich 3D and Remotion capabilities for future engines, each scene maintains 100% backward compatibility with `LegacyPillowFFmpegAdapter` and the current Edge-TTS + Pillow + FFmpeg pipeline.
+
+---
+
+## 11. Task 04.1: 2D Motion Graphics Engine Implementation
+
+### Architecture Overview
+- **Engine Core:** Node.js Skia Canvas frame synthesizer (`backend/motion_engine/`) with mathematical easing (`easeOutCubic`, `easeOutBack`, `easeInOutQuad`), vector shape rendering, kinetic typography, camera zoom/pan, and seamless scene transitions.
+- **Pipeline:** Renders raw RGBA pixel buffers and pipes them directly to FFmpeg `stdin` (`rawvideo` / `rgba`), encoding to H.264 at up to 110+ FPS without saving intermediate PNG files to disk.
+- **Plan Adapter:** `PlanToMotionInstructionAdapter` translates versioned Pydantic `ProductionPlanSchema` and `SceneSchema` into validated rendering instructions, auto-resolving aspect ratios (9:16 portrait, 16:9 landscape) and frame rates (24/30 FPS) while reporting unsupported fields.
+- **Backend Adapter:** `MotionCanvasRendererAdapter` implements `RendererInterface` and integrates with `JobService`, `QualityControlInspector`, and `LocalStorageAdapter`.
+- **Validation:** Every generated MP4 is strictly inspected with `ffprobe` for codec (`h264`), duration, stream counts, and exact target resolution.

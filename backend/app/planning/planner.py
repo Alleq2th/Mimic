@@ -121,7 +121,7 @@ class ProductionPlanner:
             storyboard=storyboard,
             scene_sequence=scene_ids,
             audio_instructions=AudioInstructions(voice_id=voice_id, bgm_track="ambient_synth_loop"),
-            rendering_settings=RenderingSettings(engine_type="legacy_pillow_ffmpeg"),
+            rendering_settings=RenderingSettings(engine_type="motion_canvas", output_format="mp4"),
             target_duration_seconds=round(total_duration, 2),
             actual_duration_seconds=round(total_duration, 2)
         )

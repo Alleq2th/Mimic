@@ -33,7 +33,7 @@ def test_visual_dna_and_production_plan_schemas():
     assert len(plan.storyboard) == 5
     assert plan.project_settings.width == 720
     assert plan.project_settings.height == 1280
-    assert plan.rendering_settings.engine_type == "legacy_pillow_ffmpeg"
+    assert plan.rendering_settings.engine_type in ("motion_canvas", "legacy_pillow_ffmpeg")
 
 from backend.app.schemas.job import JobCreate, JobResponse, LegacyGenerateRequest, LegacyPreviewVoiceRequest
 

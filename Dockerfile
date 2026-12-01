@@ -1,6 +1,6 @@
 FROM python:3.11-slim
 
-# Install system dependencies: ffmpeg, tesseract-ocr, fonts, build tools
+# Install system dependencies: ffmpeg, tesseract-ocr, fonts, build tools, nodejs
 RUN apt-get update && apt-get install -y --no-install-recommends \
     ffmpeg \
     tesseract-ocr \
@@ -8,6 +8,13 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     fonts-liberation \
     build-essential \
     curl \
+    ca-certificates \
+    gnupg \
+    && mkdir -p /etc/apt/keyrings \
+    && curl -fsSL https://deb.nodesource.com/gpgkey/nodesource-repo.gpg.key | gpg --dearmor -o /etc/apt/keyrings/nodesource.gpg \
+    && echo "deb [signed-by=/etc/apt/keyrings/nodesource.gpg] https://deb.nodesource.com/node_20.x nodistro main" | tee /etc/apt/sources.list.d/nodesource.list \
+    && apt-get update \
+    && apt-get install -y --no-install-recommends nodejs \
     && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app
@@ -18,6 +25,9 @@ RUN pip install --no-cache-dir -r requirements.txt
 
 # Copy backend application and authoritative static files
 COPY backend/ /app/
+
+# Install motion engine dependencies
+RUN if [ -d "/app/motion_engine" ]; then cd /app/motion_engine && npm ci --omit=dev; fi
 
 # Create runtime directories
 RUN mkdir -p /app/static /app/outputs /app/temp /app/data

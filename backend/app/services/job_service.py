@@ -221,8 +221,12 @@ class JobService:
                 accent_color=accent_color
             )
 
-            # 2. Render plan using legacy adapter (Pillow + FFmpeg raw pipe)
-            renderer = get_renderer("legacy_pillow_ffmpeg")
+            # 2. Render plan using preferred motion engine with safe legacy fallback
+            engine_type = (plan.rendering_settings.engine_type or "motion_canvas") if plan.rendering_settings else "motion_canvas"
+            renderer = get_renderer(engine_type)
+            if not renderer.is_available():
+                logger.warning(f"Renderer {engine_type} unavailable, falling back to legacy_pillow_ffmpeg")
+                renderer = get_renderer("legacy_pillow_ffmpeg")
             out_file = os.path.join(settings.STORAGE_LOCAL_DIR, f"render_{job_id}.mp4")
 
             rendered_mp4 = await renderer.render_plan(
