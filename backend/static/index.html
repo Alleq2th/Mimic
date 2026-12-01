@@ -3311,12 +3311,17 @@
           regenBtn.addEventListener('click', async () => {
             if (!currentProjectId || !sc.scene_id) return;
 
-            const customInstructions = (regenInput && regenInput.value.trim()) ? regenInput.value.trim() : 'Make visual metaphor and hook more punchy';
+            const customInstructions = (regenInput && regenInput.value.trim()) ? regenInput.value.trim() : '';
 
-            // If there are unsaved edits across other scenes, save the plan first so the backend has them!
+            // Before regeneration: save all pending scene edits across all cards
             const dirtyCards = scenesContainer.querySelectorAll('.scene-editor-card.is-dirty');
             if (dirtyCards.length > 0) {
-              await saveStoryboardPlanChanges(false);
+              const saveSuccess = await saveStoryboardPlanChanges(false);
+              if (!saveSuccess) {
+                // Abort regeneration if saving pending edits failed
+                console.warn('Aborting scene regeneration: pending scene edits failed to persist.');
+                return;
+              }
             }
 
             regenBtn.textContent = '⏳ Regenerating...';
@@ -3352,6 +3357,18 @@
                 if (bgColorInput && updatedScene.background && updatedScene.background.color_hex) {
                   bgColorInput.value = updatedScene.background.color_hex;
                   bgColorPicker.value = updatedScene.background.color_hex;
+                }
+                if (zoomInput && updatedScene.camera && updatedScene.camera.zoom !== undefined) {
+                  zoomInput.value = Number(updatedScene.camera.zoom).toFixed(2);
+                }
+                if (endZoomInput && updatedScene.camera && updatedScene.camera.end_zoom !== undefined && updatedScene.camera.end_zoom !== null) {
+                  endZoomInput.value = Number(updatedScene.camera.end_zoom).toFixed(2);
+                }
+                if (easingSelect && updatedScene.camera && updatedScene.camera.easing) {
+                  easingSelect.value = updatedScene.camera.easing;
+                }
+                if (transInSelect && updatedScene.transitions && updatedScene.transitions.transition_in) {
+                  transInSelect.value = updatedScene.transitions.transition_in;
                 }
 
                 sceneCard.classList.remove('is-dirty');

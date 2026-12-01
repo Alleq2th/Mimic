@@ -200,10 +200,13 @@ def test_regeneration_uses_user_instructions_and_preserves_other_scenes():
         assert regen_res.status_code == 200
         regen_scene = regen_res.json()
 
-        # Verify custom instruction applied
+        # Verify custom instruction applied to visual properties, NOT narration
         assert regen_scene["scene_id"] == target_scene_id
         assert regen_scene["metaphor"] == "shield"
-        assert custom_instruction in regen_scene["narration"]
+        assert custom_instruction not in regen_scene["narration"]
+        assert regen_scene["camera"]["zoom"] >= 1.05
+        assert regen_scene["camera"]["end_zoom"] >= 1.25
+        assert regen_scene["style_instructions"] == custom_instruction
 
         # 3. Requirement 4: Verify full plan on server still has untouched scene 1
         get_plan = client.get(f"/api/projects/{project_id}/creative/plan").json()
@@ -211,6 +214,109 @@ def test_regeneration_uses_user_instructions_and_preserves_other_scenes():
         assert get_plan["storyboard"][0]["metaphor"] == "shield"
         assert get_plan["storyboard"][1]["title"] == "Untouched Scene Two Header"
         assert get_plan["storyboard"][1]["narration"] == "This narration must never be modified by scene zero regeneration."
+
+
+
+def _create_regeneration_fixture(client):
+    project = client.post("/api/projects", json={"name": "Regeneration Integrity"}).json()
+    project_id = project["project_id"]
+    response = client.post(f"/api/projects/{project_id}/creative/plan", json={
+        "brief": {"topic": "Cloud Security", "target_duration_seconds": 15, "creation_mode": "prompt_to_video"}
+    })
+    assert response.status_code == 201
+    return project_id, response.json()
+
+
+def test_visual_instruction_changes_background_not_narration():
+    """Visual instructions update supported visuals and never leak into narration."""
+    with TestClient(app) as client:
+        project_id, plan = _create_regeneration_fixture(client)
+        scene = plan["storyboard"][0]
+        original_narration = scene["narration"]
+        res = client.post(
+            f"/api/projects/{project_id}/creative/plan/scenes/{scene['scene_id']}/regenerate",
+            json={"instructions": "Use a darker background"}
+        )
+        assert res.status_code == 200
+        updated = res.json()
+        assert updated["background"]["color_hex"] == "#05070B"
+        assert updated["narration"] == original_narration
+
+
+def test_camera_instruction_and_explicit_narration_are_independent():
+    """Camera intent changes camera fields; narration changes only when requested explicitly."""
+    with TestClient(app) as client:
+        project_id, plan = _create_regeneration_fixture(client)
+        scene_id = plan["storyboard"][0]["scene_id"]
+        original_narration = plan["storyboard"][0]["narration"]
+        camera_res = client.post(
+            f"/api/projects/{project_id}/creative/plan/scenes/{scene_id}/regenerate",
+            json={"instructions": "Add dramatic camera movement"}
+        )
+        assert camera_res.status_code == 200
+        camera_scene = camera_res.json()
+        assert camera_scene["camera"]["zoom"] == 1.1
+        assert camera_scene["camera"]["end_zoom"] == 1.35
+        assert camera_scene["narration"] == original_narration
+
+        new_narration = "A clearer voiceover line written by the creator."
+        narration_res = client.post(
+            f"/api/projects/{project_id}/creative/plan/scenes/{scene_id}/regenerate",
+            json={"instructions": f"Change narration to: {new_narration}"}
+        )
+        assert narration_res.status_code == 200
+        assert narration_res.json()["narration"] == new_narration
+
+        # Explicit override fields remain independent from one another.
+        title_override_res = client.post(
+            f"/api/projects/{project_id}/creative/plan/scenes/{scene_id}/regenerate",
+            json={"title_override": "Only the title changes"}
+        )
+        assert title_override_res.status_code == 200
+        assert title_override_res.json()["title"] == "Only the title changes"
+        assert title_override_res.json()["narration"] == new_narration
+
+        narration_override_res = client.post(
+            f"/api/projects/{project_id}/creative/plan/scenes/{scene_id}/regenerate",
+            json={"narration_override": "Only the voiceover changes"}
+        )
+        assert narration_override_res.status_code == 200
+        assert narration_override_res.json()["title"] == "Only the title changes"
+        assert narration_override_res.json()["narration"] == "Only the voiceover changes"
+
+
+def test_unrecognized_instruction_preserves_scene_and_regeneration_persists_only_target():
+    """Unknown requests preserve target content, successful changes persist, and other scenes remain untouched."""
+    with TestClient(app) as client:
+        project_id, plan = _create_regeneration_fixture(client)
+        target = plan["storyboard"][0]
+        other = plan["storyboard"][1]
+        other["title"] = "Manual title on another scene"
+        other["narration"] = "Manual narration on another scene"
+        assert client.put(f"/api/projects/{project_id}/creative/plan", json=plan).status_code == 200
+
+        original = client.get(f"/api/projects/{project_id}/creative/plan").json()["storyboard"][0]
+        unrecognized = client.post(
+            f"/api/projects/{project_id}/creative/plan/scenes/{target['scene_id']}/regenerate",
+            json={"instructions": "Turn the moon into a raspberry accordion"}
+        )
+        assert unrecognized.status_code == 200
+        unchanged = unrecognized.json()
+        for field in ("title", "narration", "metaphor", "background", "camera", "transitions", "objects"):
+            assert unchanged[field] == original[field], f"Unrecognized instruction altered {field}"
+
+        visual = client.post(
+            f"/api/projects/{project_id}/creative/plan/scenes/{target['scene_id']}/regenerate",
+            json={"instructions": "Make this scene more cinematic"}
+        )
+        assert visual.status_code == 200
+        saved = client.get(f"/api/projects/{project_id}/creative/plan").json()
+        saved_target = saved["storyboard"][0]
+        saved_other = saved["storyboard"][1]
+        assert saved_target["camera"]["end_zoom"] == 1.25
+        assert saved_target["narration"] == original["narration"]
+        assert saved_other["title"] == "Manual title on another scene"
+        assert saved_other["narration"] == "Manual narration on another scene"
 
 
 def test_invalid_plan_validation():
@@ -310,6 +416,8 @@ async def test_browser_scene_editor_flow():
 
     persisted_plan = None
     regen_instructions_sent = None
+    regen_calls = 0
+    fail_next_save = False
 
     async with async_playwright() as p:
         browser = await p.chromium.launch(headless=True)
@@ -317,7 +425,7 @@ async def test_browser_scene_editor_flow():
 
         # Mock API routes
         async def handle_route(route):
-            nonlocal persisted_plan, regen_instructions_sent
+            nonlocal persisted_plan, regen_instructions_sent, regen_calls, fail_next_save
             url = route.request.url
             method = route.request.method
 
@@ -328,9 +436,14 @@ async def test_browser_scene_editor_flow():
                 await route.fulfill(status=200, content_type="application/json", body=json.dumps(plan_to_return))
             elif url.endswith("/api/projects/proj_stage4_1_test/creative/plan") and method == "PUT":
                 post_data = json.loads(route.request.post_data)
-                persisted_plan = post_data
-                await route.fulfill(status=200, content_type="application/json", body=json.dumps(post_data))
+                if fail_next_save:
+                    fail_next_save = False
+                    await route.fulfill(status=500, content_type="application/json", body=json.dumps({"detail": "Persistence service is temporarily unavailable"}))
+                else:
+                    persisted_plan = post_data
+                    await route.fulfill(status=200, content_type="application/json", body=json.dumps(post_data))
             elif "/creative/plan/scenes/sc_01/regenerate" in url and method == "POST":
+                regen_calls += 1
                 post_data = json.loads(route.request.post_data)
                 regen_instructions_sent = post_data.get("instructions")
                 updated_sc0 = dict(plan_mock["storyboard"][0])
@@ -344,6 +457,12 @@ async def test_browser_scene_editor_flow():
                 await route.fulfill(status=200, content_type="application/json", body=json.dumps({}))
 
         await page.route("**/api/**", handle_route)
+        import asyncio
+        dialog_messages = []
+        async def handle_dialog(dialog):
+            dialog_messages.append(dialog.message)
+            await dialog.accept()
+        page.on("dialog", handle_dialog)
 
         import os
         index_path = f"file://{os.path.abspath('index.html')}"
@@ -402,10 +521,21 @@ async def test_browser_scene_editor_flow():
         assert persisted_plan["storyboard"][0]["narration"] == "Continuous automated surveillance across all services."
         assert persisted_plan["storyboard"][0]["duration"] == 7.5
 
-        # 7. Test Scene Regeneration
+        # 7. Test failed save blocks regeneration, then retry after successful save
         regen_btn = await cards[0].query_selector(".btn-regen-scene")
+        await title_inp.fill("Pending edit must persist before regeneration")
+        await title_inp.dispatch_event("input")
+        fail_next_save = True
+        await regen_btn.click()
+        await page.wait_for_timeout(250)
+        assert regen_calls == 0, "Regeneration must not be sent when plan persistence fails"
+        assert any("Persistence service is temporarily unavailable" in msg for msg in dialog_messages)
+
+        # Retry after the failed save; pending edit is now successfully saved first
         await regen_btn.click()
         await page.wait_for_timeout(400)
+        assert regen_calls == 1
+        assert persisted_plan["storyboard"][0]["title"] == "Pending edit must persist before regeneration"
 
         assert regen_instructions_sent is not None
         assert "cinematic" in regen_instructions_sent.lower()
