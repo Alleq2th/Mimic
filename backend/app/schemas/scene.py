@@ -13,24 +13,53 @@ class SceneBackground(BaseModel):
 
 class SceneObject(BaseModel):
     object_id: str
-    type: str = "metaphor"
+    type: str = "metaphor"  # metaphor, shape, card, icon, badge, container
     metaphor: Optional[str] = None
+    shape_type: Optional[str] = None  # rect, circle, polygon, card, ring, arrow, line, icon
     position_x: float = 0.5
     position_y: float = 0.5
     scale: float = 1.0
+    rotation: float = 0.0  # degrees
     opacity: float = 1.0
+    depth: float = 1.0  # parallax plane factor: 0.3-0.5 background, 1.0 middleground, 1.2-1.5 foreground
+    layer: str = "middleground"  # background, middleground, foreground, overlay
+    order: int = 0  # z-index within layer
+    start_time: float = 0.0  # seconds offset from scene start
+    duration: Optional[float] = None  # visibility duration (None = remainder of scene)
+    entry_animation: Optional[str] = "fade_in"  # spring_in, fade_in, zoom_in, slide_up, slide_down, slide_left, slide_right, none
+    exit_animation: Optional[str] = "none"  # fade_out, zoom_out, slide_down, none
+    animation_duration: float = 0.4
     color_hex: Optional[str] = None
+    stroke_color_hex: Optional[str] = None
+    stroke_width: float = 1.0
+    group_id: Optional[str] = None
     properties: Dict[str, Any] = Field(default_factory=dict)
 
 
 class SceneTypography(BaseModel):
     text: str
-    role: str = "title"
+    role: str = "title"  # headline/title, subheading/subtitle, supporting/body, label, caption, badge, callout/numerical
     position_x: float = 0.5
     position_y: float = 0.2
     font_size: int = 24
     color_hex: str = "#FFFFFF"
-    anchor: str = "center"
+    anchor: str = "center"  # center, left, right
+    weight: str = "bold"  # bold, normal, light, 800
+    alignment: str = "center"  # left, center, right
+    tracking: float = 0.0  # letter-spacing modifier
+    line_spacing: float = 1.25  # line-height multiplier
+    reveal_type: str = "auto"  # auto, none, word, char, scale_tracking, fade, spring_in
+    entry_animation: Optional[str] = None
+    exit_animation: Optional[str] = None
+    animation_duration: float = 0.4
+    depth: float = 1.15
+    layer: str = "foreground"
+    order: int = 0
+    scale: float = 1.0
+    opacity: float = 1.0
+    rotation: float = 0.0
+    max_width: Optional[float] = None
+    highlight_words: List[str] = Field(default_factory=list)
     start_time: float = 0.0
     end_time: Optional[float] = None
 
@@ -40,6 +69,10 @@ class SceneCamera(BaseModel):
     pan_x: float = 0.0
     pan_y: float = 0.0
     tilt: float = 0.0
+    end_zoom: Optional[float] = None
+    end_pan_x: Optional[float] = None
+    end_pan_y: Optional[float] = None
+    parallax_enabled: bool = True
 
 
 class SceneLighting(BaseModel):

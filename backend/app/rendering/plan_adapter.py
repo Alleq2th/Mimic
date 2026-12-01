@@ -1,12 +1,13 @@
 """
-Production Plan to Motion Engine Instruction Adapter.
-Translates versioned ProductionPlanSchema and SceneSchema into validated rendering instructions.
-Reports any unsupported properties explicitly.
+Production Plan to Motion Engine Instruction Adapter (Task 04.2).
+Translates versioned ProductionPlanSchema and SceneSchema into validated rendering instructions
+with multi-object scene composition, typography layers, depth/parallax, and advanced metaphors.
+Reports all unsupported properties explicitly.
 """
 
 from typing import Dict, Any, List, Tuple
 from ..schemas.production_plan import ProductionPlanSchema
-from ..schemas.scene import SceneSchema
+from ..schemas.scene import SceneSchema, SceneObject, SceneTypography
 from ..core.errors import RenderingError
 
 
@@ -18,10 +19,20 @@ SUPPORTED_ASPECT_RATIOS = {
 SUPPORTED_FPS = (24, 30)
 
 SUPPORTED_METAPHORS = {
-    "network", "shield", "security", "firewall", "barrier",
-    "terminal", "code", "database", "server", "coins", "payment",
-    "finance", "chains", "blockchain", "target", "radar", "door",
-    "portal", "metric", "diagram", "chart"
+    # Network & Communication
+    "network", "nodes", "communication", "message_flow", "transmitter",
+    # Security & Protection
+    "shield", "security", "lock", "vault", "firewall", "barrier",
+    # Technology & Systems
+    "terminal", "code", "database", "server", "cpu", "data_packet", "technology",
+    # Money & Finance
+    "coins", "payment", "finance", "money", "financial_flow",
+    # Growth & Analytics
+    "metric", "diagram", "chart", "growth", "expanding_structure", "progress", "trend",
+    # Business & Operations
+    "business", "dashboard", "operational_system", "workflow", "pipeline",
+    # Additional Vector Systems
+    "chains", "blockchain", "target", "radar", "door", "portal"
 }
 
 SUPPORTED_TRANSITIONS = {
@@ -31,7 +42,20 @@ SUPPORTED_TRANSITIONS = {
 
 SUPPORTED_ANIMATION_ENTRIES = {
     "spring_in", "spring", "char_reveal", "word_reveal", "scale_tracking",
-    "fade_in", "slide_up", "zoom_in"
+    "fade_in", "zoom_in", "slide_up", "slide_down", "slide_left", "slide_right", "none"
+}
+
+SUPPORTED_TYPOGRAPHY_ROLES = {
+    "headline", "title", "subheading", "subtitle", "supporting", "body",
+    "label", "caption", "badge", "callout", "highlight", "numerical"
+}
+
+SUPPORTED_LAYERS = {
+    "background", "middleground", "foreground", "overlay"
+}
+
+SUPPORTED_SHAPES = {
+    "rect", "rounded_rect", "circle", "polygon", "card", "ring", "arrow", "line", "icon", "grid"
 }
 
 
@@ -139,6 +163,213 @@ class PlanToMotionInstructionAdapter:
             "grid_overlay": scene.background.grid_overlay if scene.background else True
         }
 
+        # Multi-object conversion
+        converted_objects: List[Dict[str, Any]] = []
+        raw_objects = scene.objects or []
+
+        if raw_objects:
+            for o_idx, obj in enumerate(raw_objects):
+                obj_meta = obj.metaphor.lower() if obj.metaphor else None
+                if obj_meta and obj_meta not in SUPPORTED_METAPHORS:
+                    unsupported.append(f"scene[{index}].objects[{o_idx}] metaphor '{obj_meta}' mapped to 'network'")
+                    obj_meta = "network"
+
+                obj_layer = (obj.layer or "middleground").lower()
+                if obj_layer not in SUPPORTED_LAYERS:
+                    unsupported.append(f"scene[{index}].objects[{o_idx}] layer '{obj_layer}' defaulted to 'middleground'")
+                    obj_layer = "middleground"
+
+                obj_entry = (obj.entry_animation or "fade_in").lower()
+                if obj_entry not in SUPPORTED_ANIMATION_ENTRIES:
+                    unsupported.append(f"scene[{index}].objects[{o_idx}] entry_animation '{obj_entry}' defaulted to 'fade_in'")
+                    obj_entry = "fade_in"
+
+                converted_objects.append({
+                    "object_id": obj.object_id,
+                    "type": obj.type,
+                    "metaphor": obj_meta or (metaphor if obj.type == "metaphor" else None),
+                    "shape_type": obj.shape_type,
+                    "position_x": float(obj.position_x),
+                    "position_y": float(obj.position_y),
+                    "scale": float(obj.scale),
+                    "rotation": float(obj.rotation),
+                    "opacity": float(obj.opacity),
+                    "depth": float(obj.depth),
+                    "layer": obj_layer,
+                    "order": int(obj.order),
+                    "start_time": max(0.0, float(obj.start_time)),
+                    "duration": float(obj.duration) if obj.duration is not None else None,
+                    "entry_animation": obj_entry,
+                    "exit_animation": obj.exit_animation or "none",
+                    "animation_duration": float(obj.animation_duration),
+                    "color_hex": obj.color_hex or key_light,
+                    "stroke_color_hex": obj.stroke_color_hex,
+                    "stroke_width": float(obj.stroke_width),
+                    "group_id": obj.group_id,
+                    "properties": obj.properties or {}
+                })
+        else:
+            # Backward-compatibility fallback: synthesize primary metaphor object
+            converted_objects.append({
+                "object_id": f"obj_{scene.scene_id}_primary",
+                "type": "metaphor",
+                "metaphor": metaphor,
+                "shape_type": None,
+                "position_x": 0.5,
+                "position_y": 0.48,
+                "scale": 1.0,
+                "rotation": 0.0,
+                "opacity": 1.0,
+                "depth": 1.0,
+                "layer": "middleground",
+                "order": 0,
+                "start_time": 0.0,
+                "duration": None,
+                "entry_animation": entry_type,
+                "exit_animation": "none",
+                "animation_duration": scene.animation.duration if scene.animation else 0.5,
+                "color_hex": key_light,
+                "stroke_color_hex": None,
+                "stroke_width": 1.0,
+                "group_id": None,
+                "properties": scene.metaphor_detail.model_dump() if hasattr(scene.metaphor_detail, "model_dump") else {}
+            })
+
+        # Multi-typography layer conversion
+        converted_typography: List[Dict[str, Any]] = []
+        raw_typo = scene.typography or []
+
+        if raw_typo:
+            for t_idx, typo in enumerate(raw_typo):
+                t_role = (typo.role or "supporting").lower()
+                if t_role not in SUPPORTED_TYPOGRAPHY_ROLES:
+                    unsupported.append(f"scene[{index}].typography[{t_idx}] role '{t_role}' defaulted to 'supporting'")
+                    t_role = "supporting"
+
+                t_layer = (typo.layer or "foreground").lower()
+                if t_layer not in SUPPORTED_LAYERS:
+                    unsupported.append(f"scene[{index}].typography[{t_idx}] layer '{t_layer}' defaulted to 'foreground'")
+                    t_layer = "foreground"
+
+                converted_typography.append({
+                    "text": typo.text,
+                    "role": t_role,
+                    "position_x": float(typo.position_x),
+                    "position_y": float(typo.position_y),
+                    "font_size": int(typo.font_size),
+                    "color_hex": typo.color_hex,
+                    "anchor": typo.anchor,
+                    "weight": typo.weight,
+                    "alignment": typo.alignment,
+                    "tracking": float(typo.tracking),
+                    "line_spacing": float(typo.line_spacing),
+                    "reveal_type": typo.reveal_type,
+                    "entry_animation": typo.entry_animation,
+                    "exit_animation": typo.exit_animation,
+                    "animation_duration": float(typo.animation_duration),
+                    "depth": float(typo.depth),
+                    "layer": t_layer,
+                    "order": int(typo.order),
+                    "scale": float(typo.scale),
+                    "opacity": float(typo.opacity),
+                    "rotation": float(typo.rotation),
+                    "max_width": float(typo.max_width) if typo.max_width else None,
+                    "highlight_words": typo.highlight_words or [],
+                    "start_time": max(0.0, float(typo.start_time)),
+                    "end_time": float(typo.end_time) if typo.end_time is not None else None
+                })
+        else:
+            # Backward-compatibility fallback: synthesize badge, headline, and callout
+            badge_text = scene.badge or (scene.narrative_beat.upper() if scene.narrative_beat else "CONCEPT")
+            if badge_text:
+                converted_typography.append({
+                    "text": badge_text,
+                    "role": "badge",
+                    "position_x": 0.5,
+                    "position_y": 0.14,
+                    "font_size": 16,
+                    "color_hex": "#FFFFFF",
+                    "anchor": "center",
+                    "weight": "bold",
+                    "alignment": "center",
+                    "tracking": 1.5,
+                    "line_spacing": 1.25,
+                    "reveal_type": "spring_in",
+                    "entry_animation": "spring_in",
+                    "exit_animation": None,
+                    "animation_duration": 0.4,
+                    "depth": 1.2,
+                    "layer": "foreground",
+                    "order": 1,
+                    "scale": 1.0,
+                    "opacity": 1.0,
+                    "rotation": 0.0,
+                    "max_width": None,
+                    "highlight_words": [],
+                    "start_time": 0.0,
+                    "end_time": None
+                })
+
+            if scene.title:
+                anim_rev = "word_reveal" if entry_type == "spring_in" else "char_reveal"
+                converted_typography.append({
+                    "text": scene.title,
+                    "role": "headline",
+                    "position_x": 0.5,
+                    "position_y": 0.22,
+                    "font_size": 36,
+                    "color_hex": "#FFFFFF",
+                    "anchor": "center",
+                    "weight": "bold",
+                    "alignment": "center",
+                    "tracking": 0.0,
+                    "line_spacing": 1.25,
+                    "reveal_type": anim_rev,
+                    "entry_animation": entry_type,
+                    "exit_animation": None,
+                    "animation_duration": 0.5,
+                    "depth": 1.25,
+                    "layer": "foreground",
+                    "order": 2,
+                    "scale": 1.0,
+                    "opacity": 1.0,
+                    "rotation": 0.0,
+                    "max_width": None,
+                    "highlight_words": ["zero", "mimic"],
+                    "start_time": 0.1,
+                    "end_time": None
+                })
+
+            sub_text = scene.keyphrase or (scene.narration[:90] if scene.narration else "")
+            if sub_text:
+                converted_typography.append({
+                    "text": sub_text,
+                    "role": "subheading",
+                    "position_x": 0.5,
+                    "position_y": 0.82,
+                    "font_size": 20,
+                    "color_hex": "#94A3B8",
+                    "anchor": "center",
+                    "weight": "normal",
+                    "alignment": "center",
+                    "tracking": 0.5,
+                    "line_spacing": 1.25,
+                    "reveal_type": "fade",
+                    "entry_animation": "fade_in",
+                    "exit_animation": None,
+                    "animation_duration": 0.4,
+                    "depth": 1.15,
+                    "layer": "foreground",
+                    "order": 0,
+                    "scale": 1.0,
+                    "opacity": 0.9,
+                    "rotation": 0.0,
+                    "max_width": None,
+                    "highlight_words": [],
+                    "start_time": 0.3,
+                    "end_time": None
+                })
+
         converted = {
             "scene_id": scene.scene_id,
             "index": index,
@@ -155,7 +386,11 @@ class PlanToMotionInstructionAdapter:
             "camera": {
                 "zoom": scene.camera.zoom if scene.camera else 1.0,
                 "pan_x": scene.camera.pan_x if scene.camera else 0.0,
-                "pan_y": scene.camera.pan_y if scene.camera else 0.0
+                "pan_y": scene.camera.pan_y if scene.camera else 0.0,
+                "end_zoom": scene.camera.end_zoom if scene.camera and scene.camera.end_zoom is not None else None,
+                "end_pan_x": scene.camera.end_pan_x if scene.camera and scene.camera.end_pan_x is not None else None,
+                "end_pan_y": scene.camera.end_pan_y if scene.camera and scene.camera.end_pan_y is not None else None,
+                "parallax_enabled": scene.camera.parallax_enabled if scene.camera else True
             },
             "animation": {
                 "entry_type": entry_type,
@@ -166,7 +401,8 @@ class PlanToMotionInstructionAdapter:
                 "transition_out": trans_out,
                 "duration": scene.transitions.duration if scene.transitions else 0.35
             },
-            "objects": [obj.model_dump() for obj in scene.objects] if scene.objects else []
+            "objects": converted_objects,
+            "typography": converted_typography
         }
 
         return converted, unsupported

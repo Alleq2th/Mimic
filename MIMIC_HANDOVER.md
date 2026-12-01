@@ -344,3 +344,21 @@ The production plan structure is renderer-independent. While the creative plan d
 - **Plan Adapter:** `PlanToMotionInstructionAdapter` translates versioned Pydantic `ProductionPlanSchema` and `SceneSchema` into validated rendering instructions, auto-resolving aspect ratios (9:16 portrait, 16:9 landscape) and frame rates (24/30 FPS) while reporting unsupported fields.
 - **Backend Adapter:** `MotionCanvasRendererAdapter` implements `RendererInterface` and integrates with `JobService`, `QualityControlInspector`, and `LocalStorageAdapter`.
 - **Validation:** Every generated MP4 is strictly inspected with `ffprobe` for codec (`h264`), duration, stream counts, and exact target resolution.
+
+---
+
+## 12. Task 04.2: Advanced Scene Composition Engine
+
+### Architecture Overview
+- **Multi-Object Scene Compositor:** Upgraded `backend/motion_engine/scene_renderer.js` to execute multiple independent visual objects and typography layers within each scene, compositing in strict Z-order (`background` -> `middleground` -> `foreground` -> `overlay`).
+- **2.5D Parallax & Camera Engine:** `backend/motion_engine/camera.js` computes depth-based motion separation: foreground elements (`depth > 1.0`) move faster with amplified pan/zoom, background elements (`depth < 1.0`) move slower, and overlay elements (`depth = 0.0`) remain fixed.
+- **Complete Typography Pipeline:** `backend/motion_engine/typography.js` renders all Production Plan typography roles (`headline`, `subheading`, `supporting`, `badge`, `label`, `caption`, `numerical`/`callout`), executing word-level/char-level kinetic reveals, letter tracking, multiline wrapping, and independent entrance/exit animations.
+- **Advanced Coordinated Metaphors:** `backend/motion_engine/metaphors.js` implements 6 reusable, multi-object visual systems:
+  1. *Money / Finance:* 3D rotating gold coins, upward currency beam flows, and transaction notification cards.
+  2. *Security / Protection:* Pulsing hexagonal perimeter shields, metallic energy shields, and snapping vault lock mechanisms.
+  3. *Communication / Network:* Central transmitter hubs, expanding signal waves, orbital satellite nodes, and traveling packet bursts.
+  4. *Technology / Systems:* Central CPU microchips with radiating circuit buses, and typing cyber terminal windows.
+  5. *Growth / Analytics:* 5-bar sequential rising charts, ascending peak trendlines, and apex surge badges.
+  6. *Business / Operations:* Operational dashboard cards, radial metric gauge rings, and sequential workflow pipeline stages.
+- **Schema & Plan Adapter:** Versioned, backward-compatible fields added to `SceneObject`, `SceneTypography`, and `SceneCamera` in `backend/app/schemas/scene.py`. `PlanToMotionInstructionAdapter` translates scenes into verified instructions while logging and capturing unsupported fields without silent failure.
+- **Automated Verification:** 195 automated tests passing across the backend suite (`backend/tests/test_advanced_scene_composition.py`). Validated with ffprobe against real 720x1280 30 FPS demonstration video with H.264 video and AAC audio.
