@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>MIMIC Studio · Multi-Voice AI Motion Graphics & Video Pipeline</title>
+  <title>MIMIC · AI Motion Graphics & Video Creation Studio</title>
   
   <!-- Typography: Space Grotesk (Headings), Inter (Body & Interface), JetBrains Mono (Code) -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -53,15 +53,306 @@
     }
 
     body {
-      padding: 24px 16px;
+      padding: 20px 16px;
       display: flex;
       flex-direction: column;
       align-items: center;
+      background-color: var(--bg);
+      color: var(--text-primary);
+      font-family: var(--font-sans);
+      min-height: 100vh;
+      margin: 0;
     }
   </style>
 </head>
 <body>
-  <div class="studio-shell">
+
+  <!-- Top Global Header -->
+  <header class="global-header">
+    <div class="brand-title">
+      <div class="brand-logo" aria-label="Mimic Studio">
+        <!-- Geometric transformation mark: overlapping frames with electric violet accent -->
+        <svg class="brand-mark" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+          <rect x="3.5" y="7.5" width="17" height="21" rx="4" stroke="var(--border-strong)" stroke-width="2" fill="var(--surface)"/>
+          <rect x="11.5" y="3.5" width="17" height="21" rx="4" stroke="var(--accent)" stroke-width="2" fill="var(--surface-elevated)"/>
+          <path d="M17 10L23.5 14L17 18" stroke="var(--accent-soft)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+          <circle cx="15" cy="14" r="1.5" fill="var(--accent)"/>
+        </svg>
+        <div class="brand-text">
+          <span class="brand-wordmark">MIMIC</span>
+          <span class="brand-descriptor">STUDIO</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Navigation destinations: Home, Projects, History, Advanced Studio -->
+    <nav class="header-nav" aria-label="Main Navigation">
+      <button type="button" class="header-nav-btn active" data-view="home" id="nav-btn-home">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path><polyline points="9 22 9 12 15 12 15 22"></polyline></svg>
+        Home
+      </button>
+      <button type="button" class="header-nav-btn" data-view="projects" id="nav-btn-projects">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path></svg>
+        Projects
+      </button>
+      <button type="button" class="header-nav-btn" data-view="history" id="nav-btn-history">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
+        History
+      </button>
+      <button type="button" class="header-nav-btn" data-view="studio" id="nav-btn-studio">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="12 2 2 7 12 12 22 7 12 2"></polygon><polyline points="2 17 12 22 22 17"></polyline><polyline points="2 12 12 17 22 12"></polyline></svg>
+        Advanced Studio
+      </button>
+    </nav>
+
+    <!-- Header Actions: Backend Status & Account Dropdown -->
+    <div class="header-right">
+      <div class="engine-status-pill" id="global-status-pill" title="Engine Status">
+        <span class="status-dot checking" id="global-status-dot"></span>
+        <span id="global-status-text">Checking Engine...</span>
+      </div>
+
+      <!-- User Profile / Account Dropdown -->
+      <div class="dropdown" id="account-dropdown" style="position: relative;">
+        <button type="button" class="btn btn-sm btn-ghost" id="account-menu-trigger" aria-haspopup="true" aria-expanded="false" style="padding: 6px 10px; display: flex; align-items: center; gap: 6px;">
+          <span style="width: 24px; height: 24px; border-radius: 50%; background: var(--surface-elevated); border: 1px solid var(--border); display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 700; color: var(--accent-soft);">M</span>
+          <span style="font-size: 13px; font-weight: 500;">Studio</span>
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"></polyline></svg>
+        </button>
+        <div class="dropdown-menu" id="account-menu-content" style="position: absolute; right: 0; top: 100%; margin-top: 6px; min-width: 230px; display: none;">
+          <div style="padding: 10px 14px; border-bottom: 1px solid var(--border);">
+            <div style="font-size: 12px; font-weight: 600; color: var(--text-primary);">Mimic Production Engine</div>
+            <div style="font-size: 11px; color: var(--text-muted); font-family: var(--font-mono);">Render Native v3.1</div>
+          </div>
+          <button type="button" class="dropdown-item" id="menu-switch-studio" style="width: 100%; text-align: left; background: none; border: none; font-size: 13px; cursor: pointer;">
+            🛠️ Switch to Advanced Studio
+          </button>
+          <button type="button" class="dropdown-item" id="menu-ping-backend" style="width: 100%; text-align: left; background: none; border: none; font-size: 13px; cursor: pointer;">
+            ⚡ Ping Engine Health
+          </button>
+          <div class="dropdown-divider"></div>
+          <a href="https://github.com/Alleq2th/Mimic" target="_blank" rel="noopener noreferrer" class="dropdown-item">
+            🐙 GitHub Repo (Alleq2th/Mimic) ↗
+          </a>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- =========================================================================
+       VIEW 1: HOME SCREEN (Prompt-First AI Creation Experience)
+       ========================================================================= -->
+  <main class="view-container active" id="view-home">
+    <div class="home-wrapper">
+      
+      <!-- Welcome Area -->
+      <section class="welcome-hero" aria-label="Welcome">
+        <h1 class="welcome-title">Welcome to Mimic</h1>
+        <p class="welcome-subtitle">Turn your ideas into extraordinary videos.</p>
+      </section>
+
+      <!-- Main AI Prompt Box -->
+      <section class="prompt-box-card" id="home-prompt-card" aria-label="AI Video Prompt Input">
+        <label for="home-prompt-input" class="visually-hidden" style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0,0,0,0);">Video Prompt Description</label>
+        <textarea id="home-prompt-input" class="prompt-textarea-main" rows="3" placeholder="Describe the video you want to create. Tell Mimic about your idea, product, story or visual direction..."></textarea>
+        
+        <!-- Attached Reference Video Chip (Visual DNA) -->
+        <div id="home-ref-chip-container" class="ref-attachment-zone" style="display: none;">
+          <div class="ref-file-chip">
+            <span>🧬 Reference Video:</span>
+            <span id="home-ref-filename">reference.mp4</span>
+            <button type="button" id="home-ref-remove-btn" title="Remove attached video">×</button>
+          </div>
+          <span style="font-size: 11px; color: var(--text-muted);">Visual DNA will clone rhythm, color palette & motion pacing</span>
+        </div>
+
+        <!-- Advanced Create Collapsible Drawer -->
+        <div id="home-advanced-drawer" class="advanced-drawer" style="display: none;">
+          <div>
+            <label for="home-opt-style">Visual Style</label>
+            <select id="home-opt-style" class="select" style="width: 100%;">
+              <option value="neon" selected>High-Contrast Neon (Tech/Viral)</option>
+              <option value="clean">Modern SaaS (Clean/Product)</option>
+              <option value="chalk">Dark Tech (Terminal/Code)</option>
+              <option value="luxury">Editorial Luxury (Gold/Commercial)</option>
+              <option value="retro">80s Synthwave (Retro/Punchy)</option>
+            </select>
+          </div>
+          <div>
+            <label for="home-opt-ratio">Aspect Ratio</label>
+            <select id="home-opt-ratio" class="select" style="width: 100%;">
+              <option value="9:16" selected>9:16 Vertical (Shorts/Reels/TikTok)</option>
+              <option value="16:9">16:9 Landscape (YouTube/Web)</option>
+              <option value="1:1">1:1 Square (Feed/LinkedIn)</option>
+            </select>
+          </div>
+          <div>
+            <label for="home-opt-duration">Duration</label>
+            <select id="home-opt-duration" class="select" style="width: 100%;">
+              <option value="15">15 seconds (Punchy Bite)</option>
+              <option value="30" selected>30 seconds (Standard Explainer)</option>
+              <option value="60">60 seconds (Deep Story)</option>
+            </select>
+          </div>
+          <div>
+            <label for="home-opt-voice">Voiceover Artist</label>
+            <div style="display: flex; gap: 4px;">
+              <select id="home-opt-voice" class="select" style="flex: 1;">
+                <option value="en-US-ChristopherNeural" selected>Christopher (US Documentary)</option>
+                <option value="en-US-GuyNeural">Guy (US Conversational)</option>
+                <option value="en-US-JennyNeural">Jenny (US Modern Female)</option>
+                <option value="en-GB-RyanNeural">Ryan (UK Narrative)</option>
+                <option value="en-US-AriaNeural">Aria (US Confident)</option>
+              </select>
+              <button type="button" class="btn btn-sm btn-outline" id="home-btn-test-voice" title="Test Voiceover Audio">🔊</button>
+            </div>
+          </div>
+          <div>
+            <label for="home-opt-music">Soundtrack</label>
+            <select id="home-opt-music" class="select" style="width: 100%;">
+              <option value="tension" selected>Sub-bass Tension</option>
+              <option value="cyber">Cyber Arp (16th-note)</option>
+              <option value="lofi">Lo-Fi Pulse</option>
+              <option value="mute">Muted (Narration Only)</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Prompt Toolbar & Actions -->
+        <div class="prompt-toolbar">
+          <div class="prompt-toolbar-left">
+            <!-- Quick Create vs Advanced Create Toggle -->
+            <div class="mode-toggle-group">
+              <button type="button" class="mode-toggle-btn active" id="btn-mode-quick" title="Recommended defaults, minimal configuration">Quick Create</button>
+              <button type="button" class="mode-toggle-btn" id="btn-mode-advanced" title="Creative controls over style, duration, voice & music">Advanced</button>
+            </div>
+
+            <!-- Reference Video Upload Trigger for Visual DNA -->
+            <label class="ref-upload-button-label" for="home-ref-video-file" title="Attach a reference video to clone its Visual DNA style & pacing">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"></path></svg>
+              Attach Reference Video
+            </label>
+            <input type="file" id="home-ref-video-file" accept="video/mp4,video/quicktime,video/webm,video/x-matroska,video/x-msvideo" style="display: none;">
+          </div>
+
+          <div class="prompt-toolbar-right">
+            <span class="keyboard-hint">⌘ / Ctrl + Enter</span>
+            <button type="button" class="btn-generate-main" id="home-btn-generate">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg>
+              Generate Video
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Creative Suggestions (4 Supported Archetypes) -->
+      <section class="suggestions-section" aria-label="Creative Suggestions">
+        <div class="suggestions-header">
+          <h3>Creative Suggestions</h3>
+          <span style="font-size: 11px; color: var(--text-muted);">Real supported production pipelines</span>
+        </div>
+        <div class="suggestions-grid">
+          <!-- Suggestion 1: 3D Product Commercial -->
+          <div class="suggestion-card" id="sug-card-commercial" role="button" tabindex="0">
+            <div class="suggestion-top">
+              <span class="suggestion-tag">3D • Commercial</span>
+              <span aria-hidden="true">🧊</span>
+            </div>
+            <div class="suggestion-title">3D Product Commercial</div>
+            <div class="suggestion-desc">Sleek, high-end product reveal with metallic lighting and dynamic camera motion.</div>
+          </div>
+
+          <!-- Suggestion 2: Motion Graphics -->
+          <div class="suggestion-card" id="sug-card-motion" role="button" tabindex="0">
+            <div class="suggestion-top">
+              <span class="suggestion-tag">Vector • Kinetic</span>
+              <span aria-hidden="true">⚡</span>
+            </div>
+            <div class="suggestion-title">Motion Graphics</div>
+            <div class="suggestion-desc">Kinetic typography, abstract geometric metaphors, and punchy editorial timing.</div>
+          </div>
+
+          <!-- Suggestion 3: 2D Animation -->
+          <div class="suggestion-card" id="sug-card-animation" role="button" tabindex="0">
+            <div class="suggestion-top">
+              <span class="suggestion-tag">Story • Narrative</span>
+              <span aria-hidden="true">🎨</span>
+            </div>
+            <div class="suggestion-title">2D Animation</div>
+            <div class="suggestion-desc">Concept narrative with visual storytelling, character arcs, and clean pacing.</div>
+          </div>
+
+          <!-- Suggestion 4: Video Reconstruction -->
+          <div class="suggestion-card" id="sug-card-reconstruct" role="button" tabindex="0">
+            <div class="suggestion-top">
+              <span class="suggestion-tag">DNA • Clone</span>
+              <span aria-hidden="true">🧬</span>
+            </div>
+            <div class="suggestion-title">Video Reconstruction</div>
+            <div class="suggestion-desc">Clone the pacing, color palette, and visual rhythm of any reference video.</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Recent Creations (Real database records or clean empty state) -->
+      <section class="creations-section" aria-label="Recent Creations">
+        <div class="creations-header">
+          <h3>Recent Creations</h3>
+          <button type="button" class="btn btn-sm btn-ghost" id="refresh-creations-btn">↻ Refresh</button>
+        </div>
+        <div id="home-creations-container">
+          <!-- Dynamically populated or falls back to empty state -->
+          <div class="empty-state" id="home-creations-empty" style="padding: 32px 16px; border: 1px dashed var(--border); border-radius: var(--radius-lg); text-align: center;">
+            <div class="empty-state-icon" style="font-size: 28px; margin-bottom: 8px;">🎬</div>
+            <div class="empty-state-title" style="font-family: var(--font-display); font-size: 15px; font-weight: 600; color: var(--text-primary);">Your creations will appear here.</div>
+            <div class="empty-state-desc" style="font-size: 13px; color: var(--text-muted); margin-top: 4px;">Describe an idea above or pick a suggestion to start creating.</div>
+          </div>
+        </div>
+      </section>
+
+    </div>
+  </main>
+
+  <!-- =========================================================================
+       VIEW 2: PROJECTS PAGE (Real Project Records)
+       ========================================================================= -->
+  <section class="view-container" id="view-projects" aria-label="Saved Projects">
+    <div class="home-wrapper">
+      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px;">
+        <h2 style="font-family: var(--font-display); font-size: 24px; font-weight: 700; margin: 0;">Projects</h2>
+        <span class="badge badge-accent" id="projects-count-badge">0 Projects</span>
+      </div>
+      <div id="projects-list-container">
+        <!-- Rendered dynamically -->
+      </div>
+    </div>
+  </section>
+
+  <!-- =========================================================================
+       VIEW 3: HISTORY PAGE (Real Production Render Jobs)
+       ========================================================================= -->
+  <section class="view-container" id="view-history" aria-label="Render History">
+    <div class="home-wrapper">
+      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px;">
+        <h2 style="font-family: var(--font-display); font-size: 24px; font-weight: 700; margin: 0;">Render History</h2>
+        <span class="badge badge-accent" id="history-count-badge">0 Jobs</span>
+      </div>
+      <div id="history-list-container">
+        <!-- Rendered dynamically -->
+      </div>
+    </div>
+  </section>
+
+  <!-- =========================================================================
+       VIEW 4: PRESERVED TECHNICAL STUDIO (All 48 required DOM IDs live here!)
+       ========================================================================= -->
+  <section class="view-container" id="view-studio" aria-label="Advanced Studio Workbench">
+    <div style="width: 100%; max-width: 1140px; margin-bottom: 16px; padding: 10px 14px; background: rgba(118, 87, 255, 0.08); border: 1px solid rgba(118, 87, 255, 0.25); border-radius: var(--radius-sm); font-size: 12px; color: var(--accent-soft); display: flex; justify-content: space-between; align-items: center;">
+      <span>🛠️ <strong>Advanced Studio Workbench</strong> · Direct canvas viewport, SFX tracks, and Visual DNA reverse-engineering.</span>
+      <button type="button" class="btn btn-sm btn-ghost" id="studio-back-to-home">← Back to Home</button>
+    </div>
+    
+    <div class="studio-shell">
     <!-- Studio Header with Brand Mark and Navigation -->
     <header class="studio-header">
       <div class="brand-title">
@@ -297,7 +588,252 @@
       </div>
     </div>
   </div>
+  </section>
 
+  <!-- =========================================================================
+       GUIDED CREATION FLOW MODAL (Steps A-E)
+       ========================================================================= -->
+  <div class="guided-modal-backdrop" id="guided-modal" role="dialog" aria-modal="true" aria-labelledby="guided-modal-title">
+    <div class="guided-modal-box">
+      
+      <!-- Modal Header with Step Pills -->
+      <div class="guided-modal-header">
+        <div class="guided-steps-tracker" id="guided-steps-tracker">
+          <span class="step-pill active" id="pill-step-1">1. Direction</span>
+          <span class="step-pill" id="pill-step-2">2. Configure</span>
+          <span class="step-pill" id="pill-step-3">3. Storyboard</span>
+          <span class="step-pill" id="pill-step-4">4. Generating</span>
+          <span class="step-pill" id="pill-step-5">5. Video Ready</span>
+        </div>
+        <button type="button" class="btn btn-sm btn-ghost" id="guided-modal-close" aria-label="Close dialog" style="font-size: 18px; line-height: 1; padding: 4px 8px;">×</button>
+      </div>
+
+      <!-- Modal Body (Steps A-E) -->
+      <div class="guided-modal-body" id="guided-modal-body">
+        
+        <!-- STEP A: CREATIVE DIRECTION -->
+        <div id="step-content-direction" class="guided-step-panel">
+          <div style="margin-bottom: 16px;">
+            <h2 id="guided-modal-title" style="font-family: var(--font-display); font-size: 20px; font-weight: 700; margin: 0 0 6px 0;">Select Creative Direction</h2>
+            <p style="font-size: 13px; color: var(--text-secondary); margin: 0;">Choose the storytelling approach generated by Mimic Creative Director:</p>
+          </div>
+          <div id="directions-container" class="directions-list">
+            <!-- Directions inserted dynamically -->
+            <div style="text-align: center; padding: 30px; color: var(--text-muted);">
+              <span class="spinner" style="margin: 0 auto 12px auto; display: block;"></span>
+              Generating creative directions from topic...
+            </div>
+          </div>
+        </div>
+
+        <!-- STEP B: VIDEO CONFIGURATION -->
+        <div id="step-content-configure" class="guided-step-panel" style="display: none;">
+          <div style="margin-bottom: 16px;">
+            <h2 style="font-family: var(--font-display); font-size: 20px; font-weight: 700; margin: 0 0 6px 0;">Video Configuration</h2>
+            <p style="font-size: 13px; color: var(--text-secondary); margin: 0;">Refine style, voiceover, and formatting before compiling the storyboard:</p>
+          </div>
+          <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px;">
+            <div>
+              <label style="font-size: 12px; font-weight: 600; color: var(--text-muted); display: block; margin-bottom: 6px;">ANIMATION ENGINE</label>
+              <select id="guide-opt-engine" class="select" style="width: 100%;">
+                <option value="motion_canvas" selected>Motion Canvas (Vector Motion Graphics)</option>
+                <option value="three_engine">Three.js Engine (3D Procedural & GLB)</option>
+                <option value="legacy_canvas">Canvas Engine (Procedural Vector)</option>
+              </select>
+            </div>
+            <div>
+              <label style="font-size: 12px; font-weight: 600; color: var(--text-muted); display: block; margin-bottom: 6px;">VISUAL STYLE</label>
+              <select id="guide-opt-style" class="select" style="width: 100%;">
+                <option value="neon" selected>High-Contrast Neon (Tech/Viral)</option>
+                <option value="clean">Modern SaaS (Clean/Product)</option>
+                <option value="chalk">Dark Tech (Terminal/Code)</option>
+                <option value="luxury">Editorial Luxury (Gold/Commercial)</option>
+                <option value="retro">80s Synthwave (Retro/Punchy)</option>
+              </select>
+            </div>
+            <div>
+              <label style="font-size: 12px; font-weight: 600; color: var(--text-muted); display: block; margin-bottom: 6px;">ASPECT RATIO</label>
+              <select id="guide-opt-ratio" class="select" style="width: 100%;">
+                <option value="9:16" selected>9:16 Vertical (Shorts/Reels/TikTok)</option>
+                <option value="16:9">16:9 Landscape (YouTube/Web)</option>
+                <option value="1:1">1:1 Square (Feed/LinkedIn)</option>
+              </select>
+            </div>
+            <div>
+              <label style="font-size: 12px; font-weight: 600; color: var(--text-muted); display: block; margin-bottom: 6px;">TARGET DURATION</label>
+              <select id="guide-opt-duration" class="select" style="width: 100%;">
+                <option value="15">15 seconds (Quick Bite)</option>
+                <option value="30" selected>30 seconds (Standard Explainer)</option>
+                <option value="60">60 seconds (Comprehensive Deep Dive)</option>
+              </select>
+            </div>
+            <div>
+              <label style="font-size: 12px; font-weight: 600; color: var(--text-muted); display: block; margin-bottom: 6px;">VOICEOVER ARTIST</label>
+              <div style="display: flex; gap: 6px;">
+                <select id="guide-opt-voice" class="select" style="flex: 1;">
+                  <option value="en-US-ChristopherNeural" selected>Christopher (US Documentary)</option>
+                  <option value="en-US-GuyNeural">Guy (US Conversational)</option>
+                  <option value="en-US-JennyNeural">Jenny (US Modern Female)</option>
+                  <option value="en-GB-RyanNeural">Ryan (UK Narrative)</option>
+                  <option value="en-US-AriaNeural">Aria (US Confident)</option>
+                </select>
+                <button type="button" class="btn btn-sm btn-outline" id="guide-test-voice-btn">🔊</button>
+              </div>
+            </div>
+            <div>
+              <label style="font-size: 12px; font-weight: 600; color: var(--text-muted); display: block; margin-bottom: 6px;">SOUNDTRACK BEAT</label>
+              <select id="guide-opt-music" class="select" style="width: 100%;">
+                <option value="tension" selected>Sub-bass Tension</option>
+                <option value="cyber">Cyber Arp (16th-note)</option>
+                <option value="lofi">Lo-Fi Pulse</option>
+                <option value="mute">Muted (Narration Only)</option>
+              </select>
+            </div>
+          </div>
+          
+          <!-- Collapsible Advanced Settings -->
+          <details style="margin-top: 14px; background: var(--surface-elevated); padding: 12px; border-radius: var(--radius-sm); border: 1px solid var(--border);">
+            <summary style="font-size: 12px; font-weight: 600; color: var(--accent-soft); cursor: pointer;">Advanced Pipeline Settings</summary>
+            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; margin-top: 10px;">
+              <div>
+                <label style="font-size: 11px; color: var(--text-muted); display: block; margin-bottom: 4px;">Resolution</label>
+                <select id="guide-opt-resolution" class="select" style="width: 100%;">
+                  <option value="720p" selected>720p (Fast Render)</option>
+                  <option value="1080p">1080p (Production Master)</option>
+                </select>
+              </div>
+              <div>
+                <label style="font-size: 11px; color: var(--text-muted); display: block; margin-bottom: 4px;">Frame Rate</label>
+                <select id="guide-opt-fps" class="select" style="width: 100%;">
+                  <option value="30" selected>30 FPS</option>
+                  <option value="60">60 FPS</option>
+                </select>
+              </div>
+              <div>
+                <label style="font-size: 11px; color: var(--text-muted); display: block; margin-bottom: 4px;">Sound Effects</label>
+                <label style="font-size: 12px; display: flex; align-items: center; gap: 6px; margin-top: 8px;">
+                  <input type="checkbox" id="guide-opt-sfx" checked> Include Audio Cues & SFX
+                </label>
+              </div>
+            </div>
+          </details>
+        </div>
+
+        <!-- STEP C: SCRIPT & STORYBOARD REVIEW -->
+        <div id="step-content-storyboard" class="guided-step-panel" style="display: none;">
+          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px;">
+            <div>
+              <h2 style="font-family: var(--font-display); font-size: 20px; font-weight: 700; margin: 0 0 4px 0;">Script & Storyboard Review</h2>
+              <p style="font-size: 13px; color: var(--text-secondary); margin: 0;">Review generated narration, visual metaphors, and scene timing before rendering:</p>
+            </div>
+            <span class="badge badge-accent" id="guide-plan-timing-badge">0s Total</span>
+          </div>
+
+          <!-- Script Overview Card -->
+          <div style="background: var(--surface-elevated); border: 1px solid var(--border); border-radius: var(--radius-md); padding: 14px; margin-bottom: 14px;">
+            <div style="font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: var(--accent-soft); margin-bottom: 4px;">NARRATIVE HOOK</div>
+            <div id="guide-script-hook" style="font-size: 14px; color: var(--text-primary); font-weight: 500; line-height: 1.45; margin-bottom: 10px;"></div>
+            <div style="display: flex; gap: 16px; font-size: 12px; color: var(--text-secondary);">
+              <div><strong style="color: var(--text-primary);">Call to Action:</strong> <span id="guide-script-cta"></span></div>
+            </div>
+          </div>
+
+          <!-- Scenes Breakdown Container -->
+          <div id="guide-scenes-breakdown" style="display: flex; flex-direction: column; gap: 10px;">
+            <!-- Rendered dynamically -->
+          </div>
+        </div>
+
+        <!-- STEP D: GENERATION & REAL PROGRESS -->
+        <div id="step-content-generate" class="guided-step-panel" style="display: none; text-align: center; padding: 20px 0;">
+          <h2 style="font-family: var(--font-display); font-size: 22px; font-weight: 700; margin: 0 0 8px 0;">Rendering Production Video</h2>
+          <p id="guide-progress-msg" style="font-size: 14px; color: var(--accent-soft); margin: 0 0 16px 0;">Submitting production plan to Render worker...</p>
+
+          <div class="progress-bar-container" style="display: block; width: 100%; max-width: 500px; margin: 0 auto 16px auto;">
+            <div class="progress-bar-fill" id="guide-progress-fill" style="width: 5%;"></div>
+          </div>
+
+          <div style="display: flex; justify-content: center; gap: 24px; font-size: 12px; color: var(--text-muted); font-family: var(--font-mono);">
+            <div>Status: <span id="guide-job-status" style="color: var(--text-primary);">Queued</span></div>
+            <div>Progress: <span id="guide-job-pct" style="color: var(--accent-soft); font-weight: 700;">5%</span></div>
+          </div>
+
+          <!-- Stage indicators -->
+          <div style="margin-top: 24px; display: flex; justify-content: center; gap: 8px; flex-wrap: wrap;">
+            <span class="step-pill" id="stage-badge-plan">Planning</span>
+            <span class="step-pill" id="stage-badge-scenes">Scenes</span>
+            <span class="step-pill" id="stage-badge-anim">Animating</span>
+            <span class="step-pill" id="stage-badge-audio">Audio</span>
+            <span class="step-pill" id="stage-badge-qc">Quality Control</span>
+          </div>
+        </div>
+
+        <!-- STEP E: RESULT & VIDEO PLAYBACK -->
+        <div id="step-content-result" class="guided-step-panel" style="display: none;">
+          <div style="text-align: center; margin-bottom: 16px;">
+            <span class="badge badge-success" style="font-size: 12px; margin-bottom: 8px;">✅ RENDER COMPLETE</span>
+            <h2 style="font-family: var(--font-display); font-size: 22px; font-weight: 700; margin: 0 0 4px 0;">Your Video is Ready</h2>
+            <p style="font-size: 13px; color: var(--text-secondary); margin: 0;">Stream below or download production-grade MP4 video.</p>
+          </div>
+
+          <div style="max-width: 360px; margin: 0 auto; background: #000; border-radius: var(--radius-lg); overflow: hidden; border: 1px solid var(--border-strong); box-shadow: var(--shadow-card);">
+            <video id="guide-result-video" controls playsinline style="width: 100%; aspect-ratio: 9/16; display: block;"></video>
+          </div>
+
+          <div style="display: flex; justify-content: center; gap: 12px; margin-top: 16px; flex-wrap: wrap;">
+            <a id="guide-result-download-btn" href="#" download="mimic_video.mp4" class="btn btn-primary" style="text-decoration: none;">
+              ⬇ Download Production MP4
+            </a>
+            <button type="button" class="btn btn-secondary" id="guide-result-open-studio-btn">
+              🛠️ Reopen in Studio Canvas
+            </button>
+            <button type="button" class="btn btn-ghost" id="guide-result-create-another-btn">
+              ✨ Create Another Video
+            </button>
+          </div>
+        </div>
+
+      </div>
+
+      <!-- Modal Footer Controls -->
+      <div class="guided-modal-footer" id="guided-modal-footer">
+        <button type="button" class="btn btn-secondary" id="guide-footer-btn-back" style="visibility: hidden;">
+          ← Back
+        </button>
+        <div style="display: flex; gap: 10px;">
+          <button type="button" class="btn btn-ghost" id="guide-footer-btn-cancel">
+            Cancel
+          </button>
+          <button type="button" class="btn btn-primary" id="guide-footer-btn-next">
+            Next: Configure →
+          </button>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- Mobile Bottom Navigation Bar (< 768px) -->
+  <nav class="mobile-bottom-nav" aria-label="Mobile Navigation">
+    <button type="button" class="header-nav-btn active" data-view="home" id="mob-nav-home">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path><polyline points="9 22 9 12 15 12 15 22"></polyline></svg>
+      <span>Home</span>
+    </button>
+    <button type="button" class="header-nav-btn" data-view="projects" id="mob-nav-projects">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path></svg>
+      <span>Projects</span>
+    </button>
+    <button type="button" class="header-nav-btn" data-view="history" id="mob-nav-history">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
+      <span>History</span>
+    </button>
+    <button type="button" class="header-nav-btn" data-view="studio" id="mob-nav-studio">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="12 2 2 7 12 12 22 7 12 2"></polygon><polyline points="2 17 12 22 22 17"></polyline><polyline points="2 12 12 17 22 12"></polyline></svg>
+      <span>Studio</span>
+    </button>
+  </nav>
+
+  <!-- External JavaScript Modules -->
   <script src="sfx.js"></script>
   <script src="metaphors.js"></script>
   <script src="music.js"></script>
@@ -307,7 +843,11 @@
   <script src="engine.js"></script>
   <script src="director.js"></script>
 
+  <!-- Core Studio & Stage 2 Home Orchestration Scripts -->
   <script>
+    // -------------------------------------------------------------
+    // PRESERVED TECHNICAL STUDIO LOGIC & ALL 48 INTERACTIVE DOM IDS
+    // -------------------------------------------------------------
     const $ = id => document.getElementById(id);
     const ctx = $('cv').getContext('2d');
     let currentStyle = 'neon', proj = null;
@@ -851,6 +1391,904 @@
       }
       $('stat').textContent = 'Applied Visual DNA palette and style tokens to Studio!';
     };
+
+    // -------------------------------------------------------------
+    // STAGE 2: HOME SCREEN & GUIDED CREATION CONTROLLER
+    // -------------------------------------------------------------
+    (function initStage2Experience() {
+      const apiBase = (window.location.origin || '').replace(/\/+$/, '');
+      
+      // State
+      let currentActiveView = 'home';
+      let currentCreationMode = 'quick'; // 'quick' | 'advanced'
+      let attachedRefFile = null;
+      let activeBrief = null;
+      let activeDirections = [];
+      let selectedDirection = null;
+      let currentProjectId = null;
+      let currentPlan = null;
+      let currentJobId = null;
+      let activeJobPollInterval = null;
+
+      // DOM Elements
+      const navButtons = document.querySelectorAll('[data-view]');
+      const views = {
+        home: document.getElementById('view-home'),
+        projects: document.getElementById('view-projects'),
+        history: document.getElementById('view-history'),
+        studio: document.getElementById('view-studio')
+      };
+
+      const globalStatusDot = document.getElementById('global-status-dot');
+      const globalStatusText = document.getElementById('global-status-text');
+      const accountTrigger = document.getElementById('account-menu-trigger');
+      const accountMenu = document.getElementById('account-menu-content');
+      const menuSwitchStudio = document.getElementById('menu-switch-studio');
+      const menuPingBackend = document.getElementById('menu-ping-backend');
+      const studioBackToHome = document.getElementById('studio-back-to-home');
+
+      // Home Prompt Controls
+      const homePromptInput = document.getElementById('home-prompt-input');
+      const homePromptCard = document.getElementById('home-prompt-card');
+      const btnModeQuick = document.getElementById('btn-mode-quick');
+      const btnModeAdvanced = document.getElementById('btn-mode-advanced');
+      const homeAdvancedDrawer = document.getElementById('home-advanced-drawer');
+      const homeRefVideoFile = document.getElementById('home-ref-video-file');
+      const homeRefChipContainer = document.getElementById('home-ref-chip-container');
+      const homeRefFilename = document.getElementById('home-ref-filename');
+      const homeRefRemoveBtn = document.getElementById('home-ref-remove-btn');
+      const homeBtnGenerate = document.getElementById('home-btn-generate');
+      const homeBtnTestVoice = document.getElementById('home-btn-test-voice');
+
+      // Options
+      const homeOptStyle = document.getElementById('home-opt-style');
+      const homeOptRatio = document.getElementById('home-opt-ratio');
+      const homeOptDuration = document.getElementById('home-opt-duration');
+      const homeOptVoice = document.getElementById('home-opt-voice');
+      const homeOptMusic = document.getElementById('home-opt-music');
+
+      // Suggestions
+      const sugCommercial = document.getElementById('sug-card-commercial');
+      const sugMotion = document.getElementById('sug-card-motion');
+      const sugAnimation = document.getElementById('sug-card-animation');
+      const sugReconstruct = document.getElementById('sug-card-reconstruct');
+
+      // Guided Modal Elements
+      const guidedModal = document.getElementById('guided-modal');
+      const guidedCloseBtn = document.getElementById('guided-modal-close');
+      const stepPills = [
+        document.getElementById('pill-step-1'),
+        document.getElementById('pill-step-2'),
+        document.getElementById('pill-step-3'),
+        document.getElementById('pill-step-4'),
+        document.getElementById('pill-step-5')
+      ];
+      const stepPanels = {
+        1: document.getElementById('step-content-direction'),
+        2: document.getElementById('step-content-configure'),
+        3: document.getElementById('step-content-storyboard'),
+        4: document.getElementById('step-content-generate'),
+        5: document.getElementById('step-content-result')
+      };
+
+      const directionsContainer = document.getElementById('directions-container');
+      const guideFooterBtnBack = document.getElementById('guide-footer-btn-back');
+      const guideFooterBtnNext = document.getElementById('guide-footer-btn-next');
+      const guideFooterBtnCancel = document.getElementById('guide-footer-btn-cancel');
+
+      let currentStep = 1;
+
+      // 1. View Navigation Handler
+      function switchView(viewName) {
+        currentActiveView = viewName;
+        Object.keys(views).forEach(key => {
+          if (views[key]) {
+            if (key === viewName) {
+              views[key].classList.add('active');
+            } else {
+              views[key].classList.remove('active');
+            }
+          }
+        });
+
+        navButtons.forEach(btn => {
+          if (btn.getAttribute('data-view') === viewName) {
+            btn.classList.add('active');
+          } else {
+            btn.classList.remove('active');
+          }
+        });
+
+        if (viewName === 'projects') loadProjectsView();
+        if (viewName === 'history') loadHistoryView();
+        if (viewName === 'home') loadRecentCreations();
+      }
+
+      navButtons.forEach(btn => {
+        btn.addEventListener('click', () => {
+          switchView(btn.getAttribute('data-view'));
+        });
+      });
+
+      if (studioBackToHome) {
+        studioBackToHome.addEventListener('click', () => switchView('home'));
+      }
+      if (menuSwitchStudio) {
+        menuSwitchStudio.addEventListener('click', () => {
+          switchView('studio');
+          accountMenu.style.display = 'none';
+        });
+      }
+
+      // Account Dropdown Toggle
+      if (accountTrigger && accountMenu) {
+        accountTrigger.addEventListener('click', (e) => {
+          e.stopPropagation();
+          const isExp = accountMenu.style.display === 'block';
+          accountMenu.style.display = isExp ? 'none' : 'block';
+          accountTrigger.setAttribute('aria-expanded', !isExp);
+        });
+        document.addEventListener('click', () => {
+          accountMenu.style.display = 'none';
+          accountTrigger.setAttribute('aria-expanded', 'false');
+        });
+      }
+
+      // 2. Engine Health Check
+      async function checkGlobalEngineHealth() {
+        try {
+          const res = await fetch(`${apiBase}/health`, { method: 'GET' });
+          if (res.ok) {
+            const data = await res.json();
+            globalStatusDot.className = 'status-dot online';
+            globalStatusText.textContent = `Online (v${data.version || '3.1'})`;
+            return true;
+          } else {
+            throw new Error(`HTTP ${res.status}`);
+          }
+        } catch (err) {
+          globalStatusDot.className = 'status-dot offline';
+          globalStatusText.textContent = 'Engine Offline';
+          return false;
+        }
+      }
+      if (menuPingBackend) {
+        menuPingBackend.addEventListener('click', async () => {
+          globalStatusDot.className = 'status-dot checking';
+          globalStatusText.textContent = 'Checking...';
+          await checkGlobalEngineHealth();
+          accountMenu.style.display = 'none';
+        });
+      }
+      checkGlobalEngineHealth();
+
+      // 3. Mode Switcher (Quick Create vs Advanced)
+      btnModeQuick.addEventListener('click', () => {
+        currentCreationMode = 'quick';
+        btnModeQuick.classList.add('active');
+        btnModeAdvanced.classList.remove('active');
+        homeAdvancedDrawer.style.display = 'none';
+      });
+
+      btnModeAdvanced.addEventListener('click', () => {
+        currentCreationMode = 'advanced';
+        btnModeAdvanced.classList.add('active');
+        btnModeQuick.classList.remove('active');
+        homeAdvancedDrawer.style.display = 'grid';
+      });
+
+      // 4. Voiceover Testing
+      homeBtnTestVoice.addEventListener('click', async () => {
+        const voice = homeOptVoice.value;
+        homeBtnTestVoice.textContent = '⏳';
+        try {
+          const sample = "Welcome to Mimic. Turn your ideas into extraordinary videos.";
+          await playNeuralVoice(sample, voice);
+        } catch (e) {
+          console.warn('Voice preview error:', e);
+        } finally {
+          homeBtnTestVoice.textContent = '🔊';
+        }
+      });
+
+      const guideTestVoiceBtn = document.getElementById('guide-test-voice-btn');
+      if (guideTestVoiceBtn) {
+        guideTestVoiceBtn.addEventListener('click', async () => {
+          const voice = document.getElementById('guide-opt-voice').value;
+          guideTestVoiceBtn.textContent = '⏳';
+          try {
+            const sample = "Welcome to Mimic Studio. Crafting your narrative.";
+            await playNeuralVoice(sample, voice);
+          } catch (e) {
+            console.warn('Voice preview error:', e);
+          } finally {
+            guideTestVoiceBtn.textContent = '🔊';
+          }
+        });
+      }
+
+      // 5. Reference Video Attachment (Visual DNA)
+      homeRefVideoFile.addEventListener('change', (e) => {
+        const file = e.target.files[0];
+        if (file) {
+          attachedRefFile = file;
+          homeRefFilename.textContent = file.name;
+          homeRefChipContainer.style.display = 'inline-flex';
+        }
+      });
+
+      homeRefRemoveBtn.addEventListener('click', () => {
+        attachedRefFile = null;
+        homeRefVideoFile.value = '';
+        homeRefChipContainer.style.display = 'none';
+      });
+
+      // 6. Creative Suggestions Click Handlers
+      sugCommercial.addEventListener('click', () => {
+        homePromptInput.value = "A sleek titanium smartwatch rotates in space, exploding into micro-components showing the battery, neural processor, and biometric sensors. Premium luxury lighting with sapphire glass reflections.";
+        homeOptStyle.value = 'luxury';
+        homeOptRatio.value = '9:16';
+        homeOptDuration.value = '30';
+        homePromptInput.focus();
+      });
+
+      sugMotion.addEventListener('click', () => {
+        homePromptInput.value = "A network port is like a front door to your server. When you leave port 80 open without a firewall, automated scanners breach your defenses in seconds. Now lock it down.";
+        homeOptStyle.value = 'neon';
+        homeOptRatio.value = '9:16';
+        homeOptDuration.value = '30';
+        homePromptInput.focus();
+      });
+
+      sugAnimation.addEventListener('click', () => {
+        homePromptInput.value = "The journey of an ambitious founder: Overwhelmed by manual spreadsheets until discovering an automated video engine that scales production tenfold.";
+        homeOptStyle.value = 'clean';
+        homeOptRatio.value = '9:16';
+        homeOptDuration.value = '30';
+        homePromptInput.focus();
+      });
+
+      sugReconstruct.addEventListener('click', () => {
+        homePromptInput.value = "Reconstruct the visual rhythm, pacing, and color palette of this reference video into an original motion piece.";
+        homeRefVideoFile.click();
+      });
+
+      // 7. Keyboard Accessibility (Cmd+Enter or Ctrl+Enter)
+      homePromptInput.addEventListener('keydown', (e) => {
+        if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') {
+          e.preventDefault();
+          homeBtnGenerate.click();
+        }
+      });
+
+      // 8. Generate Button Click & Modal Initiation
+      homeBtnGenerate.addEventListener('click', async () => {
+        const promptText = homePromptInput.value.trim();
+        if (!promptText && !attachedRefFile) {
+          alert('Please describe your video idea or attach a reference video.');
+          homePromptInput.focus();
+          return;
+        }
+
+        openGuidedModal();
+        await startGuidedCreationFlow(promptText);
+      });
+
+      function openGuidedModal() {
+        guidedModal.classList.add('open');
+        goToStep(1);
+      }
+
+      function closeGuidedModal() {
+        guidedModal.classList.remove('open');
+        if (activeJobPollInterval) {
+          clearInterval(activeJobPollInterval);
+          activeJobPollInterval = null;
+        }
+      }
+
+      guidedCloseBtn.addEventListener('click', closeGuidedModal);
+      guideFooterBtnCancel.addEventListener('click', closeGuidedModal);
+
+      function goToStep(stepNum) {
+        currentStep = stepNum;
+        Object.keys(stepPanels).forEach(k => {
+          if (stepPanels[k]) {
+            stepPanels[k].style.display = parseInt(k) === stepNum ? 'block' : 'none';
+          }
+        });
+
+        stepPills.forEach((pill, idx) => {
+          const pStep = idx + 1;
+          pill.className = 'step-pill';
+          if (pStep === stepNum) {
+            pill.classList.add('active');
+          } else if (pStep < stepNum) {
+            pill.classList.add('completed');
+          }
+        });
+
+        // Footer buttons state
+        if (stepNum === 1) {
+          guideFooterBtnBack.style.visibility = 'hidden';
+          guideFooterBtnNext.style.display = 'inline-flex';
+          guideFooterBtnNext.textContent = 'Next: Configure →';
+        } else if (stepNum === 2) {
+          guideFooterBtnBack.style.visibility = 'visible';
+          guideFooterBtnNext.style.display = 'inline-flex';
+          guideFooterBtnNext.textContent = 'Generate Storyboard →';
+        } else if (stepNum === 3) {
+          guideFooterBtnBack.style.visibility = 'visible';
+          guideFooterBtnNext.style.display = 'inline-flex';
+          guideFooterBtnNext.textContent = '🚀 Approve & Render Video';
+        } else if (stepNum === 4) {
+          guideFooterBtnBack.style.visibility = 'hidden';
+          guideFooterBtnNext.style.display = 'none';
+        } else if (stepNum === 5) {
+          guideFooterBtnBack.style.visibility = 'hidden';
+          guideFooterBtnNext.style.display = 'none';
+        }
+      }
+
+      guideFooterBtnBack.addEventListener('click', () => {
+        if (currentStep > 1) goToStep(currentStep - 1);
+      });
+
+      guideFooterBtnNext.addEventListener('click', async () => {
+        if (currentStep === 1) {
+          // Direction selected -> go to configure
+          goToStep(2);
+        } else if (currentStep === 2) {
+          // Configure done -> compile production plan
+          guideFooterBtnNext.disabled = true;
+          guideFooterBtnNext.textContent = 'Compiling Plan...';
+          try {
+            await compileAndShowStoryboard();
+            goToStep(3);
+          } catch (err) {
+            alert('Error generating storyboard plan: ' + err.message);
+          } finally {
+            guideFooterBtnNext.disabled = false;
+          }
+        } else if (currentStep === 3) {
+          // Storyboard approved -> Submit Job & Render
+          goToStep(4);
+          await submitJobAndPoll();
+        }
+      });
+
+      // -------------------------------------------------------------
+      // GUIDED FLOW BACKEND PIPELINE
+      // -------------------------------------------------------------
+
+      async function startGuidedCreationFlow(promptText) {
+        directionsContainer.innerHTML = `
+          <div style="text-align: center; padding: 30px; color: var(--text-muted);">
+            <div class="spinner" style="margin: 0 auto 12px auto;"></div>
+            <div>Consulting Creative Director for innovative directions...</div>
+          </div>
+        `;
+
+        // Create Project first
+        const projName = promptText.slice(0, 40) || 'Mimic Production';
+        const ratio = currentCreationMode === 'advanced' ? homeOptRatio.value : '9:16';
+        
+        try {
+          const pRes = await fetch(`${apiBase}/api/projects`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              name: projName,
+              topic: promptText.slice(0, 100),
+              production_mode: attachedRefFile ? 'reference_reconstruction' : 'prompt_to_video',
+              aspect_ratio: ratio
+            })
+          });
+
+          if (pRes.ok) {
+            const pData = await pRes.json();
+            currentProjectId = pData.project_id;
+          }
+        } catch (e) {
+          console.warn('Could not persist project prior to directions:', e);
+        }
+
+        // Prepare Creative Brief
+        activeBrief = {
+          topic: promptText.slice(0, 100) || 'Commercial Concept',
+          prompt: promptText,
+          production_mode: attachedRefFile ? 'reference_reconstruction' : 'prompt_to_video',
+          target_duration_seconds: parseInt(homeOptDuration.value || '30'),
+          aspect_ratio: ratio
+        };
+
+        // Fetch Creative Directions
+        try {
+          const directionsUrl = currentProjectId
+            ? `${apiBase}/api/projects/${currentProjectId}/creative/directions`
+            : `${apiBase}/api/creative/directions`;
+
+          const dirRes = await fetch(directionsUrl, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(activeBrief)
+          });
+
+          if (!dirRes.ok) throw new Error(`Status ${dirRes.status}`);
+          const data = await dirRes.json();
+          activeDirections = data.directions || [];
+          renderCreativeDirections(activeDirections);
+
+          if (currentCreationMode === 'quick' && activeDirections.length > 0) {
+            // Select first by default
+            selectedDirection = activeDirections[0];
+          }
+        } catch (err) {
+          console.warn('Backend creative directions fallback:', err);
+          // Fallback gracefully without fabricating AI
+          directionsContainer.innerHTML = `
+            <div style="background: var(--surface-elevated); border: 1px solid var(--border); border-radius: var(--radius-md); padding: 16px;">
+              <div style="font-weight: 700; color: var(--accent-soft); font-family: var(--font-display);">Standard Production Direction</div>
+              <div style="font-size: 13px; color: var(--text-secondary); margin-top: 4px;">Dynamic narrative pacing with matched visual metaphors for: "<strong>${escapeHtml(promptText)}</strong>".</div>
+              <div style="margin-top: 10px; font-size: 12px; color: var(--text-muted);">Standard renderer pipeline ready.</div>
+            </div>
+          `;
+          selectedDirection = null;
+        }
+      }
+
+      function renderCreativeDirections(directions) {
+        directionsContainer.innerHTML = '';
+        if (!directions || directions.length === 0) {
+          directionsContainer.innerHTML = '<div style="color: var(--text-muted);">No distinct directions returned. Using default narrative structure.</div>';
+          return;
+        }
+
+        directions.forEach((dir, idx) => {
+          const card = document.createElement('div');
+          card.className = `direction-card-option ${idx === 0 ? 'selected' : ''}`;
+          if (idx === 0) selectedDirection = dir;
+
+          card.innerHTML = `
+            <div class="direction-card-title">${escapeHtml(dir.title || 'Direction ' + (idx + 1))}</div>
+            <div class="direction-card-concept">${escapeHtml(dir.concept || '')}</div>
+            <div class="direction-card-meta">
+              <span class="tag">🎯 Archetype: ${escapeHtml(dir.archetype || 'Explainer')}</span>
+              <span class="tag">⚡ Tone: ${escapeHtml(dir.tone || 'Authoritative')}</span>
+              <span class="tag">👁️ Visual: ${escapeHtml(dir.main_visual_approach || 'Vector')}</span>
+            </div>
+          `;
+
+          card.addEventListener('click', () => {
+            document.querySelectorAll('.direction-card-option').forEach(c => c.classList.remove('selected'));
+            card.classList.add('selected');
+            selectedDirection = dir;
+          });
+
+          directionsContainer.appendChild(card);
+        });
+      }
+
+      // Step C: Compile Plan and Display Script & Storyboard
+      async function compileAndShowStoryboard() {
+        const engineType = document.getElementById('guide-opt-engine').value;
+        const style = document.getElementById('guide-opt-style').value;
+        const ratio = document.getElementById('guide-opt-ratio').value;
+        const duration = parseInt(document.getElementById('guide-opt-duration').value || '30');
+        const voice = document.getElementById('guide-opt-voice').value;
+        const music = document.getElementById('guide-opt-music').value;
+
+        activeBrief.aspect_ratio = ratio;
+        activeBrief.target_duration_seconds = duration;
+
+        const planUrl = currentProjectId
+          ? `${apiBase}/api/projects/${currentProjectId}/creative/plan`
+          : `${apiBase}/api/creative/plan`;
+
+        const payload = {
+          brief: activeBrief,
+          direction: selectedDirection || undefined
+        };
+
+        const planRes = await fetch(planUrl, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+
+        if (!planRes.ok) throw new Error(`Plan creation failed (${planRes.status})`);
+        currentPlan = await planRes.json();
+
+        // Render script overview
+        const script = currentPlan.script || {};
+        document.getElementById('guide-script-hook').textContent = script.hook || 'High-retention intro narrative';
+        document.getElementById('guide-script-cta').textContent = script.cta || 'Follow for Part 2';
+        document.getElementById('guide-plan-timing-badge').textContent = `${Number(currentPlan.actual_duration_seconds || duration).toFixed(1)}s · ${currentPlan.storyboard ? currentPlan.storyboard.length : 0} Scenes`;
+
+        // Render storyboard scenes
+        const scenesContainer = document.getElementById('guide-scenes-breakdown');
+        scenesContainer.innerHTML = '';
+
+        const scenes = currentPlan.storyboard || [];
+        scenes.forEach((sc, idx) => {
+          const sceneCard = document.createElement('div');
+          sceneCard.style.cssText = 'background: var(--surface-elevated); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 12px; display: flex; flex-direction: column; gap: 8px;';
+          
+          sceneCard.innerHTML = `
+            <div style="display: flex; justify-content: space-between; align-items: center;">
+              <span style="font-family: var(--font-display); font-size: 13px; font-weight: 700; color: var(--accent-soft);">
+                Scene ${String(idx + 1).padStart(2, '0')} · ${Number(sc.duration || 5).toFixed(1)}s
+              </span>
+              <div style="display: flex; gap: 6px;">
+                <button type="button" class="btn btn-sm btn-ghost btn-regen-scene" data-scene-id="${sc.scene_id}" title="Regenerate this specific scene">
+                  🔄 Regenerate
+                </button>
+              </div>
+            </div>
+            <div>
+              <label style="font-size: 11px; color: var(--text-muted); display: block; margin-bottom: 2px;">Scene Title</label>
+              <input type="text" class="input scene-edit-title" value="${escapeHtml(sc.title || '')}" style="width: 100%; font-size: 13px;">
+            </div>
+            <div>
+              <label style="font-size: 11px; color: var(--text-muted); display: block; margin-bottom: 2px;">Voiceover Narration</label>
+              <textarea class="textarea scene-edit-narration" rows="2" style="width: 100%; font-size: 12px;">${escapeHtml(sc.narration || '')}</textarea>
+            </div>
+            <div style="display: flex; gap: 8px; font-size: 11px; color: var(--text-muted);">
+              <span>Metaphor: <strong style="color: var(--text-secondary);">${escapeHtml(sc.metaphor || 'abstract')}</strong></span>
+            </div>
+          `;
+
+          // Edit bindings
+          const titleInput = sceneCard.querySelector('.scene-edit-title');
+          const narrInput = sceneCard.querySelector('.scene-edit-narration');
+          titleInput.addEventListener('change', (e) => {
+            sc.title = e.target.value;
+          });
+          narrInput.addEventListener('change', (e) => {
+            sc.narration = e.target.value;
+          });
+
+          // Regenerate Scene handler (Real API call!)
+          const regenBtn = sceneCard.querySelector('.btn-regen-scene');
+          regenBtn.addEventListener('click', async () => {
+            if (!currentProjectId || !sc.scene_id) return;
+            regenBtn.textContent = '⏳ Regenerating...';
+            regenBtn.disabled = true;
+            try {
+              const regenRes = await fetch(`${apiBase}/api/projects/${currentProjectId}/creative/plan/scenes/${sc.scene_id}/regenerate`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ instructions: 'Make visual metaphor and hook more punchy' })
+              });
+              if (regenRes.ok) {
+                const updatedScene = await regenRes.json();
+                sc.title = updatedScene.title;
+                sc.narration = updatedScene.narration;
+                sc.metaphor = updatedScene.metaphor;
+                titleInput.value = updatedScene.title;
+                narrInput.value = updatedScene.narration;
+                regenBtn.textContent = '✅ Updated';
+                setTimeout(() => { regenBtn.textContent = '🔄 Regenerate'; regenBtn.disabled = false; }, 2000);
+              } else {
+                throw new Error('Regeneration call failed');
+              }
+            } catch (err) {
+              regenBtn.textContent = '❌ Failed';
+              setTimeout(() => { regenBtn.textContent = '🔄 Regenerate'; regenBtn.disabled = false; }, 2000);
+            }
+          });
+
+          scenesContainer.appendChild(sceneCard);
+        });
+      }
+
+      // Step D: Submit Job and Poll Real Backend Progress
+      async function submitJobAndPoll() {
+        const progressFill = document.getElementById('guide-progress-fill');
+        const progressMsg = document.getElementById('guide-progress-msg');
+        const jobStatusText = document.getElementById('guide-job-status');
+        const jobPctText = document.getElementById('guide-job-pct');
+
+        progressFill.style.width = '5%';
+        progressFill.style.background = 'linear-gradient(90deg, var(--accent) 0%, var(--accent-hover) 100%)';
+        progressMsg.textContent = 'Enqueuing production render job...';
+        jobStatusText.textContent = 'Queued';
+        jobPctText.textContent = '5%';
+
+        try {
+          const jobPayload = {
+            project_id: currentProjectId || undefined,
+            job_type: 'video_render',
+            use_saved_plan: !!(currentPlan && currentPlan.plan_id),
+            plan_id: currentPlan ? currentPlan.plan_id : undefined,
+            topic: activeBrief ? activeBrief.topic : 'Production Video'
+          };
+
+          const res = await fetch(`${apiBase}/api/jobs`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(jobPayload)
+          });
+
+          if (!res.ok) throw new Error(`Job submission failed (${res.status})`);
+          const jobData = await res.json();
+          currentJobId = jobData.id;
+
+          // Poll job status
+          activeJobPollInterval = setInterval(async () => {
+            try {
+              const pollRes = await fetch(`${apiBase}/api/jobs/${currentJobId}`);
+              if (!pollRes.ok) return;
+              const pollData = await pollRes.json();
+
+              jobStatusText.textContent = pollData.status;
+              const pct = Math.round(pollData.progress || 0);
+              jobPctText.textContent = `${pct}%`;
+              progressFill.style.width = `${Math.max(5, pct)}%`;
+              progressMsg.textContent = pollData.status_message || `Stage: ${pollData.stage || 'Processing'}`;
+
+              // Update stage badges
+              updateStageBadges(pollData.stage || pollData.status);
+
+              if (pollData.status === 'completed') {
+                clearInterval(activeJobPollInterval);
+                activeJobPollInterval = null;
+                showCompletedResult(pollData);
+              } else if (pollData.status === 'failed') {
+                clearInterval(activeJobPollInterval);
+                activeJobPollInterval = null;
+                progressMsg.textContent = 'Render failed: ' + (pollData.error_message || 'Internal rendering error');
+                progressFill.style.background = 'var(--error)';
+                alert('Job failed: ' + (pollData.error_message || 'Render error'));
+              }
+            } catch (pollErr) {
+              console.warn('Poll error:', pollErr);
+            }
+          }, 1200);
+
+        } catch (err) {
+          progressMsg.textContent = 'Error: ' + err.message;
+          progressFill.style.background = 'var(--error)';
+        }
+      }
+
+      function updateStageBadges(stage) {
+        const stages = ['plan', 'scenes', 'anim', 'audio', 'qc'];
+        stages.forEach(s => {
+          const b = document.getElementById(`stage-badge-${s}`);
+          if (b) b.classList.remove('active', 'completed');
+        });
+
+        if (stage === 'queued' || stage === 'planning') {
+          document.getElementById('stage-badge-plan').classList.add('active');
+        } else if (stage === 'scene_generation' || stage === 'storyboard') {
+          document.getElementById('stage-badge-plan').classList.add('completed');
+          document.getElementById('stage-badge-scenes').classList.add('active');
+        } else if (stage === 'rendering' || stage === 'motion_canvas' || stage === 'animating') {
+          document.getElementById('stage-badge-plan').classList.add('completed');
+          document.getElementById('stage-badge-scenes').classList.add('completed');
+          document.getElementById('stage-badge-anim').classList.add('active');
+        } else if (stage === 'audio' || stage === 'tts' || stage === 'audio_processing') {
+          document.getElementById('stage-badge-plan').classList.add('completed');
+          document.getElementById('stage-badge-scenes').classList.add('completed');
+          document.getElementById('stage-badge-anim').classList.add('completed');
+          document.getElementById('stage-badge-audio').classList.add('active');
+        } else if (stage === 'quality_check' || stage === 'completed') {
+          stages.forEach(s => document.getElementById(`stage-badge-${s}`).classList.add('completed'));
+        }
+      }
+
+      // Step E: Completed Video Result
+      function showCompletedResult(jobData) {
+        goToStep(5);
+        const videoPlayer = document.getElementById('guide-result-video');
+        const dlBtn = document.getElementById('guide-result-download-btn');
+        const openStudioBtn = document.getElementById('guide-result-open-studio-btn');
+        const createAnotherBtn = document.getElementById('guide-result-create-another-btn');
+
+        const downloadUrl = `${apiBase}${jobData.download_url}`;
+        videoPlayer.src = downloadUrl;
+        dlBtn.href = downloadUrl;
+        videoPlayer.play().catch(() => {});
+
+        openStudioBtn.onclick = () => {
+          closeGuidedModal();
+          switchView('studio');
+          // sync topic to studio prompt
+          if ($('pr') && activeBrief) $('pr').value = activeBrief.prompt || activeBrief.topic;
+        };
+
+        createAnotherBtn.onclick = () => {
+          closeGuidedModal();
+          homePromptInput.value = '';
+          homeRefRemoveBtn.click();
+          loadRecentCreations();
+        };
+      }
+
+      // 9. Recent Creations & Projects List Loading
+      async function loadRecentCreations() {
+        const container = document.getElementById('home-creations-container');
+        try {
+          const res = await fetch(`${apiBase}/api/projects`);
+          if (!res.ok) throw new Error('Fetch failed');
+          const projects = await res.json();
+
+          if (!projects || projects.length === 0) {
+            container.innerHTML = `
+              <div class="empty-state" id="home-creations-empty" style="padding: 32px 16px; border: 1px dashed var(--border); border-radius: var(--radius-lg); text-align: center;">
+                <div class="empty-state-icon" style="font-size: 28px; margin-bottom: 8px;">🎬</div>
+                <div class="empty-state-title" style="font-family: var(--font-display); font-size: 15px; font-weight: 600; color: var(--text-primary);">Your creations will appear here.</div>
+                <div class="empty-state-desc" style="font-size: 13px; color: var(--text-muted); margin-top: 4px;">Describe an idea above or pick a suggestion to start creating.</div>
+              </div>
+            `;
+            return;
+          }
+
+          container.innerHTML = '<div class="creations-grid" id="home-creations-grid"></div>';
+          const grid = document.getElementById('home-creations-grid');
+
+          projects.slice(0, 6).forEach(p => {
+            const card = document.createElement('div');
+            card.className = 'project-card-item';
+            const dateStr = p.creation_date ? new Date(p.creation_date).toLocaleDateString() : 'Recent';
+            
+            card.innerHTML = `
+              <div class="project-card-title">${escapeHtml(p.name || 'Untitled Video')}</div>
+              <div class="project-card-meta">
+                <span class="badge badge-accent">${escapeHtml(p.production_mode || 'prompt_to_video')}</span>
+                <span>📐 ${escapeHtml(p.aspect_ratio || '9:16')}</span>
+                <span>📅 ${dateStr}</span>
+              </div>
+              <div style="display: flex; gap: 8px; margin-top: 4px;">
+                <button type="button" class="btn btn-sm btn-outline open-proj-studio-btn" style="flex: 1;">Open in Studio</button>
+              </div>
+            `;
+
+            card.querySelector('.open-proj-studio-btn').addEventListener('click', () => {
+              switchView('studio');
+              if ($('pr')) $('pr').value = p.topic || p.name;
+              $('g').click();
+            });
+
+            grid.appendChild(card);
+          });
+
+        } catch (err) {
+          console.warn('Could not load recent creations:', err);
+        }
+      }
+
+      async function loadProjectsView() {
+        const container = document.getElementById('projects-list-container');
+        const badge = document.getElementById('projects-count-badge');
+        container.innerHTML = '<div style="padding: 20px; color: var(--text-muted); text-align: center;">Loading saved projects...</div>';
+
+        try {
+          const res = await fetch(`${apiBase}/api/projects`);
+          if (!res.ok) throw new Error('Fetch failed');
+          const projects = await res.json();
+
+          badge.textContent = `${projects.length} Project${projects.length === 1 ? '' : 's'}`;
+
+          if (projects.length === 0) {
+            container.innerHTML = `
+              <div class="empty-state" style="padding: 40px; border: 1px dashed var(--border); border-radius: var(--radius-lg); text-align: center;">
+                <div class="empty-state-title" style="font-family: var(--font-display); font-size: 16px; font-weight: 600;">No projects saved yet</div>
+                <div class="empty-state-desc" style="font-size: 13px; color: var(--text-muted); margin-top: 6px;">Start from the Home screen by generating a video.</div>
+              </div>
+            `;
+            return;
+          }
+
+          container.innerHTML = '<div class="creations-grid" id="full-projects-grid"></div>';
+          const grid = document.getElementById('full-projects-grid');
+
+          projects.forEach(p => {
+            const card = document.createElement('div');
+            card.className = 'project-card-item';
+            const dateStr = p.creation_date ? new Date(p.creation_date).toLocaleString() : 'Recent';
+            
+            card.innerHTML = `
+              <div style="display: flex; justify-content: space-between; align-items: center;">
+                <div class="project-card-title">${escapeHtml(p.name || 'Untitled')}</div>
+                <span class="badge badge-info">${escapeHtml(p.status || 'draft')}</span>
+              </div>
+              <div class="project-card-meta">
+                <span>Mode: ${escapeHtml(p.production_mode || 'prompt_to_video')}</span>
+                <span>Ratio: ${escapeHtml(p.aspect_ratio || '9:16')}</span>
+                <span>Resolution: ${escapeHtml(p.resolution || '720p')}</span>
+              </div>
+              <div style="font-size: 11px; color: var(--text-muted);">Created: ${dateStr}</div>
+              <div style="display: flex; gap: 8px; margin-top: 6px;">
+                <button type="button" class="btn btn-sm btn-primary open-proj-btn" style="flex: 1;">Open in Studio</button>
+              </div>
+            `;
+
+            card.querySelector('.open-proj-btn').addEventListener('click', () => {
+              switchView('studio');
+              if ($('pr')) $('pr').value = p.topic || p.name;
+              $('g').click();
+            });
+
+            grid.appendChild(card);
+          });
+
+        } catch (e) {
+          container.innerHTML = '<div style="color: var(--error);">Failed to load projects.</div>';
+        }
+      }
+
+      async function loadHistoryView() {
+        const container = document.getElementById('history-list-container');
+        const badge = document.getElementById('history-count-badge');
+        container.innerHTML = '<div style="padding: 20px; color: var(--text-muted); text-align: center;">Loading render history...</div>';
+
+        try {
+          const res = await fetch(`${apiBase}/api/jobs`);
+          if (!res.ok) throw new Error('Fetch failed');
+          const jobs = await res.json();
+
+          badge.textContent = `${jobs.length} Job${jobs.length === 1 ? '' : 's'}`;
+
+          if (jobs.length === 0) {
+            container.innerHTML = `
+              <div class="empty-state" style="padding: 40px; border: 1px dashed var(--border); border-radius: var(--radius-lg); text-align: center;">
+                <div class="empty-state-title" style="font-family: var(--font-display); font-size: 16px; font-weight: 600;">No render jobs found</div>
+                <div class="empty-state-desc" style="font-size: 13px; color: var(--text-muted); margin-top: 6px;">Completed production video renders will be archived here.</div>
+              </div>
+            `;
+            return;
+          }
+
+          container.innerHTML = '<div class="creations-grid" id="full-history-grid"></div>';
+          const grid = document.getElementById('full-history-grid');
+
+          jobs.forEach(j => {
+            const card = document.createElement('div');
+            card.className = 'project-card-item';
+            const dateStr = j.created_at ? new Date(j.created_at).toLocaleString() : 'Recent';
+            const isCompleted = j.status === 'completed';
+            
+            card.innerHTML = `
+              <div style="display: flex; justify-content: space-between; align-items: center;">
+                <div class="project-card-title">${escapeHtml(j.topic || 'Video Render')}</div>
+                <span class="badge ${isCompleted ? 'badge-success' : (j.status === 'failed' ? 'badge-error' : 'badge-warning')}">${escapeHtml(j.status)}</span>
+              </div>
+              <div class="project-card-meta">
+                <span>Progress: ${Math.round(j.progress || 0)}%</span>
+                ${j.file_size_mb ? `<span>Size: ${j.file_size_mb} MB</span>` : ''}
+              </div>
+              <div style="font-size: 11px; color: var(--text-muted);">Timestamp: ${dateStr}</div>
+              ${isCompleted && j.download_url ? `
+                <div style="margin-top: 6px;">
+                  <a href="${apiBase}${j.download_url}" download class="btn btn-sm btn-primary" style="display: block; text-align: center; text-decoration: none;">
+                    ⬇ Download MP4
+                  </a>
+                </div>
+              ` : ''}
+            `;
+
+            grid.appendChild(card);
+          });
+
+        } catch (e) {
+          container.innerHTML = '<div style="color: var(--error);">Failed to load history.</div>';
+        }
+      }
+
+      const refreshBtn = document.getElementById('refresh-creations-btn');
+      if (refreshBtn) refreshBtn.addEventListener('click', loadRecentCreations);
+
+      function escapeHtml(str) {
+        return String(str ?? '').replace(/[&<>"']/g, ch => ({
+          '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+        }[ch]));
+      }
+
+      // Initial load
+      loadRecentCreations();
+    })();
   </script>
 </body>
 </html>
