@@ -26,6 +26,8 @@ class SceneObject(BaseModel):
     order: int = 0  # z-index within layer
     start_time: float = 0.0  # seconds offset from scene start
     duration: Optional[float] = None  # visibility duration (None = remainder of scene)
+    end_time: Optional[float] = None  # explicit end timestamp (None = remainder of scene)
+    ignore_camera: bool = False  # if True, remains fixed and ignores camera movement
     entry_animation: Optional[str] = "fade_in"  # spring_in, fade_in, zoom_in, slide_up, slide_down, slide_left, slide_right, none
     exit_animation: Optional[str] = "none"  # fade_out, zoom_out, slide_down, none
     animation_duration: float = 0.4
@@ -33,6 +35,8 @@ class SceneObject(BaseModel):
     stroke_color_hex: Optional[str] = None
     stroke_width: float = 1.0
     group_id: Optional[str] = None
+    animations: Optional[Dict[str, Any]] = None
+    animation_tracks: Optional[Dict[str, Any]] = None
     properties: Dict[str, Any] = Field(default_factory=dict)
 
 
@@ -61,7 +65,11 @@ class SceneTypography(BaseModel):
     max_width: Optional[float] = None
     highlight_words: List[str] = Field(default_factory=list)
     start_time: float = 0.0
+    duration: Optional[float] = None
     end_time: Optional[float] = None
+    ignore_camera: bool = False
+    animations: Optional[Dict[str, Any]] = None
+    animation_tracks: Optional[Dict[str, Any]] = None
 
 
 class SceneCamera(BaseModel):

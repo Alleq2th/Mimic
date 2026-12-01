@@ -1,5 +1,5 @@
 /**
- * Master Scene Renderer (Task 04.2).
+ * Master Scene Renderer (Task 04.2 / 04.2.1).
  * Advanced 2.5D compositor with multi-object scene composition,
  * complete typography execution, independent timing, layering, and parallax.
  */
@@ -20,6 +20,7 @@ const { renderTypographyLayer, renderBadge, renderKineticHeadline, renderSubtitl
 const { applySceneTransitionIn, applySceneTransitionOut } = require('./transitions');
 const { Camera2D } = require('./camera');
 const { clamp, easeOutBack, easeOutCubic, easeInCubic, lerp } = require('./easing');
+const { evaluateAnimationTracks } = require('./animation_tracks');
 
 function renderSceneFrame(ctx, width, height, scene, sceneTime, sceneDuration, sceneIndex, totalScenes, globalTime) {
   const accentColor = (scene.lighting && scene.lighting.key_light) || '#FFB800';
@@ -102,24 +103,39 @@ function renderSceneFrame(ctx, width, height, scene, sceneTime, sceneDuration, s
     layer.typography.sort((a, b) => (a.order || 0) - (b.order || 0));
   });
 
-  // 5. Render Layers in strict Z-order (Background -> Middleground -> Foreground -> Overlay)
+  // 5. Render Layers in strict Z-order with individual per-object and per-typography depth transforms
   layers.forEach((layer) => {
-    const layerDepth = layer.defaultDepth;
-
-    ctx.save();
-    camera.applyTransform(ctx, width, height, progress, layerDepth);
+    const defaultLayerDepth = layer.defaultDepth;
 
     // Render Layer Visual Objects
     layer.objects.forEach((obj) => {
+      let objDepth = defaultLayerDepth;
+      if (layer.name === 'overlay' || obj.layer === 'overlay' || obj.ignore_camera === true) {
+        objDepth = 0.0;
+      } else if (obj.depth !== undefined && obj.depth !== null) {
+        objDepth = Number(obj.depth);
+      }
+
+      ctx.save();
+      camera.applyTransform(ctx, width, height, progress, objDepth);
       renderVisualObject(ctx, obj, sceneTime, sceneDuration, width, height, accentColor);
+      ctx.restore();
     });
 
     // Render Layer Typography
     layer.typography.forEach((typo) => {
-      renderTypographyLayer(ctx, typo, sceneTime, sceneDuration, width, height, accentColor);
-    });
+      let typoDepth = defaultLayerDepth;
+      if (layer.name === 'overlay' || typo.layer === 'overlay' || typo.ignore_camera === true) {
+        typoDepth = 0.0;
+      } else if (typo.depth !== undefined && typo.depth !== null) {
+        typoDepth = Number(typo.depth);
+      }
 
-    ctx.restore();
+      ctx.save();
+      camera.applyTransform(ctx, width, height, progress, typoDepth);
+      renderTypographyLayer(ctx, typo, sceneTime, sceneDuration, width, height, accentColor);
+      ctx.restore();
+    });
   });
 
   // 6. Fixed HUD & Dock Progress Bar (Overlay - Fixed Camera)
@@ -129,19 +145,24 @@ function renderSceneFrame(ctx, width, height, scene, sceneTime, sceneDuration, s
 }
 
 /**
- * Renders an individual visual object with its independent timing, easing, and transforms.
+ * Renders an individual visual object with its independent timing, easing, tracks, and transforms.
  */
 function renderVisualObject(ctx, obj, sceneTime, sceneDuration, width, height, accentColor) {
   const startTime = Math.max(0, obj.start_time || 0);
   if (sceneTime < startTime) return; // Not yet visible
 
-  if (obj.duration !== null && obj.duration !== undefined) {
-    if (sceneTime > startTime + obj.duration) return; // Exited
-  }
+  const endTime = obj.end_time !== null && obj.end_time !== undefined
+    ? Number(obj.end_time)
+    : (obj.duration !== null && obj.duration !== undefined ? startTime + Number(obj.duration) : null);
+
+  if (endTime !== null && sceneTime > endTime) return; // Exited
 
   const localTime = sceneTime - startTime;
   const animDur = Math.max(0.05, obj.animation_duration || 0.4);
   const entryProg = clamp(localTime / animDur, 0, 1);
+
+  // Evaluate independent animation tracks (position, scale, rotation, opacity)
+  const trackState = evaluateAnimationTracks(obj, sceneTime, sceneDuration);
 
   // Calculate entrance animation factor
   const entryType = (obj.entry_animation || 'fade_in').toLowerCase();
@@ -177,6 +198,7 @@ function renderVisualObject(ctx, obj, sceneTime, sceneDuration, width, height, a
       enterAlpha = easeOutCubic(entryProg);
       break;
     case 'fade_in':
+    case 'fade':
     default:
       enterAlpha = easeOutCubic(entryProg);
       break;
@@ -185,33 +207,38 @@ function renderVisualObject(ctx, obj, sceneTime, sceneDuration, width, height, a
       break;
   }
 
-  // Calculate exit animation factor if duration is bounded
+  // Calculate exit animation factor if duration or end_time is bounded
   let exitAlpha = 1.0;
   let exitScale = 1.0;
-  if (obj.duration !== null && obj.duration !== undefined) {
-    const timeUntilExit = (startTime + obj.duration) - sceneTime;
+  let exitOffsetX = 0;
+  let exitOffsetY = 0;
+  if (endTime !== null) {
+    const timeUntilExit = endTime - sceneTime;
     if (timeUntilExit < animDur && timeUntilExit >= 0) {
       const exitProg = 1 - clamp(timeUntilExit / animDur, 0, 1);
-      const exitAnim = (obj.exit_animation || 'fade_out').toLowerCase();
-      if (exitAnim === 'fade_out') {
-        exitAlpha = 1 - exitProg;
+      const exitAnim = (obj.exit_animation || 'none').toLowerCase();
+      if (exitAnim === 'fade_out' || exitAnim === 'fade') {
+        exitAlpha = 1 - easeInCubic(exitProg);
       } else if (exitAnim === 'zoom_out') {
-        exitAlpha = 1 - exitProg;
+        exitAlpha = 1 - easeInCubic(exitProg);
         exitScale = 1 - exitProg * 0.3;
       } else if (exitAnim === 'slide_down') {
-        exitAlpha = 1 - exitProg;
-        enterOffsetY += exitProg * 40;
+        exitAlpha = 1 - easeInCubic(exitProg);
+        exitOffsetY = exitProg * 40;
+      } else if (exitAnim === 'slide_up') {
+        exitAlpha = 1 - easeInCubic(exitProg);
+        exitOffsetY = -exitProg * 40;
       }
     }
   }
 
-  const finalAlpha = clamp((obj.opacity !== undefined ? obj.opacity : 1.0) * enterAlpha * exitAlpha, 0, 1);
+  const finalAlpha = clamp(trackState.opacity * enterAlpha * exitAlpha, 0, 1);
   if (finalAlpha <= 0) return;
 
-  const posX = (obj.position_x !== undefined ? obj.position_x : 0.5) * width + enterOffsetX;
-  const posY = (obj.position_y !== undefined ? obj.position_y : 0.5) * height + enterOffsetY;
-  const scale = (obj.scale !== undefined ? obj.scale : 1.0) * enterScale * exitScale * (width / 720);
-  const rot = (obj.rotation || 0) * (Math.PI / 180);
+  const posX = trackState.x * width + enterOffsetX + exitOffsetX;
+  const posY = trackState.y * height + enterOffsetY + exitOffsetY;
+  const scale = trackState.scale * enterScale * exitScale * (width / 720);
+  const rot = (trackState.rotation || 0) * (Math.PI / 180);
   const objColor = obj.color_hex || accentColor;
 
   ctx.save();
@@ -332,47 +359,54 @@ function renderCardObject(ctx, obj, color, localTime) {
   }
 }
 
-function renderProgressDock(ctx, width, height, activeIdx, total, sceneProgress, accentColor) {
-  if (total <= 1) return;
-  const dockY = height - 42;
-  const totalW = Math.min(width * 0.8, total * 60);
-  const startX = (width - totalW) / 2;
-  const segmentW = totalW / total;
+function renderProgressDock(ctx, width, height, sceneIndex, totalScenes, progress, accentColor) {
+  const dockH = 64;
+  const dockY = height - dockH - 24;
+  const dockW = width * 0.88;
+  const dockX = (width - dockW) / 2;
 
-  ctx.save();
-  // Pill container
+  // Background dock pill
   drawRoundedRect(
     ctx,
-    startX - 12,
-    dockY - 10,
-    totalW + 24,
-    20,
-    10,
-    'rgba(15, 23, 42, 0.75)',
-    'rgba(255, 255, 255, 0.1)',
-    1
+    dockX,
+    dockY,
+    dockW,
+    dockH,
+    dockH / 2,
+    'rgba(15, 23, 42, 0.85)',
+    'rgba(255, 255, 255, 0.08)',
+    1.0
   );
 
-  for (let i = 0; i < total; i++) {
-    const segX = startX + i * segmentW;
-    const isPast = i < activeIdx;
-    const isCurrent = i === activeIdx;
+  const numSegments = Math.max(1, totalScenes);
+  const paddingX = 24;
+  const availableW = dockW - paddingX * 2;
+  const segGap = 8;
+  const segW = (availableW - segGap * (numSegments - 1)) / numSegments;
+  const segH = 6;
+  const segY = dockY + dockH / 2 - segH / 2;
 
-    if (isPast) {
-      drawRoundedRect(ctx, segX + 4, dockY - 2, segmentW - 8, 4, 2, accentColor);
-    } else if (isCurrent) {
-      drawRoundedRect(ctx, segX + 4, dockY - 2, segmentW - 8, 4, 2, 'rgba(255, 255, 255, 0.2)');
-      const fillW = (segmentW - 8) * sceneProgress;
-      drawRoundedRect(ctx, segX + 4, dockY - 2, fillW, 4, 2, accentColor, null, 0, { color: accentColor, blur: 6 });
-    } else {
-      drawRoundedRect(ctx, segX + 4, dockY - 2, segmentW - 8, 4, 2, 'rgba(255, 255, 255, 0.15)');
+  for (let i = 0; i < numSegments; i++) {
+    const segX = dockX + paddingX + i * (segW + segGap);
+
+    // Segment background track
+    drawRoundedRect(ctx, segX, segY, segW, segH, segH / 2, 'rgba(255, 255, 255, 0.12)');
+
+    // Filled progress
+    if (i < sceneIndex) {
+      // Completed stage
+      drawRoundedRect(ctx, segX, segY, segW, segH, segH / 2, accentColor);
+    } else if (i === sceneIndex) {
+      // Active stage
+      const currentFillW = segW * progress;
+      if (currentFillW > 0) {
+        drawRoundedRect(ctx, segX, segY, currentFillW, segH, segH / 2, accentColor);
+      }
     }
   }
-  ctx.restore();
 }
 
 module.exports = {
   renderSceneFrame,
-  renderVisualObject,
-  renderProgressDock
+  renderVisualObject
 };

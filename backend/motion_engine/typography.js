@@ -1,11 +1,13 @@
 /**
- * Kinetic Typography and Multi-Role Text Rendering Engine (Task 04.2).
+ * Kinetic Typography and Multi-Role Text Rendering Engine (Task 04.2 / 04.2.1).
  * Supports headlines, subheadings, supporting text, labels, captions, badges, numerical highlights,
- * word/character kinetic reveals, tracking, alignment, line spacing, and independent entrance/exit animations.
+ * word/character kinetic reveals, tracking, alignment, line spacing, independent animation tracks,
+ * and individual entrance/exit animations.
  */
 
 const { clamp, easeOutCubic, easeOutBack, easeInCubic, lerp } = require('./easing');
 const { drawRoundedRect } = require('./shapes');
+const { evaluateAnimationTracks } = require('./animation_tracks');
 
 function wrapText(ctx, text, maxWidth) {
   if (!text) return [];
@@ -55,38 +57,100 @@ function renderTypographyLayer(ctx, typo, sceneTime, sceneDuration, width, heigh
   const startTime = Math.max(0, typo.start_time || 0);
   if (sceneTime < startTime) return; // Not yet visible
 
-  if (typo.end_time !== null && typo.end_time !== undefined && sceneTime > typo.end_time) {
+  const endTime = typo.end_time !== null && typo.end_time !== undefined
+    ? Number(typo.end_time)
+    : (typo.duration !== null && typo.duration !== undefined ? startTime + Number(typo.duration) : null);
+
+  if (endTime !== null && sceneTime > endTime) {
     return; // Already exited
   }
 
   const localTime = sceneTime - startTime;
-  const animDur = Math.max(0.1, typo.animation_duration || 0.4);
+  const animDur = Math.max(0.08, typo.animation_duration || 0.4);
   const entryProg = clamp(localTime / animDur, 0, 1);
 
-  // Check exit animation
+  // Evaluate independent animation tracks (position, scale, rotation, opacity)
+  const trackState = evaluateAnimationTracks(typo, sceneTime, sceneDuration);
+
+  // Calculate entrance animation
+  let enterAlpha = 1.0;
+  let enterScale = 1.0;
+  let enterOffsetX = 0;
+  let enterOffsetY = 0;
+  const entryAnim = (typo.entry_animation || 'fade_in').toLowerCase();
+
+  switch (entryAnim) {
+    case 'spring_in':
+    case 'spring':
+      enterScale = easeOutBack(entryProg);
+      enterAlpha = clamp(entryProg * 2, 0, 1);
+      break;
+    case 'zoom_in':
+      enterScale = lerp(0.3, 1.0, easeOutCubic(entryProg));
+      enterAlpha = easeOutCubic(entryProg);
+      break;
+    case 'slide_up':
+      enterOffsetY = (1 - easeOutCubic(entryProg)) * 40;
+      enterAlpha = easeOutCubic(entryProg);
+      break;
+    case 'slide_down':
+      enterOffsetY = (1 - easeOutCubic(entryProg)) * -40;
+      enterAlpha = easeOutCubic(entryProg);
+      break;
+    case 'slide_left':
+      enterOffsetX = (1 - easeOutCubic(entryProg)) * 40;
+      enterAlpha = easeOutCubic(entryProg);
+      break;
+    case 'slide_right':
+      enterOffsetX = (1 - easeOutCubic(entryProg)) * -40;
+      enterAlpha = easeOutCubic(entryProg);
+      break;
+    case 'fade_in':
+    case 'fade':
+      enterAlpha = easeOutCubic(entryProg);
+      break;
+    case 'none':
+      enterAlpha = 1.0;
+      break;
+    default:
+      enterAlpha = easeOutCubic(entryProg);
+      break;
+  }
+
+  // Calculate exit animation
   let exitAlpha = 1.0;
   let exitScale = 1.0;
   let exitOffsetY = 0;
-  if (typo.end_time !== null && typo.end_time !== undefined) {
-    const timeUntilExit = typo.end_time - sceneTime;
+  let exitOffsetX = 0;
+  if (endTime !== null) {
+    const timeUntilExit = endTime - sceneTime;
     if (timeUntilExit < animDur && timeUntilExit >= 0) {
       const exitProg = 1 - clamp(timeUntilExit / animDur, 0, 1);
       const exitAnim = (typo.exit_animation || 'fade_out').toLowerCase();
-      if (exitAnim === 'fade_out') {
-        exitAlpha = 1 - exitProg;
+      if (exitAnim === 'fade_out' || exitAnim === 'fade') {
+        exitAlpha = 1 - easeInCubic(exitProg);
       } else if (exitAnim === 'zoom_out') {
-        exitAlpha = 1 - exitProg;
+        exitAlpha = 1 - easeInCubic(exitProg);
         exitScale = 1 - exitProg * 0.3;
       } else if (exitAnim === 'slide_down') {
-        exitAlpha = 1 - exitProg;
-        exitOffsetY = exitProg * 30;
+        exitAlpha = 1 - easeInCubic(exitProg);
+        exitOffsetY = exitProg * 40;
+      } else if (exitAnim === 'slide_up') {
+        exitAlpha = 1 - easeInCubic(exitProg);
+        exitOffsetY = -exitProg * 40;
       }
     }
   }
 
-  // Base positioning
-  const posX = (typo.position_x !== undefined ? typo.position_x : 0.5) * width;
-  const posY = (typo.position_y !== undefined ? typo.position_y : 0.5) * height;
+  const finalAlpha = clamp(trackState.opacity * enterAlpha * exitAlpha, 0, 1);
+  if (finalAlpha <= 0) return;
+
+  // Base positioning & transforms
+  const posX = trackState.x * width + enterOffsetX + exitOffsetX;
+  const posY = trackState.y * height + enterOffsetY + exitOffsetY;
+  const baseScale = trackState.scale * enterScale * exitScale;
+  const rotation = trackState.rotation;
+
   const role = (typo.role || 'supporting').toLowerCase();
   const color = typo.color_hex || '#FFFFFF';
   const weight = typo.weight || 'bold';
@@ -96,11 +160,9 @@ function renderTypographyLayer(ctx, typo, sceneTime, sceneDuration, width, heigh
   const maxWidth = typo.max_width ? typo.max_width * width : width * 0.85;
 
   ctx.save();
-  ctx.translate(posX, posY + exitOffsetY);
-  ctx.rotate(((typo.rotation || 0) * Math.PI) / 180);
-
-  const baseScale = (typo.scale !== undefined ? typo.scale : 1.0) * exitScale;
-  ctx.globalAlpha = clamp((typo.opacity !== undefined ? typo.opacity : 1.0) * exitAlpha, 0, 1);
+  ctx.translate(posX, posY);
+  if (rotation !== 0) ctx.rotate((rotation * Math.PI) / 180);
+  ctx.globalAlpha = finalAlpha;
 
   switch (role) {
     case 'badge':
@@ -122,7 +184,8 @@ function renderTypographyLayer(ctx, typo, sceneTime, sceneDuration, width, heigh
         alignment,
         typo.reveal_type,
         typo.highlight_words || [],
-        tracking
+        tracking,
+        baseScale
       );
       break;
 
@@ -138,7 +201,8 @@ function renderTypographyLayer(ctx, typo, sceneTime, sceneDuration, width, heigh
         weight,
         alignment,
         lineSpacingMult,
-        tracking
+        tracking,
+        baseScale
       );
       break;
 
@@ -154,12 +218,13 @@ function renderTypographyLayer(ctx, typo, sceneTime, sceneDuration, width, heigh
         color,
         typo.font_size || 34,
         weight,
-        alignment
+        alignment,
+        baseScale
       );
       break;
 
     case 'label':
-      renderLabelRole(ctx, typo.text, entryProg, color, typo.font_size || 14, weight, alignment, tracking);
+      renderLabelRole(ctx, typo.text, entryProg, color, typo.font_size || 14, weight, alignment, tracking, baseScale);
       break;
 
     case 'caption':
@@ -171,7 +236,8 @@ function renderTypographyLayer(ctx, typo, sceneTime, sceneDuration, width, heigh
         color === '#FFFFFF' ? '#64748B' : color,
         typo.font_size || 14,
         alignment,
-        lineSpacingMult
+        lineSpacingMult,
+        baseScale
       );
       break;
 
@@ -187,7 +253,8 @@ function renderTypographyLayer(ctx, typo, sceneTime, sceneDuration, width, heigh
         typo.font_size || 18,
         weight,
         alignment,
-        lineSpacingMult
+        lineSpacingMult,
+        baseScale
       );
       break;
   }
@@ -230,8 +297,24 @@ function renderBadgeRole(ctx, text, progress, scale, accentColor, textColor, fon
   ctx.restore();
 }
 
-function renderHeadlineRole(ctx, text, localTime, duration, maxWidth, accentColor, textColor, fontSize, weight, alignment, revealType, highlightWords, tracking) {
+function renderHeadlineRole(
+  ctx,
+  text,
+  localTime,
+  duration,
+  maxWidth,
+  accentColor,
+  textColor,
+  fontSize,
+  weight,
+  alignment,
+  revealType,
+  highlightWords,
+  tracking,
+  scale = 1.0
+) {
   ctx.save();
+  if (scale !== 1.0) ctx.scale(scale, scale);
   ctx.font = `${weight} ${fontSize}px sans-serif`;
   ctx.textBaseline = 'middle';
 
@@ -275,6 +358,49 @@ function renderHeadlineRole(ctx, text, localTime, duration, maxWidth, accentColo
     ctx.scale(sc, sc);
     ctx.globalAlpha = enter;
 
+    lines.forEach((line, lIdx) => {
+      const lineY = startY + lIdx * lineHeight;
+      ctx.fillStyle = textColor;
+      ctx.textAlign = alignment;
+      ctx.shadowColor = 'rgba(0,0,0,0.8)';
+      ctx.shadowBlur = 14;
+      ctx.fillText(line, 0, lineY);
+    });
+  } else if (mode === 'fade') {
+    const enter = easeOutCubic(clamp(localTime * 2.5, 0, 1));
+    ctx.globalAlpha = enter;
+    lines.forEach((line, lIdx) => {
+      const lineY = startY + lIdx * lineHeight;
+      ctx.fillStyle = textColor;
+      ctx.textAlign = alignment;
+      ctx.shadowColor = 'rgba(0,0,0,0.8)';
+      ctx.shadowBlur = 14;
+      ctx.fillText(line, 0, lineY);
+    });
+  } else if (mode === 'spring_in' || mode === 'spring') {
+    const enter = easeOutBack(clamp(localTime * 2.2, 0, 1));
+    ctx.scale(enter, enter);
+    lines.forEach((line, lIdx) => {
+      const lineY = startY + lIdx * lineHeight;
+      ctx.fillStyle = textColor;
+      ctx.textAlign = alignment;
+      ctx.shadowColor = 'rgba(0,0,0,0.8)';
+      ctx.shadowBlur = 14;
+      ctx.fillText(line, 0, lineY);
+    });
+  } else if (mode === 'slide_up') {
+    const enter = easeOutCubic(clamp(localTime * 2.5, 0, 1));
+    const offset = (1 - enter) * 30;
+    ctx.globalAlpha = enter;
+    lines.forEach((line, lIdx) => {
+      const lineY = startY + lIdx * lineHeight + offset;
+      ctx.fillStyle = textColor;
+      ctx.textAlign = alignment;
+      ctx.shadowColor = 'rgba(0,0,0,0.8)';
+      ctx.shadowBlur = 14;
+      ctx.fillText(line, 0, lineY);
+    });
+  } else if (mode === 'none') {
     lines.forEach((line, lIdx) => {
       const lineY = startY + lIdx * lineHeight;
       ctx.fillStyle = textColor;
@@ -327,11 +453,12 @@ function renderHeadlineRole(ctx, text, localTime, duration, maxWidth, accentColo
   ctx.restore();
 }
 
-function renderSubheadingRole(ctx, text, progress, maxWidth, color, fontSize, weight, alignment, lineSpacingMult, tracking) {
+function renderSubheadingRole(ctx, text, progress, maxWidth, color, fontSize, weight, alignment, lineSpacingMult, tracking, scale = 1.0) {
   const enter = easeOutCubic(progress);
   if (enter <= 0) return;
 
   ctx.save();
+  if (scale !== 1.0) ctx.scale(scale, scale);
   ctx.globalAlpha = enter * 0.9;
   ctx.translate(0, (1 - enter) * 12); // subtle slide up
   ctx.font = `${weight} ${fontSize}px sans-serif`;
@@ -349,11 +476,12 @@ function renderSubheadingRole(ctx, text, progress, maxWidth, color, fontSize, we
   ctx.restore();
 }
 
-function renderSupportingRole(ctx, text, progress, maxWidth, color, fontSize, weight, alignment, lineSpacingMult) {
+function renderSupportingRole(ctx, text, progress, maxWidth, color, fontSize, weight, alignment, lineSpacingMult, scale = 1.0) {
   const enter = easeOutCubic(progress);
   if (enter <= 0) return;
 
   ctx.save();
+  if (scale !== 1.0) ctx.scale(scale, scale);
   ctx.globalAlpha = enter;
   ctx.font = `${weight} ${fontSize}px sans-serif`;
   ctx.fillStyle = color;
@@ -370,7 +498,7 @@ function renderSupportingRole(ctx, text, progress, maxWidth, color, fontSize, we
   ctx.restore();
 }
 
-function renderNumericalRole(ctx, text, progress, localTime, accentColor, color, fontSize, weight, alignment) {
+function renderNumericalRole(ctx, text, progress, localTime, accentColor, color, fontSize, weight, alignment, scale = 1.0) {
   const enter = easeOutBack(progress);
   if (enter <= 0) return;
 
@@ -378,7 +506,8 @@ function renderNumericalRole(ctx, text, progress, localTime, accentColor, color,
   const pulse = 1.0 + 0.03 * Math.sin(localTime * 5);
 
   ctx.save();
-  ctx.scale(enter * pulse, enter * pulse);
+  const effScale = enter * pulse * scale;
+  ctx.scale(effScale, effScale);
   ctx.font = `${weight} ${fontSize}px sans-serif`;
   ctx.fillStyle = accentColor || color;
   ctx.textAlign = alignment;
@@ -389,11 +518,12 @@ function renderNumericalRole(ctx, text, progress, localTime, accentColor, color,
   ctx.restore();
 }
 
-function renderLabelRole(ctx, text, progress, color, fontSize, weight, alignment, tracking) {
+function renderLabelRole(ctx, text, progress, color, fontSize, weight, alignment, tracking, scale = 1.0) {
   const enter = easeOutCubic(progress);
   if (enter <= 0) return;
 
   ctx.save();
+  if (scale !== 1.0) ctx.scale(scale, scale);
   ctx.globalAlpha = enter * 0.85;
   ctx.font = `${weight} ${fontSize}px sans-serif`;
   ctx.fillStyle = color;
@@ -403,11 +533,12 @@ function renderLabelRole(ctx, text, progress, color, fontSize, weight, alignment
   ctx.restore();
 }
 
-function renderCaptionRole(ctx, text, progress, maxWidth, color, fontSize, alignment, lineSpacingMult) {
+function renderCaptionRole(ctx, text, progress, maxWidth, color, fontSize, alignment, lineSpacingMult, scale = 1.0) {
   const enter = easeOutCubic(progress);
   if (enter <= 0) return;
 
   ctx.save();
+  if (scale !== 1.0) ctx.scale(scale, scale);
   ctx.globalAlpha = enter * 0.75;
   ctx.font = `normal ${fontSize}px sans-serif`;
   ctx.fillStyle = color;
@@ -445,7 +576,8 @@ function renderKineticHeadline(ctx, text, cx, cy, t, duration, maxWidth = 600, o
     'center',
     options.animationType || 'char_reveal',
     ['zero', 'mimic'],
-    0
+    0,
+    1.0
   );
   ctx.restore();
 }
@@ -453,7 +585,7 @@ function renderKineticHeadline(ctx, text, cx, cy, t, duration, maxWidth = 600, o
 function renderSubtitle(ctx, text, cx, cy, t, maxWidth = 560) {
   ctx.save();
   ctx.translate(cx, cy);
-  renderSubheadingRole(ctx, text, clamp((t - 0.2) * 2.5, 0, 1), maxWidth, '#94A3B8', 20, 'normal', 'center', 1.25, 0);
+  renderSubheadingRole(ctx, text, clamp((t - 0.2) * 2.5, 0, 1), maxWidth, '#94A3B8', 20, 'normal', 'center', 1.25, 0, 1.0);
   ctx.restore();
 }
 

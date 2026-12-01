@@ -42,7 +42,16 @@ SUPPORTED_TRANSITIONS = {
 
 SUPPORTED_ANIMATION_ENTRIES = {
     "spring_in", "spring", "char_reveal", "word_reveal", "scale_tracking",
-    "fade_in", "zoom_in", "slide_up", "slide_down", "slide_left", "slide_right", "none"
+    "fade_in", "zoom_in", "slide_up", "slide_down", "slide_left", "slide_right", "fade", "none"
+}
+
+SUPPORTED_ANIMATION_EXITS = {
+    "fade_out", "fade", "zoom_out", "slide_down", "slide_up", "none"
+}
+
+SUPPORTED_REVEAL_TYPES = {
+    "auto", "none", "word", "char", "word_reveal", "char_reveal",
+    "scale_tracking", "fade", "spring_in", "slide_up"
 }
 
 SUPPORTED_TYPOGRAPHY_ROLES = {
@@ -181,8 +190,13 @@ class PlanToMotionInstructionAdapter:
 
                 obj_entry = (obj.entry_animation or "fade_in").lower()
                 if obj_entry not in SUPPORTED_ANIMATION_ENTRIES:
-                    unsupported.append(f"scene[{index}].objects[{o_idx}] entry_animation '{obj_entry}' defaulted to 'fade_in'")
+                    unsupported.append(f"scene[{index}].objects[{o_idx}] entry_animation '{obj.entry_animation}' defaulted to 'fade_in'")
                     obj_entry = "fade_in"
+
+                obj_exit = (obj.exit_animation or "none").lower()
+                if obj_exit not in SUPPORTED_ANIMATION_EXITS:
+                    unsupported.append(f"scene[{index}].objects[{o_idx}] exit_animation '{obj.exit_animation}' defaulted to 'none'")
+                    obj_exit = "none"
 
                 converted_objects.append({
                     "object_id": obj.object_id,
@@ -199,9 +213,12 @@ class PlanToMotionInstructionAdapter:
                     "order": int(obj.order),
                     "start_time": max(0.0, float(obj.start_time)),
                     "duration": float(obj.duration) if obj.duration is not None else None,
+                    "end_time": float(obj.end_time) if obj.end_time is not None else None,
+                    "ignore_camera": bool(obj.ignore_camera),
                     "entry_animation": obj_entry,
-                    "exit_animation": obj.exit_animation or "none",
+                    "exit_animation": obj_exit,
                     "animation_duration": float(obj.animation_duration),
+                    "animations": getattr(obj, 'animations', None) or getattr(obj, 'animation_tracks', None),
                     "color_hex": obj.color_hex or key_light,
                     "stroke_color_hex": obj.stroke_color_hex,
                     "stroke_width": float(obj.stroke_width),
@@ -251,6 +268,24 @@ class PlanToMotionInstructionAdapter:
                     unsupported.append(f"scene[{index}].typography[{t_idx}] layer '{t_layer}' defaulted to 'foreground'")
                     t_layer = "foreground"
 
+                # Validate reveal_type
+                t_reveal = typo.reveal_type or "auto"
+                if t_reveal.lower() not in SUPPORTED_REVEAL_TYPES:
+                    unsupported.append(f"scene[{index}].typography[{t_idx}] reveal_type '{typo.reveal_type}' is unsupported; defaulted to 'fade'")
+                    t_reveal = "fade"
+
+                # Validate entry_animation
+                t_entry = typo.entry_animation
+                if t_entry and t_entry.lower() not in SUPPORTED_ANIMATION_ENTRIES:
+                    unsupported.append(f"scene[{index}].typography[{t_idx}] entry_animation '{typo.entry_animation}' is unsupported; defaulted to 'fade_in'")
+                    t_entry = "fade_in"
+
+                # Validate exit_animation
+                t_exit = typo.exit_animation
+                if t_exit and t_exit.lower() not in SUPPORTED_ANIMATION_EXITS:
+                    unsupported.append(f"scene[{index}].typography[{t_idx}] exit_animation '{typo.exit_animation}' is unsupported; defaulted to 'fade_out'")
+                    t_exit = "fade_out"
+
                 converted_typography.append({
                     "text": typo.text,
                     "role": t_role,
@@ -263,9 +298,9 @@ class PlanToMotionInstructionAdapter:
                     "alignment": typo.alignment,
                     "tracking": float(typo.tracking),
                     "line_spacing": float(typo.line_spacing),
-                    "reveal_type": typo.reveal_type,
-                    "entry_animation": typo.entry_animation,
-                    "exit_animation": typo.exit_animation,
+                    "reveal_type": t_reveal,
+                    "entry_animation": t_entry,
+                    "exit_animation": t_exit,
                     "animation_duration": float(typo.animation_duration),
                     "depth": float(typo.depth),
                     "layer": t_layer,
@@ -273,9 +308,12 @@ class PlanToMotionInstructionAdapter:
                     "scale": float(typo.scale),
                     "opacity": float(typo.opacity),
                     "rotation": float(typo.rotation),
+                    "ignore_camera": bool(getattr(typo, 'ignore_camera', False)),
+                    "animations": getattr(typo, 'animations', None) or getattr(typo, 'animation_tracks', None),
                     "max_width": float(typo.max_width) if typo.max_width else None,
                     "highlight_words": typo.highlight_words or [],
                     "start_time": max(0.0, float(typo.start_time)),
+                    "duration": float(typo.duration) if getattr(typo, "duration", None) is not None else None,
                     "end_time": float(typo.end_time) if typo.end_time is not None else None
                 })
         else:

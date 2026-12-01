@@ -362,3 +362,34 @@ The production plan structure is renderer-independent. While the creative plan d
   6. *Business / Operations:* Operational dashboard cards, radial metric gauge rings, and sequential workflow pipeline stages.
 - **Schema & Plan Adapter:** Versioned, backward-compatible fields added to `SceneObject`, `SceneTypography`, and `SceneCamera` in `backend/app/schemas/scene.py`. `PlanToMotionInstructionAdapter` translates scenes into verified instructions while logging and capturing unsupported fields without silent failure.
 - **Automated Verification:** 195 automated tests passing across the backend suite (`backend/tests/test_advanced_scene_composition.py`). Validated with ffprobe against real 720x1280 30 FPS demonstration video with H.264 video and AAC audio.
+
+---
+
+## 13. Task 04.2.1: Rendering Accuracy Correction
+
+### Architecture & Engine Corrections
+- **Per-Object Depth & Parallax Separation:**
+  - Removed uniform layer-level camera transforms in `backend/motion_engine/scene_renderer.js`.
+  - Every individual `SceneObject` and `SceneTypography` now receives its own deterministic camera transform computed from its explicit `depth` property via `Camera2D.applyTransform()`.
+  - Objects sharing the exact same layer (e.g. `middleground`) with different depth values visibly separate and move at distinct rates during camera pan and zoom (verified by pixel tests: depth 1.5 moves 3x further than depth 0.5).
+  - Overlay elements (`layer: 'overlay'` or `ignore_camera: true`) remain completely fixed with exactly 0.00px camera drift.
+- **Independent Animation Tracks (`backend/motion_engine/animation_tracks.js`):**
+  - Added dedicated track evaluation engine supporting independent tracks for `position`, `scale`, `rotation`, and `opacity`.
+  - Supports `from`/`to` transitions, multi-point `keyframes: [{time, value, easing}]`, segment-level easing (`linear`, `easeOutCubic`, `easeInCubic`, `easeInOutCubic`, `easeOutBack`), and independent `start_time` / `end_time` / `duration`.
+  - Integrated into both visual objects and typography layers while preserving existing entrance/exit animations.
+- **Complete Typography Timing & Lifecycle:**
+  - `backend/motion_engine/typography.js` updated to enforce `start_time`, `duration`, `end_time`, independent animation tracks, entrance effects (`spring_in`, `zoom_in`, `slide_up`, `slide_down`, `slide_left`, `slide_right`, `fade_in`, `none`), and exit effects (`fade_out`, `zoom_out`, `slide_down`, `slide_up`, `none`).
+  - Added `duration` and `ignore_camera` to `SceneTypography` schema in `backend/app/schemas/scene.py`.
+- **Explicit Warnings for Unsupported Instructions:**
+  - `PlanToMotionInstructionAdapter` records explicit warnings for unsupported typography reveal types, unsupported entry/exit animations, and unsupported layer names instead of silent fallbacks.
+- **Rendered-Frame Pixel Verification (`backend/motion_engine/verify_rendered_pixels.js`):**
+  - Renders actual Canvas frames and analyzes raw RGBA pixel data.
+  - Proves:
+    1. Distinct pixel movement between objects on the same layer with different depths (40px vs 120px under 80px pan).
+    2. Overlay objects experience 0.00px drift under camera pan and zoom.
+    3. Independent tracks animate position and scale while companion objects fade out opacity or stay stationary.
+    4. Typography renders 0 pixels before start_time, visible pixels during active interval with depth camera displacement, and 0 pixels after end_time.
+- **Verification & Test Suite:**
+  - 199 automated tests passing across the entire backend suite (30.99s runtime).
+  - New dedicated test suite in `backend/tests/test_rendering_accuracy_correction.py`.
+  - Real demonstration video generated at `backend/static/demos/task_04_2_1_accuracy_demonstration.mp4` (9.0 seconds, 720x1280 @ 30 FPS, H.264/AAC, 1.35 MB), validated with `ffprobe`.
