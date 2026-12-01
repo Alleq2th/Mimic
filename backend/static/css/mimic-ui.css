@@ -1866,3 +1866,231 @@ canvas {
   align-items: center;
   gap: 8px;
 }
+
+
+/* =============================================================================
+   MIMIC STAGE 4.1: FUNCTIONAL SCENE EDITOR & CREATIVE CONTROLS
+   ============================================================================= */
+
+.storyboard-toolbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  background: var(--surface-elevated);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  padding: 10px 14px;
+  margin-bottom: 12px;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.scene-editor-card {
+  background: var(--surface-elevated);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  transition: border-color var(--transition-fast), box-shadow var(--transition-fast);
+}
+
+.scene-editor-card:hover {
+  border-color: var(--border-strong);
+}
+
+.scene-editor-card.is-dirty {
+  border-color: rgba(118, 87, 255, 0.45);
+  box-shadow: 0 0 0 1px rgba(118, 87, 255, 0.2);
+}
+
+.scene-editor-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.scene-editor-header-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.scene-editor-header-right {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.scene-number-label {
+  font-family: var(--font-display);
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--accent-soft);
+}
+
+.scene-unsaved-pill {
+  font-size: 10px;
+  font-weight: 600;
+  padding: 2px 7px;
+  border-radius: var(--radius-full);
+  background: rgba(118, 87, 255, 0.2);
+  color: #C084FC;
+  border: 1px solid rgba(118, 87, 255, 0.4);
+}
+
+/* Inline Regeneration Box */
+.scene-regen-box {
+  background: rgba(118, 87, 255, 0.05);
+  border: 1px dashed rgba(118, 87, 255, 0.35);
+  border-radius: var(--radius-sm);
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.scene-regen-input-row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.scene-regen-instruction {
+  flex: 1;
+  font-size: 13px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  color: var(--text-primary);
+  border-radius: var(--radius-sm);
+  padding: 6px 10px;
+  min-height: 36px;
+}
+
+.scene-regen-instruction:focus {
+  outline: none;
+  border-color: var(--accent);
+}
+
+.scene-regen-chips {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.scene-chip {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-full);
+  padding: 3px 9px;
+  font-size: 11px;
+  color: var(--text-secondary);
+  cursor: pointer;
+  transition: all var(--transition-fast);
+  white-space: nowrap;
+  user-select: none;
+}
+
+.scene-chip:hover {
+  background: rgba(118, 87, 255, 0.15);
+  border-color: var(--accent);
+  color: var(--text-primary);
+}
+
+/* Collapsible Editor Drawer */
+.scene-editor-drawer {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding-top: 10px;
+  border-top: 1px solid rgba(255, 255, 255, 0.05);
+}
+
+.scene-editor-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 12px;
+}
+
+@media (max-width: 768px) {
+  .scene-editor-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.scene-editor-section {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.scene-section-title {
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--accent-soft);
+  margin-bottom: 2px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.scene-field-row {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.scene-field-row.inline {
+  flex-direction: row;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.scene-field-label {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.scene-field-helper {
+  font-size: 10px;
+  color: var(--text-muted);
+}
+
+.color-input-wrapper {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.color-input-wrapper input[type="color"] {
+  -webkit-appearance: none;
+  border: 1px solid var(--border);
+  width: 32px;
+  height: 32px;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  background: transparent;
+  padding: 0;
+}
+
+.color-input-wrapper input[type="color"]::-webkit-color-swatch-wrapper {
+  padding: 0;
+}
+
+.color-input-wrapper input[type="color"]::-webkit-color-swatch {
+  border: none;
+  border-radius: calc(var(--radius-sm) - 1px);
+}

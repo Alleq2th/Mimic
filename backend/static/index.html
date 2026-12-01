@@ -4,15 +4,15 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>MIMIC · AI Motion Graphics & Video Creation Studio</title>
-  
+
   <!-- Typography: Space Grotesk (Headings), Inter (Body & Interface), JetBrains Mono (Code) -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
-  
+
   <!-- Centralised Design Tokens & Shared UI Components -->
   <link rel="stylesheet" href="css/mimic-ui.css">
-  
+
   <style>
     /* Direct fallback tokens matching css/mimic-ui.css */
     :root {
@@ -144,7 +144,7 @@
        ========================================================================= -->
   <main class="view-container active" id="view-home">
     <div class="home-wrapper">
-      
+
       <!-- Welcome Area -->
       <section class="welcome-hero" aria-label="Welcome">
         <h1 class="welcome-title">Welcome to Mimic</h1>
@@ -155,7 +155,7 @@
       <section class="prompt-box-card" id="home-prompt-card" aria-label="AI Video Prompt Input">
         <label for="home-prompt-input" class="visually-hidden" style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0,0,0,0);">Video Prompt Description</label>
         <textarea id="home-prompt-input" class="prompt-textarea-main" rows="3" placeholder="Describe the video you want to create. Tell Mimic about your idea, product, story or visual direction..."></textarea>
-        
+
         <!-- Attached Reference Video Chip (Visual DNA) -->
         <div id="home-ref-chip-container" class="ref-attachment-zone" style="display: none;">
           <div class="ref-file-chip">
@@ -449,7 +449,7 @@
       <span>🛠️ <strong>Advanced Studio Workbench</strong> · Direct canvas viewport, SFX tracks, and Visual DNA reverse-engineering.</span>
       <button type="button" class="btn btn-sm btn-ghost" id="studio-back-to-home">← Back to Home</button>
     </div>
-    
+
     <div class="studio-shell">
     <!-- Studio Header with Brand Mark and Navigation -->
     <header class="studio-header">
@@ -599,7 +599,7 @@
             <button id="pl" class="primary" type="button" style="flex:1;">▶ Play Preview</button>
             <button id="st-btn" type="button">⏹ Stop</button>
           </div>
-          
+
           <button id="ex" class="accent-alt" type="button" style="width:100%;justify-content:center;font-weight:600;">
             💾 Render Full Storyboard (.webm)
           </button>
@@ -693,7 +693,7 @@
        ========================================================================= -->
   <div class="guided-modal-backdrop" id="guided-modal" role="dialog" aria-modal="true" aria-labelledby="guided-modal-title">
     <div class="guided-modal-box">
-      
+
       <!-- Modal Header with Step Pills -->
       <div class="guided-modal-header">
         <div class="guided-steps-tracker" id="guided-steps-tracker">
@@ -708,7 +708,7 @@
 
       <!-- Modal Body (Steps A-E) -->
       <div class="guided-modal-body" id="guided-modal-body">
-        
+
         <!-- STEP A: CREATIVE DIRECTION -->
         <div id="step-content-direction" class="guided-step-panel">
           <div style="margin-bottom: 16px;">
@@ -788,7 +788,7 @@
               </select>
             </div>
           </div>
-          
+
           <!-- Collapsible Advanced Settings -->
           <details style="margin-top: 14px; background: var(--surface-elevated); padding: 12px; border-radius: var(--radius-sm); border: 1px solid var(--border);">
             <summary style="font-size: 12px; font-weight: 600; color: var(--accent-soft); cursor: pointer;">Advanced Pipeline Settings</summary>
@@ -819,10 +819,10 @@
 
         <!-- STEP C: SCRIPT & STORYBOARD REVIEW -->
         <div id="step-content-storyboard" class="guided-step-panel" style="display: none;">
-          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px;">
+          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; flex-wrap: wrap; gap: 10px;">
             <div>
               <h2 style="font-family: var(--font-display); font-size: 20px; font-weight: 700; margin: 0 0 4px 0;">Script & Storyboard Review</h2>
-              <p style="font-size: 13px; color: var(--text-secondary); margin: 0;">Review generated narration, visual metaphors, and scene timing before rendering:</p>
+              <p style="font-size: 13px; color: var(--text-secondary); margin: 0;">Review generated narration, visual metaphors, camera motion, and scene timing before rendering:</p>
             </div>
             <span class="badge badge-accent" id="guide-plan-timing-badge">0s Total</span>
           </div>
@@ -835,6 +835,26 @@
               <div><strong style="color: var(--text-primary);">Call to Action:</strong> <span id="guide-script-cta"></span></div>
             </div>
           </div>
+
+          <!-- Storyboard Controls Toolbar -->
+          <div class="storyboard-toolbar">
+            <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
+              <span style="font-size: 13px; font-weight: 600; color: var(--text-primary);" id="storyboard-stats-text">Storyboard Scenes</span>
+              <span id="storyboard-unsaved-badge" class="badge" style="background: rgba(255, 255, 255, 0.06); color: var(--text-muted); border: 1px solid var(--border);">✓ All changes saved</span>
+            </div>
+            <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+              <button type="button" class="btn btn-sm btn-secondary" id="btn-expand-all-scenes" title="Expand all scene editing controls">
+                Expand All
+              </button>
+              <button type="button" class="btn btn-sm btn-secondary" id="btn-collapse-all-scenes" title="Collapse all scene editing controls">
+                Collapse All
+              </button>
+              <button type="button" class="btn btn-sm btn-accent" id="btn-save-storyboard-plan" title="Save plan edits to project">
+                💾 Save Plan Changes
+              </button>
+            </div>
+          </div>
+          <div id="storyboard-save-feedback" style="display: none; font-size: 12px; padding: 8px 12px; border-radius: var(--radius-sm); margin-bottom: 10px;"></div>
 
           <!-- Scenes Breakdown Container -->
           <div id="guide-scenes-breakdown" style="display: flex; flex-direction: column; gap: 10px;">
@@ -1081,7 +1101,7 @@
       proj.scenes.forEach((s, idx) => {
         const card = document.createElement('div');
         card.className = 'scene-card';
-        
+
         card.innerHTML = `
           <div class="scene-header">
             <span>SCENE 0${idx + 1} (${s.dur.toFixed(1)}s)</span>
@@ -1177,7 +1197,7 @@
           btn.disabled = true;
           const statusEl = card.querySelector('.footage-status');
           statusEl.textContent = '⏳ Rendering footage...';
-          
+
           try {
             const footage = await VideoGen.generateSceneFootage(s.say, { duration: s.dur });
             s.videoEl = footage.el;
@@ -1281,7 +1301,7 @@
 
     // Initial load
     $('g').click();
-  
+
     // Render.com Backend Engine Handler
     const backendUrlInput = $('backend-url');
     const backendStatusBadge = $('backend-status-badge');
@@ -1338,7 +1358,7 @@
         alert('Please enter your Render Backend URL first.');
         return;
       }
-      
+
       localStorage.setItem('mimic_backend_url', url);
       backendProgress.style.display = 'block';
       backendPlayerBox.style.display = 'none';
@@ -1602,7 +1622,7 @@
     // -------------------------------------------------------------
     (function initStage2Experience() {
       const apiBase = (window.location.origin || '').replace(/\/+$/, '');
-      
+
       // State
       let currentActiveView = 'home';
       let currentCreationMode = 'quick'; // 'quick' | 'advanced'
@@ -1981,19 +2001,11 @@
 
           try {
             // Synchronize current input field values from DOM into currentPlan.storyboard
-            if (currentPlan && currentPlan.storyboard) {
-              const titleInputs = document.querySelectorAll('.scene-edit-title');
-              const narrInputs = document.querySelectorAll('.scene-edit-narration');
-              titleInputs.forEach((inp, idx) => {
-                if (currentPlan.storyboard[idx]) {
-                  currentPlan.storyboard[idx].title = inp.value;
-                }
-              });
-              narrInputs.forEach((inp, idx) => {
-                if (currentPlan.storyboard[idx]) {
-                  currentPlan.storyboard[idx].narration = inp.value;
-                }
-              });
+            const syncOk = syncStoryboardInputsToPlan();
+            if (!syncOk) {
+              guideFooterBtnNext.disabled = false;
+              guideFooterBtnNext.textContent = '🚀 Approve & Render Video';
+              return;
             }
 
             // Persist plan via PUT /api/projects/{projectId}/creative/plan
@@ -2018,6 +2030,13 @@
               throw new Error('Server returned invalid plan data after persistence');
             }
             currentPlan = savedPlan;
+
+            document.querySelectorAll('.scene-editor-card').forEach(c => {
+              c.classList.remove('is-dirty');
+              const pill = c.querySelector('.scene-unsaved-pill');
+              if (pill) pill.style.display = 'none';
+            });
+            updateUnsavedStatus();
 
             // Successfully persisted -> Proceed to Step 4 and submit job
             goToStep(4);
@@ -2396,87 +2415,8 @@
           throw new Error('Production plan response missing valid plan ID');
         }
 
-        // Render script overview
-        const script = currentPlan.script || {};
-        document.getElementById('guide-script-hook').textContent = script.hook || 'High-retention intro narrative';
-        document.getElementById('guide-script-cta').textContent = script.cta || 'Follow for Part 2';
-        document.getElementById('guide-plan-timing-badge').textContent = `${Number(currentPlan.actual_duration_seconds || duration).toFixed(1)}s · ${currentPlan.storyboard ? currentPlan.storyboard.length : 0} Scenes`;
-
-        // Render storyboard scenes
-        const scenesContainer = document.getElementById('guide-scenes-breakdown');
-        scenesContainer.innerHTML = '';
-
-        const scenes = currentPlan.storyboard || [];
-        scenes.forEach((sc, idx) => {
-          const sceneCard = document.createElement('div');
-          sceneCard.style.cssText = 'background: var(--surface-elevated); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 12px; display: flex; flex-direction: column; gap: 8px;';
-          
-          sceneCard.innerHTML = `
-            <div style="display: flex; justify-content: space-between; align-items: center;">
-              <span style="font-family: var(--font-display); font-size: 13px; font-weight: 700; color: var(--accent-soft);">
-                Scene ${String(idx + 1).padStart(2, '0')} · ${Number(sc.duration || 5).toFixed(1)}s
-              </span>
-              <div style="display: flex; gap: 6px;">
-                <button type="button" class="btn btn-sm btn-ghost btn-regen-scene" data-scene-id="${sc.scene_id}" title="Regenerate this specific scene">
-                  🔄 Regenerate
-                </button>
-              </div>
-            </div>
-            <div>
-              <label style="font-size: 11px; color: var(--text-muted); display: block; margin-bottom: 2px;">Scene Title</label>
-              <input type="text" class="input scene-edit-title" value="${escapeHtml(sc.title || '')}" style="width: 100%; font-size: 13px;">
-            </div>
-            <div>
-              <label style="font-size: 11px; color: var(--text-muted); display: block; margin-bottom: 2px;">Voiceover Narration</label>
-              <textarea class="textarea scene-edit-narration" rows="2" style="width: 100%; font-size: 12px;">${escapeHtml(sc.narration || '')}</textarea>
-            </div>
-            <div style="display: flex; gap: 8px; font-size: 11px; color: var(--text-muted);">
-              <span>Metaphor: <strong style="color: var(--text-secondary);">${escapeHtml(sc.metaphor || 'abstract')}</strong></span>
-            </div>
-          `;
-
-          // Edit bindings
-          const titleInput = sceneCard.querySelector('.scene-edit-title');
-          const narrInput = sceneCard.querySelector('.scene-edit-narration');
-          titleInput.addEventListener('change', (e) => {
-            sc.title = e.target.value;
-          });
-          narrInput.addEventListener('change', (e) => {
-            sc.narration = e.target.value;
-          });
-
-          // Regenerate Scene handler (Real API call!)
-          const regenBtn = sceneCard.querySelector('.btn-regen-scene');
-          regenBtn.addEventListener('click', async () => {
-            if (!currentProjectId || !sc.scene_id) return;
-            regenBtn.textContent = '⏳ Regenerating...';
-            regenBtn.disabled = true;
-            try {
-              const regenRes = await fetch(`${apiBase}/api/projects/${currentProjectId}/creative/plan/scenes/${sc.scene_id}/regenerate`, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ instructions: 'Make visual metaphor and hook more punchy' })
-              });
-              if (regenRes.ok) {
-                const updatedScene = await regenRes.json();
-                sc.title = updatedScene.title;
-                sc.narration = updatedScene.narration;
-                sc.metaphor = updatedScene.metaphor;
-                titleInput.value = updatedScene.title;
-                narrInput.value = updatedScene.narration;
-                regenBtn.textContent = '✅ Updated';
-                setTimeout(() => { regenBtn.textContent = '🔄 Regenerate'; regenBtn.disabled = false; }, 2000);
-              } else {
-                throw new Error('Regeneration call failed');
-              }
-            } catch (err) {
-              regenBtn.textContent = '❌ Failed';
-              setTimeout(() => { regenBtn.textContent = '🔄 Regenerate'; regenBtn.disabled = false; }, 2000);
-            }
-          });
-
-          scenesContainer.appendChild(sceneCard);
-        });
+        // Render functional storyboard scene editor
+        renderStoryboardEditor(currentPlan, { name: activeBrief ? activeBrief.topic : 'Project' });
       }
 
       // Step D: Submit Job and Poll Real Backend Progress
@@ -2626,94 +2566,825 @@
       let historyTotal = 0;
       let historyData = [];
 
-      // Helper to render restored plan into Storyboard step
-      function renderStoryboardFromPlan(plan, project) {
-        const script = plan.script || {};
+      // -------------------------------------------------------------
+      // STAGE 4.1: FUNCTIONAL SCENE EDITOR & CREATIVE CONTROLS
+      // -------------------------------------------------------------
+
+      const SUPPORTED_METAPHORS_LIST = [
+        'network', 'shield', 'terminal', 'code', 'database', 'server', 'cpu',
+        'growth', 'chart', 'metric', 'trend', 'coins', 'payment',
+        'dashboard', 'workflow', 'pipeline', 'chains', 'target', 'radar', 'portal', 'vault', 'lock'
+      ];
+
+      const SUPPORTED_TRANSITIONS_LIST = [
+        'cut', 'fade', 'slide_left', 'slide_right', 'slide_up', 'slide_down', 'zoom', 'scale', 'wipe', 'mask_circle'
+      ];
+
+      const SUPPORTED_ANIM_ENTRIES_LIST = [
+        'spring_in', 'fade_in', 'zoom_in', 'slide_up', 'char_reveal', 'word_reveal', 'none'
+      ];
+
+      const SUPPORTED_SHAPES_LIST = [
+        'metaphor', 'rounded_rect', 'circle', 'rect', 'polygon', 'card', 'ring', 'arrow', 'line', 'icon'
+      ];
+
+      function recalculatePlanTiming(plan) {
+        if (!plan || !plan.storyboard) return;
+        let currentTime = 0.0;
+        plan.storyboard.forEach((sc, idx) => {
+          sc.index = idx;
+          const dur = Math.max(0.5, Math.min(60.0, Number(sc.duration || 5.0)));
+          sc.duration = Math.round(dur * 10) / 10;
+          sc.start_time = Math.round(currentTime * 100) / 100;
+          sc.end_time = Math.round((currentTime + sc.duration) * 100) / 100;
+          currentTime += sc.duration;
+        });
+        plan.actual_duration_seconds = Math.round(currentTime * 10) / 10;
+        plan.target_duration_seconds = plan.target_duration_seconds || plan.actual_duration_seconds;
+      }
+
+      function updateStoryboardStats(plan) {
+        const scenes = (plan && plan.storyboard) ? plan.storyboard : [];
+        const dur = plan ? (plan.actual_duration_seconds || plan.target_duration_seconds || 30) : 30;
+
+        const badgeEl = document.getElementById('guide-plan-timing-badge');
+        if (badgeEl) {
+          badgeEl.textContent = `${Number(dur).toFixed(1)}s · ${scenes.length} Scenes`;
+        }
+
+        const statsText = document.getElementById('storyboard-stats-text');
+        if (statsText) {
+          statsText.textContent = `${scenes.length} Storyboard Scenes (${Number(dur).toFixed(1)}s Total)`;
+        }
+      }
+
+      function updateUnsavedStatus() {
+        const scenesContainer = document.getElementById('guide-scenes-breakdown');
+        if (!scenesContainer) return;
+        const dirtyCount = scenesContainer.querySelectorAll('.scene-editor-card.is-dirty').length;
+        const badge = document.getElementById('storyboard-unsaved-badge');
+        if (badge) {
+          if (dirtyCount === 0) {
+            badge.textContent = '✓ All changes saved';
+            badge.style.background = 'rgba(255, 255, 255, 0.06)';
+            badge.style.color = 'var(--text-muted)';
+            badge.style.borderColor = 'var(--border)';
+          } else {
+            badge.textContent = `● ${dirtyCount} unsaved ${dirtyCount === 1 ? 'scene edit' : 'scene edits'}`;
+            badge.style.background = 'rgba(118, 87, 255, 0.2)';
+            badge.style.color = '#C084FC';
+            badge.style.borderColor = 'rgba(118, 87, 255, 0.4)';
+          }
+        }
+      }
+
+      function syncStoryboardInputsToPlan() {
+        if (!currentPlan || !currentPlan.storyboard) return false;
+        const sceneCards = document.querySelectorAll('.scene-editor-card');
+        for (let idx = 0; idx < sceneCards.length; idx++) {
+          const card = sceneCards[idx];
+          const sc = currentPlan.storyboard[idx];
+          if (!sc) continue;
+
+          const titleVal = card.querySelector('.scene-edit-title')?.value?.trim();
+          const narrVal = card.querySelector('.scene-edit-narration')?.value?.trim();
+          const durVal = parseFloat(card.querySelector('.scene-edit-duration')?.value);
+
+          // Validation
+          if (!titleVal) {
+            alert(`Scene ${idx + 1} title cannot be empty.`);
+            card.querySelector('.scene-edit-title')?.focus();
+            return false;
+          }
+          if (!narrVal) {
+            alert(`Scene ${idx + 1} voiceover narration cannot be empty.`);
+            card.querySelector('.scene-edit-narration')?.focus();
+            return false;
+          }
+          if (isNaN(durVal) || durVal < 0.5 || durVal > 60.0) {
+            alert(`Scene ${idx + 1} duration must be between 0.5 and 60.0 seconds.`);
+            card.querySelector('.scene-edit-duration')?.focus();
+            return false;
+          }
+
+          sc.title = titleVal;
+          sc.narration = narrVal;
+          sc.duration = Math.round(durVal * 10) / 10;
+
+          const metaphorVal = card.querySelector('.scene-edit-metaphor')?.value;
+          if (metaphorVal) sc.metaphor = metaphorVal;
+
+          const styleVal = card.querySelector('.scene-edit-style-instructions')?.value;
+          if (styleVal !== undefined) sc.style_instructions = styleVal;
+
+          const bgColorVal = card.querySelector('.scene-edit-bg-color')?.value;
+          if (bgColorVal) {
+            if (!sc.background) sc.background = { type: 'solid', color_hex: bgColorVal };
+            sc.background.color_hex = bgColorVal;
+          }
+
+          const gridVal = card.querySelector('.scene-edit-grid-overlay')?.checked;
+          if (gridVal !== undefined) {
+            if (!sc.background) sc.background = { type: 'solid', color_hex: '#080B10' };
+            sc.background.grid_overlay = gridVal;
+          }
+
+          const zoomVal = parseFloat(card.querySelector('.scene-edit-camera-zoom')?.value);
+          const endZoomVal = parseFloat(card.querySelector('.scene-edit-camera-end-zoom')?.value);
+          const panXVal = parseFloat(card.querySelector('.scene-edit-camera-pan-x')?.value);
+          const panYVal = parseFloat(card.querySelector('.scene-edit-camera-pan-y')?.value);
+          const easingVal = card.querySelector('.scene-edit-camera-easing')?.value;
+          if (!sc.camera) sc.camera = { zoom: 1.0 };
+          if (!isNaN(zoomVal)) sc.camera.zoom = zoomVal;
+          if (!isNaN(endZoomVal)) sc.camera.end_zoom = endZoomVal;
+          if (!isNaN(panXVal)) sc.camera.pan_x = panXVal;
+          if (!isNaN(panYVal)) sc.camera.pan_y = panYVal;
+          if (easingVal) sc.camera.easing = easingVal;
+
+          const transInVal = card.querySelector('.scene-edit-transition-in')?.value;
+          const transOutVal = card.querySelector('.scene-edit-transition-out')?.value;
+          const transDurVal = parseFloat(card.querySelector('.scene-edit-transition-duration')?.value);
+          if (!sc.transitions) sc.transitions = { transition_in: 'fade', transition_out: 'fade', duration: 0.3 };
+          if (transInVal) sc.transitions.transition_in = transInVal;
+          if (transOutVal) sc.transitions.transition_out = transOutVal;
+          if (!isNaN(transDurVal)) sc.transitions.duration = transDurVal;
+
+          const shapeVal = card.querySelector('.scene-edit-object-shape')?.value;
+          const scaleVal = parseFloat(card.querySelector('.scene-edit-object-scale')?.value);
+          const objColorVal = card.querySelector('.scene-edit-object-color')?.value;
+          if (Array.isArray(sc.objects) && sc.objects[0]) {
+            if (shapeVal) sc.objects[0].shape_type = shapeVal;
+            if (!isNaN(scaleVal)) sc.objects[0].scale = scaleVal;
+            if (objColorVal) sc.objects[0].color_hex = objColorVal;
+            if (metaphorVal && sc.objects[0].type === 'metaphor') sc.objects[0].metaphor = metaphorVal;
+          }
+
+          const fontSizeVal = parseInt(card.querySelector('.scene-edit-typo-size')?.value, 10);
+          const typoColorVal = card.querySelector('.scene-edit-typo-color')?.value;
+          const weightVal = card.querySelector('.scene-edit-typo-weight')?.value;
+          const alignVal = card.querySelector('.scene-edit-typo-align')?.value;
+          const revealVal = card.querySelector('.scene-edit-typo-reveal')?.value;
+          if (Array.isArray(sc.typography) && sc.typography[0]) {
+            sc.typography[0].text = titleVal;
+            if (!isNaN(fontSizeVal)) sc.typography[0].font_size = fontSizeVal;
+            if (typoColorVal) sc.typography[0].color_hex = typoColorVal;
+            if (weightVal) sc.typography[0].weight = weightVal;
+            if (alignVal) sc.typography[0].alignment = alignVal;
+            if (revealVal) sc.typography[0].reveal_type = revealVal;
+          }
+        }
+
+        recalculatePlanTiming(currentPlan);
+        updateStoryboardStats(currentPlan);
+        return true;
+      }
+
+      async function saveStoryboardPlanChanges(showToast = true) {
+        if (!currentProjectId) {
+          alert('Cannot save: Valid project ID is required.');
+          return false;
+        }
+        if (!currentPlan || !currentPlan.storyboard) {
+          alert('Cannot save: No valid production plan found.');
+          return false;
+        }
+
+        const syncOk = syncStoryboardInputsToPlan();
+        if (!syncOk) return false;
+
+        const saveBtn = document.getElementById('btn-save-storyboard-plan');
+        const feedbackEl = document.getElementById('storyboard-save-feedback');
+        if (saveBtn) {
+          saveBtn.disabled = true;
+          saveBtn.textContent = '💾 Saving Plan...';
+        }
+
+        try {
+          const saveRes = await fetch(`${apiBase}/api/projects/${currentProjectId}/creative/plan`, {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(currentPlan)
+          });
+
+          if (!saveRes.ok) {
+            let errMsg = `Save failed (${saveRes.status})`;
+            try {
+              const errPayload = await saveRes.json();
+              errMsg = errPayload.detail || (errPayload.error && errPayload.error.message) || errMsg;
+            } catch (e) {}
+            throw new Error(errMsg);
+          }
+
+          const savedPlan = await saveRes.json();
+          if (!savedPlan || !savedPlan.plan_id) {
+            throw new Error('Server returned invalid plan data after persistence');
+          }
+          currentPlan = savedPlan;
+
+          document.querySelectorAll('.scene-editor-card').forEach(c => {
+            c.classList.remove('is-dirty');
+            const pill = c.querySelector('.scene-unsaved-pill');
+            if (pill) pill.style.display = 'none';
+          });
+          updateUnsavedStatus();
+
+          if (showToast && feedbackEl) {
+            feedbackEl.style.display = 'block';
+            feedbackEl.style.background = 'rgba(34, 197, 94, 0.15)';
+            feedbackEl.style.color = '#4ADE80';
+            feedbackEl.style.border = '1px solid rgba(34, 197, 94, 0.3)';
+            feedbackEl.textContent = '✓ Plan changes saved successfully to project.';
+            setTimeout(() => { feedbackEl.style.display = 'none'; }, 3500);
+          }
+
+          return true;
+        } catch (err) {
+          if (feedbackEl) {
+            feedbackEl.style.display = 'block';
+            feedbackEl.style.background = 'rgba(239, 68, 68, 0.15)';
+            feedbackEl.style.color = '#F87171';
+            feedbackEl.style.border = '1px solid rgba(239, 68, 68, 0.3)';
+            feedbackEl.textContent = '❌ Failed to save changes: ' + err.message;
+          }
+          alert('Failed to save storyboard plan: ' + err.message);
+          return false;
+        } finally {
+          if (saveBtn) {
+            saveBtn.disabled = false;
+            saveBtn.textContent = '💾 Save Plan Changes';
+          }
+        }
+      }
+
+      function renderStoryboardEditor(plan, project) {
+        if (!plan) return;
+        currentPlan = plan;
+
+        recalculatePlanTiming(currentPlan);
+
+        const script = currentPlan.script || {};
         const hookEl = document.getElementById('guide-script-hook');
         const ctaEl = document.getElementById('guide-script-cta');
-        const badgeEl = document.getElementById('guide-plan-timing-badge');
-        const scenesContainer = document.getElementById('guide-scenes-breakdown');
-
         if (hookEl) hookEl.textContent = script.hook || 'High-retention intro narrative';
         if (ctaEl) ctaEl.textContent = script.cta || 'Follow for Part 2';
-        if (badgeEl) {
-          const dur = plan.actual_duration_seconds || plan.target_duration_seconds || (plan.project_settings && plan.project_settings.duration_seconds) || 30;
-          badgeEl.textContent = `${Number(dur).toFixed(1)}s · ${plan.storyboard ? plan.storyboard.length : 0} Scenes`;
+
+        updateStoryboardStats(currentPlan);
+
+        // Toolbar buttons
+        const btnSavePlan = document.getElementById('btn-save-storyboard-plan');
+        if (btnSavePlan) {
+          btnSavePlan.onclick = () => saveStoryboardPlanChanges(true);
+        }
+        const btnExpandAll = document.getElementById('btn-expand-all-scenes');
+        if (btnExpandAll) {
+          btnExpandAll.onclick = () => {
+            document.querySelectorAll('.scene-editor-drawer').forEach(d => d.style.display = 'flex');
+            document.querySelectorAll('.btn-toggle-scene-editor').forEach(b => b.textContent = '▲ Collapse');
+          };
+        }
+        const btnCollapseAll = document.getElementById('btn-collapse-all-scenes');
+        if (btnCollapseAll) {
+          btnCollapseAll.onclick = () => {
+            document.querySelectorAll('.scene-editor-drawer').forEach(d => d.style.display = 'none');
+            document.querySelectorAll('.btn-toggle-scene-editor').forEach(b => b.textContent = '✏️ Controls');
+          };
         }
 
-        if (scenesContainer) {
-          scenesContainer.innerHTML = '';
-          const scenes = plan.storyboard || [];
-          scenes.forEach((sc, idx) => {
-            const sceneCard = document.createElement('div');
-            sceneCard.className = 'storyboard-scene-card';
-            sceneCard.style.cssText = 'background: var(--surface-elevated); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 12px; display: flex; flex-direction: column; gap: 8px;';
-            
-            sceneCard.innerHTML = `
-              <div style="display: flex; justify-content: space-between; align-items: center;">
-                <span style="font-family: var(--font-display); font-size: 13px; font-weight: 700; color: var(--accent-soft);">
-                  Scene ${String(idx + 1).padStart(2, '0')} · ${Number(sc.duration || sc.duration_seconds || 5).toFixed(1)}s
-                </span>
-                <div style="display: flex; gap: 6px;">
-                  <button type="button" class="btn btn-sm btn-ghost btn-regen-scene" data-scene-id="${sc.scene_id}" title="Regenerate this specific scene">
-                    🔄 Regenerate
-                  </button>
+        const scenesContainer = document.getElementById('guide-scenes-breakdown');
+        if (!scenesContainer) return;
+        scenesContainer.innerHTML = '';
+
+        const scenes = currentPlan.storyboard || [];
+        scenes.forEach((sc, idx) => {
+          // Normalize nested schemas safely
+          if (!sc.background) sc.background = { type: 'solid', color_hex: '#080B10', grid_overlay: true };
+          if (!sc.camera) sc.camera = { zoom: 1.0, end_zoom: 1.1, pan_x: 0.0, pan_y: 0.0, easing: 'power2.inOut', parallax_enabled: true };
+          if (!sc.transitions) sc.transitions = { transition_in: 'fade', transition_out: 'fade', duration: 0.3 };
+          if (!sc.animation) sc.animation = { entry_type: 'spring_in', exit_type: 'fade_out', duration: 0.5 };
+          if (!Array.isArray(sc.objects)) sc.objects = [];
+          if (sc.objects.length === 0) {
+            sc.objects.push({
+              object_id: 'obj_' + (sc.scene_id || idx),
+              type: 'metaphor',
+              metaphor: sc.metaphor || 'network',
+              scale: 1.0,
+              color_hex: '#7657FF',
+              entry_animation: 'fade_in'
+            });
+          }
+          if (!Array.isArray(sc.typography)) sc.typography = [];
+          if (sc.typography.length === 0) {
+            sc.typography.push({
+              text: sc.title || '',
+              role: 'headline',
+              font_size: 36,
+              color_hex: '#FFFFFF',
+              weight: 'bold',
+              alignment: 'center',
+              reveal_type: 'auto'
+            });
+          }
+
+          const sceneCard = document.createElement('div');
+          sceneCard.className = 'scene-editor-card storyboard-scene-card';
+          sceneCard.dataset.sceneIndex = idx;
+          sceneCard.dataset.sceneId = sc.scene_id || `scene-${idx + 1}`;
+
+          const primaryObj = sc.objects[0] || {};
+          const primaryTypo = sc.typography[0] || {};
+          const beatName = sc.narrative_beat || (idx === 0 ? 'hook' : (idx === scenes.length - 1 ? 'call_to_action' : 'core_concept'));
+
+          sceneCard.innerHTML = `
+            <div class="scene-editor-header">
+              <div class="scene-editor-header-left">
+                <span class="scene-number-label">Scene ${String(idx + 1).padStart(2, '0')}</span>
+                <span class="badge badge-accent">${escapeHtml(beatName.toUpperCase())}</span>
+                <span class="badge scene-duration-badge">${Number(sc.duration || 5).toFixed(1)}s</span>
+                <span class="scene-unsaved-pill" style="display: none;">● Unsaved</span>
+              </div>
+              <div class="scene-editor-header-right">
+                <button type="button" class="btn btn-sm btn-secondary btn-toggle-scene-editor" title="Toggle detailed creative controls">
+                  ✏️ Controls
+                </button>
+              </div>
+            </div>
+
+            <!-- Core Content Row -->
+            <div style="display: flex; flex-direction: column; gap: 8px;">
+              <div>
+                <label class="scene-field-label" style="display: block; margin-bottom: 3px;">Scene Title</label>
+                <input type="text" class="input scene-edit-title" value="${escapeHtml(sc.title || '')}" style="width: 100%; font-size: 13px;" placeholder="e.g. Understanding System Architecture">
+              </div>
+              <div>
+                <label class="scene-field-label" style="display: block; margin-bottom: 3px;">Voiceover Narration</label>
+                <textarea class="textarea scene-edit-narration" rows="2" style="width: 100%; font-size: 12px;" placeholder="Script read aloud by Edge TTS for this scene...">${escapeHtml(sc.narration || '')}</textarea>
+              </div>
+            </div>
+
+            <!-- Inline AI Regeneration Box -->
+            <div class="scene-regen-box">
+              <div style="font-size: 11px; font-weight: 700; color: var(--accent-soft); text-transform: uppercase; letter-spacing: 0.04em;">
+                ✨ AI Scene Regeneration
+              </div>
+              <div class="scene-regen-input-row">
+                <input type="text" class="input scene-regen-instruction" value="Make visual metaphor and hook more punchy" placeholder="e.g. Make this scene more cinematic, change narration, or use darker background...">
+                <button type="button" class="btn btn-sm btn-ghost btn-regen-scene" data-scene-id="${escapeHtml(sc.scene_id || '')}" title="Regenerate this specific scene using instructions">
+                  🔄 Regenerate
+                </button>
+              </div>
+              <div class="scene-regen-chips">
+                <span class="scene-chip" data-prompt="Make this scene more cinematic and dramatic">🎬 More cinematic</span>
+                <span class="scene-chip" data-prompt="Make the opening hook more dramatic and fast-paced">⚡ Dramatic hook</span>
+                <span class="scene-chip" data-prompt="Replace visual metaphor with a glowing security shield">🛡️ Security shield</span>
+                <span class="scene-chip" data-prompt="Use a high-contrast growth metric diagram">📈 Growth chart</span>
+                <span class="scene-chip" data-prompt="Use a darker cyberpunk palette with violet accent">🎨 Darker palette</span>
+                <span class="scene-chip" data-prompt="Make the voiceover narration punchier and concise">🎙️ Punchier narration</span>
+              </div>
+            </div>
+
+            <!-- Collapsible Detailed Controls Drawer -->
+            <div class="scene-editor-drawer" style="display: none;">
+              <div class="scene-editor-grid">
+                <!-- Section 1: Pacing & Narrative Timing -->
+                <div class="scene-editor-section">
+                  <div class="scene-section-title">⏱️ Pacing & Narrative Timing</div>
+                  <div class="scene-field-row">
+                    <label class="scene-field-label">Scene Duration (seconds)</label>
+                    <input type="number" class="input scene-edit-duration" min="0.5" max="60.0" step="0.5" value="${Number(sc.duration || 5).toFixed(1)}">
+                    <span class="scene-field-helper">Controls scene frame length (0.5s – 60.0s).</span>
+                  </div>
+                  <div class="scene-field-row">
+                    <label class="scene-field-label">Narrative Beat</label>
+                    <select class="input scene-edit-beat">
+                      <option value="hook" ${beatName === 'hook' ? 'selected' : ''}>Hook (Opening)</option>
+                      <option value="problem" ${beatName === 'problem' ? 'selected' : ''}>Problem (Pain point)</option>
+                      <option value="mechanism" ${beatName === 'mechanism' ? 'selected' : ''}>Mechanism (How it works)</option>
+                      <option value="proof" ${beatName === 'proof' ? 'selected' : ''}>Proof (Results & metrics)</option>
+                      <option value="call_to_action" ${beatName === 'call_to_action' ? 'selected' : ''}>Call to Action (Closing)</option>
+                      <option value="core_concept" ${beatName === 'core_concept' ? 'selected' : ''}>Core Concept</option>
+                    </select>
+                  </div>
+                </div>
+
+                <!-- Section 2: Visual Metaphor & Creative Style -->
+                <div class="scene-editor-section">
+                  <div class="scene-section-title">🔮 Visual Metaphor & Style</div>
+                  <div class="scene-field-row">
+                    <label class="scene-field-label">Procedural Metaphor</label>
+                    <select class="input scene-edit-metaphor">
+                      ${SUPPORTED_METAPHORS_LIST.map(m => `<option value="${m}" ${m === sc.metaphor ? 'selected' : ''}>${m.charAt(0).toUpperCase() + m.slice(1)}</option>`).join('')}
+                    </select>
+                    <span class="scene-field-helper">Traced directly to Motion Canvas procedural generator.</span>
+                  </div>
+                  <div class="scene-field-row">
+                    <label class="scene-field-label">Visual Style Instructions</label>
+                    <input type="text" class="input scene-edit-style-instructions" value="${escapeHtml(sc.style_instructions || '')}" placeholder="e.g. Glowing neon edges, isometric depth">
+                  </div>
+                </div>
+
+                <!-- Section 3: Background & Ambiance -->
+                <div class="scene-editor-section">
+                  <div class="scene-section-title">🎨 Background & Ambiance</div>
+                  <div class="scene-field-row">
+                    <label class="scene-field-label">Background Color</label>
+                    <div class="color-input-wrapper">
+                      <input type="color" class="scene-edit-bg-color-picker" value="${sc.background.color_hex || '#080B10'}">
+                      <input type="text" class="input scene-edit-bg-color" value="${escapeHtml(sc.background.color_hex || '#080B10')}" style="flex: 1; font-family: var(--font-mono); font-size: 12px;">
+                    </div>
+                  </div>
+                  <div class="scene-field-row inline" style="margin-top: 4px;">
+                    <label class="scene-field-label" style="cursor: pointer; display: flex; align-items: center; gap: 6px;">
+                      <input type="checkbox" class="scene-edit-grid-overlay" ${sc.background.grid_overlay !== false ? 'checked' : ''}>
+                      <span>Cyber Grid Overlay</span>
+                    </label>
+                    <span class="scene-field-helper">Procedural perspective grid</span>
+                  </div>
+                </div>
+
+                <!-- Section 4: Camera Movement & Perspective -->
+                <div class="scene-editor-section">
+                  <div class="scene-section-title">🎥 Camera Movement & Zoom</div>
+                  <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px;">
+                    <div class="scene-field-row">
+                      <label class="scene-field-label">Start Zoom</label>
+                      <input type="number" class="input scene-edit-camera-zoom" min="0.5" max="2.5" step="0.05" value="${sc.camera.zoom !== undefined ? sc.camera.zoom : 1.0}">
+                    </div>
+                    <div class="scene-field-row">
+                      <label class="scene-field-label">End Zoom</label>
+                      <input type="number" class="input scene-edit-camera-end-zoom" min="0.5" max="2.5" step="0.05" value="${sc.camera.end_zoom !== null && sc.camera.end_zoom !== undefined ? sc.camera.end_zoom : 1.1}">
+                    </div>
+                  </div>
+                  <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px;">
+                    <div class="scene-field-row">
+                      <label class="scene-field-label">Pan X (-0.5 to 0.5)</label>
+                      <input type="number" class="input scene-edit-camera-pan-x" min="-0.5" max="0.5" step="0.05" value="${sc.camera.pan_x || 0.0}">
+                    </div>
+                    <div class="scene-field-row">
+                      <label class="scene-field-label">Pan Y (-0.5 to 0.5)</label>
+                      <input type="number" class="input scene-edit-camera-pan-y" min="-0.5" max="0.5" step="0.05" value="${sc.camera.pan_y || 0.0}">
+                    </div>
+                  </div>
+                  <div class="scene-field-row">
+                    <label class="scene-field-label">Camera Easing</label>
+                    <select class="input scene-edit-camera-easing">
+                      <option value="power2.inOut" ${sc.camera.easing === 'power2.inOut' ? 'selected' : ''}>Smooth (power2.inOut)</option>
+                      <option value="linear" ${sc.camera.easing === 'linear' ? 'selected' : ''}>Constant (linear)</option>
+                      <option value="power1.out" ${sc.camera.easing === 'power1.out' ? 'selected' : ''}>Decelerate (power1.out)</option>
+                    </select>
+                  </div>
+                </div>
+
+                <!-- Section 5: Transitions & Motion Animations -->
+                <div class="scene-editor-section">
+                  <div class="scene-section-title">🎬 Scene Transitions</div>
+                  <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px;">
+                    <div class="scene-field-row">
+                      <label class="scene-field-label">Transition In</label>
+                      <select class="input scene-edit-transition-in">
+                        ${SUPPORTED_TRANSITIONS_LIST.map(t => `<option value="${t}" ${t === sc.transitions.transition_in ? 'selected' : ''}>${t}</option>`).join('')}
+                      </select>
+                    </div>
+                    <div class="scene-field-row">
+                      <label class="scene-field-label">Transition Out</label>
+                      <select class="input scene-edit-transition-out">
+                        ${SUPPORTED_TRANSITIONS_LIST.map(t => `<option value="${t}" ${t === sc.transitions.transition_out ? 'selected' : ''}>${t}</option>`).join('')}
+                      </select>
+                    </div>
+                  </div>
+                  <div class="scene-field-row">
+                    <label class="scene-field-label">Transition Duration (seconds)</label>
+                    <input type="number" class="input scene-edit-transition-duration" min="0.1" max="1.5" step="0.1" value="${sc.transitions.duration || 0.3}">
+                  </div>
+                </div>
+
+                <!-- Section 6: Visual Object & Headline Typography -->
+                <div class="scene-editor-section">
+                  <div class="scene-section-title">🔤 Object & Typography Styling</div>
+                  <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px;">
+                    <div class="scene-field-row">
+                      <label class="scene-field-label">Object Shape</label>
+                      <select class="input scene-edit-object-shape">
+                        ${SUPPORTED_SHAPES_LIST.map(s => `<option value="${s}" ${s === (primaryObj.shape_type || 'metaphor') ? 'selected' : ''}>${s}</option>`).join('')}
+                      </select>
+                    </div>
+                    <div class="scene-field-row">
+                      <label class="scene-field-label">Object Scale</label>
+                      <input type="number" class="input scene-edit-object-scale" min="0.5" max="2.0" step="0.1" value="${primaryObj.scale || 1.0}">
+                    </div>
+                  </div>
+                  <div class="scene-field-row">
+                    <label class="scene-field-label">Object Accent Color</label>
+                    <div class="color-input-wrapper">
+                      <input type="color" class="scene-edit-object-color-picker" value="${primaryObj.color_hex || '#7657FF'}">
+                      <input type="text" class="input scene-edit-object-color" value="${escapeHtml(primaryObj.color_hex || '#7657FF')}" style="flex: 1; font-family: var(--font-mono); font-size: 12px;">
+                    </div>
+                  </div>
+                  <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 4px;">
+                    <div class="scene-field-row">
+                      <label class="scene-field-label">Headline Font Size</label>
+                      <input type="number" class="input scene-edit-typo-size" min="18" max="64" step="2" value="${primaryTypo.font_size || 36}">
+                    </div>
+                    <div class="scene-field-row">
+                      <label class="scene-field-label">Headline Color</label>
+                      <input type="color" class="scene-edit-typo-color-picker" value="${primaryTypo.color_hex || '#FFFFFF'}" style="height: 36px; width: 100%; border: 1px solid var(--border); border-radius: var(--radius-sm); cursor: pointer; background: transparent;">
+                    </div>
+                  </div>
+                  <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px;">
+                    <div class="scene-field-row">
+                      <label class="scene-field-label">Headline Weight</label>
+                      <select class="input scene-edit-typo-weight">
+                        <option value="bold" ${primaryTypo.weight === 'bold' ? 'selected' : ''}>Bold</option>
+                        <option value="normal" ${primaryTypo.weight === 'normal' ? 'selected' : ''}>Normal</option>
+                        <option value="light" ${primaryTypo.weight === 'light' ? 'selected' : ''}>Light</option>
+                      </select>
+                    </div>
+                    <div class="scene-field-row">
+                      <label class="scene-field-label">Alignment</label>
+                      <select class="input scene-edit-typo-align">
+                        <option value="center" ${primaryTypo.alignment === 'center' ? 'selected' : ''}>Center</option>
+                        <option value="left" ${primaryTypo.alignment === 'left' ? 'selected' : ''}>Left</option>
+                        <option value="right" ${primaryTypo.alignment === 'right' ? 'selected' : ''}>Right</option>
+                      </select>
+                    </div>
+                  </div>
                 </div>
               </div>
-              <div>
-                <label style="font-size: 11px; color: var(--text-muted); display: block; margin-bottom: 2px;">Scene Title</label>
-                <input type="text" class="input scene-edit-title" value="${escapeHtml(sc.title || '')}" style="width: 100%; font-size: 13px;">
-              </div>
-              <div>
-                <label style="font-size: 11px; color: var(--text-muted); display: block; margin-bottom: 2px;">Voiceover Narration</label>
-                <textarea class="textarea scene-edit-narration" rows="2" style="width: 100%; font-size: 12px;">${escapeHtml(sc.narration || '')}</textarea>
-              </div>
-              <div style="display: flex; gap: 8px; font-size: 11px; color: var(--text-muted);">
-                <span>Visual Prompt: <strong style="color: var(--text-secondary);">${escapeHtml(sc.visual_prompt || sc.metaphor || 'abstract')}</strong></span>
-              </div>
-            `;
+            </div>
+          `;
 
-            const titleInput = sceneCard.querySelector('.scene-edit-title');
-            const narrInput = sceneCard.querySelector('.scene-edit-narration');
-            titleInput.addEventListener('change', (e) => {
-              sc.title = e.target.value;
-            });
-            narrInput.addEventListener('change', (e) => {
-              sc.narration = e.target.value;
-            });
+          // Mark dirty helper
+          const markDirty = () => {
+            sceneCard.classList.add('is-dirty');
+            const pill = sceneCard.querySelector('.scene-unsaved-pill');
+            if (pill) pill.style.display = 'inline-block';
+            updateUnsavedStatus();
+          };
 
-            const regenBtn = sceneCard.querySelector('.btn-regen-scene');
-            regenBtn.addEventListener('click', async () => {
-              if (!currentProjectId || !sc.scene_id) return;
-              regenBtn.textContent = '⏳ Regenerating...';
-              regenBtn.disabled = true;
-              try {
-                const regenRes = await fetch(`${apiBase}/api/projects/${currentProjectId}/creative/plan/scenes/${sc.scene_id}/regenerate`, {
-                  method: 'POST',
-                  headers: { 'Content-Type': 'application/json' },
-                  body: JSON.stringify({ instructions: 'Make visual metaphor and hook more punchy' })
-                });
-                if (regenRes.ok) {
-                  const updatedScene = await regenRes.json();
-                  sc.title = updatedScene.title;
-                  sc.narration = updatedScene.narration;
-                  titleInput.value = updatedScene.title;
-                  narrInput.value = updatedScene.narration;
-                  regenBtn.textContent = '✓ Done';
-                  setTimeout(() => { regenBtn.textContent = '🔄 Regenerate'; regenBtn.disabled = false; }, 1500);
-                } else {
-                  throw new Error(`HTTP ${regenRes.status}`);
-                }
-              } catch (re) {
-                alert(`Regeneration failed: ${re.message}`);
-                regenBtn.textContent = '🔄 Regenerate';
-                regenBtn.disabled = false;
+          // Toggle drawer handler
+          const toggleBtn = sceneCard.querySelector('.btn-toggle-scene-editor');
+          const drawer = sceneCard.querySelector('.scene-editor-drawer');
+          toggleBtn.addEventListener('click', () => {
+            const isHidden = drawer.style.display === 'none';
+            drawer.style.display = isHidden ? 'flex' : 'none';
+            toggleBtn.textContent = isHidden ? '▲ Collapse' : '✏️ Controls';
+          });
+
+          // Input element selectors
+          const titleInput = sceneCard.querySelector('.scene-edit-title');
+          const narrInput = sceneCard.querySelector('.scene-edit-narration');
+          const durInput = sceneCard.querySelector('.scene-edit-duration');
+          const beatSelect = sceneCard.querySelector('.scene-edit-beat');
+          const metaphorSelect = sceneCard.querySelector('.scene-edit-metaphor');
+          const styleInput = sceneCard.querySelector('.scene-edit-style-instructions');
+
+          const bgColorPicker = sceneCard.querySelector('.scene-edit-bg-color-picker');
+          const bgColorInput = sceneCard.querySelector('.scene-edit-bg-color');
+          const gridCheckbox = sceneCard.querySelector('.scene-edit-grid-overlay');
+
+          const zoomInput = sceneCard.querySelector('.scene-edit-camera-zoom');
+          const endZoomInput = sceneCard.querySelector('.scene-edit-camera-end-zoom');
+          const panXInput = sceneCard.querySelector('.scene-edit-camera-pan-x');
+          const panYInput = sceneCard.querySelector('.scene-edit-camera-pan-y');
+          const easingSelect = sceneCard.querySelector('.scene-edit-camera-easing');
+
+          const transInSelect = sceneCard.querySelector('.scene-edit-transition-in');
+          const transOutSelect = sceneCard.querySelector('.scene-edit-transition-out');
+          const transDurInput = sceneCard.querySelector('.scene-edit-transition-duration');
+
+          const objShapeSelect = sceneCard.querySelector('.scene-edit-object-shape');
+          const objScaleInput = sceneCard.querySelector('.scene-edit-object-scale');
+          const objColorPicker = sceneCard.querySelector('.scene-edit-object-color-picker');
+          const objColorInput = sceneCard.querySelector('.scene-edit-object-color');
+
+          const typoSizeInput = sceneCard.querySelector('.scene-edit-typo-size');
+          const typoColorPicker = sceneCard.querySelector('.scene-edit-typo-color-picker');
+          const typoWeightSelect = sceneCard.querySelector('.scene-edit-typo-weight');
+          const typoAlignSelect = sceneCard.querySelector('.scene-edit-typo-align');
+
+          // Change listeners
+          titleInput.addEventListener('input', (e) => {
+            sc.title = e.target.value;
+            if (sc.typography && sc.typography[0]) sc.typography[0].text = e.target.value;
+            markDirty();
+          });
+
+          narrInput.addEventListener('input', (e) => {
+            sc.narration = e.target.value;
+            markDirty();
+          });
+
+          durInput.addEventListener('change', (e) => {
+            const val = parseFloat(e.target.value);
+            if (!isNaN(val) && val >= 0.5 && val <= 60.0) {
+              sc.duration = Math.round(val * 10) / 10;
+              recalculatePlanTiming(currentPlan);
+              const badge = sceneCard.querySelector('.scene-duration-badge');
+              if (badge) badge.textContent = `${sc.duration.toFixed(1)}s`;
+              updateStoryboardStats(currentPlan);
+            }
+            markDirty();
+          });
+
+          beatSelect.addEventListener('change', (e) => {
+            sc.narrative_beat = e.target.value;
+            markDirty();
+          });
+
+          metaphorSelect.addEventListener('change', (e) => {
+            sc.metaphor = e.target.value;
+            if (sc.objects && sc.objects[0]) sc.objects[0].metaphor = e.target.value;
+            markDirty();
+          });
+
+          styleInput.addEventListener('input', (e) => {
+            sc.style_instructions = e.target.value;
+            markDirty();
+          });
+
+          bgColorPicker.addEventListener('input', (e) => {
+            bgColorInput.value = e.target.value;
+            sc.background.color_hex = e.target.value;
+            markDirty();
+          });
+          bgColorInput.addEventListener('change', (e) => {
+            bgColorPicker.value = e.target.value;
+            sc.background.color_hex = e.target.value;
+            markDirty();
+          });
+
+          gridCheckbox.addEventListener('change', (e) => {
+            sc.background.grid_overlay = e.target.checked;
+            markDirty();
+          });
+
+          zoomInput.addEventListener('change', (e) => {
+            const z = parseFloat(e.target.value);
+            if (!isNaN(z)) sc.camera.zoom = z;
+            markDirty();
+          });
+          endZoomInput.addEventListener('change', (e) => {
+            const ez = parseFloat(e.target.value);
+            if (!isNaN(ez)) sc.camera.end_zoom = ez;
+            markDirty();
+          });
+          panXInput.addEventListener('change', (e) => {
+            const px = parseFloat(e.target.value);
+            if (!isNaN(px)) sc.camera.pan_x = px;
+            markDirty();
+          });
+          panYInput.addEventListener('change', (e) => {
+            const py = parseFloat(e.target.value);
+            if (!isNaN(py)) sc.camera.pan_y = py;
+            markDirty();
+          });
+          easingSelect.addEventListener('change', (e) => {
+            sc.camera.easing = e.target.value;
+            markDirty();
+          });
+
+          transInSelect.addEventListener('change', (e) => {
+            sc.transitions.transition_in = e.target.value;
+            markDirty();
+          });
+          transOutSelect.addEventListener('change', (e) => {
+            sc.transitions.transition_out = e.target.value;
+            markDirty();
+          });
+          transDurInput.addEventListener('change', (e) => {
+            const td = parseFloat(e.target.value);
+            if (!isNaN(td)) sc.transitions.duration = td;
+            markDirty();
+          });
+
+          objShapeSelect.addEventListener('change', (e) => {
+            if (sc.objects && sc.objects[0]) sc.objects[0].shape_type = e.target.value;
+            markDirty();
+          });
+          objScaleInput.addEventListener('change', (e) => {
+            const scVal = parseFloat(e.target.value);
+            if (!isNaN(scVal) && sc.objects && sc.objects[0]) sc.objects[0].scale = scVal;
+            markDirty();
+          });
+          objColorPicker.addEventListener('input', (e) => {
+            objColorInput.value = e.target.value;
+            if (sc.objects && sc.objects[0]) sc.objects[0].color_hex = e.target.value;
+            markDirty();
+          });
+          objColorInput.addEventListener('change', (e) => {
+            objColorPicker.value = e.target.value;
+            if (sc.objects && sc.objects[0]) sc.objects[0].color_hex = e.target.value;
+            markDirty();
+          });
+
+          typoSizeInput.addEventListener('change', (e) => {
+            const ts = parseInt(e.target.value, 10);
+            if (!isNaN(ts) && sc.typography && sc.typography[0]) sc.typography[0].font_size = ts;
+            markDirty();
+          });
+          typoColorPicker.addEventListener('input', (e) => {
+            if (sc.typography && sc.typography[0]) sc.typography[0].color_hex = e.target.value;
+            markDirty();
+          });
+          typoWeightSelect.addEventListener('change', (e) => {
+            if (sc.typography && sc.typography[0]) sc.typography[0].weight = e.target.value;
+            markDirty();
+          });
+          typoAlignSelect.addEventListener('change', (e) => {
+            if (sc.typography && sc.typography[0]) sc.typography[0].alignment = e.target.value;
+            markDirty();
+          });
+
+          // Chips click handler
+          const regenInput = sceneCard.querySelector('.scene-regen-instruction');
+          sceneCard.querySelectorAll('.scene-chip').forEach(chip => {
+            chip.addEventListener('click', () => {
+              const prompt = chip.dataset.prompt;
+              if (prompt && regenInput) {
+                regenInput.value = prompt;
+                regenInput.focus();
               }
             });
-
-            scenesContainer.appendChild(sceneCard);
           });
-        }
+
+          // Regenerate Scene handler (Real API call!)
+          const regenBtn = sceneCard.querySelector('.btn-regen-scene');
+          regenBtn.addEventListener('click', async () => {
+            if (!currentProjectId || !sc.scene_id) return;
+
+            const customInstructions = (regenInput && regenInput.value.trim()) ? regenInput.value.trim() : 'Make visual metaphor and hook more punchy';
+
+            // If there are unsaved edits across other scenes, save the plan first so the backend has them!
+            const dirtyCards = scenesContainer.querySelectorAll('.scene-editor-card.is-dirty');
+            if (dirtyCards.length > 0) {
+              await saveStoryboardPlanChanges(false);
+            }
+
+            regenBtn.textContent = '⏳ Regenerating...';
+            regenBtn.disabled = true;
+
+            try {
+              const regenRes = await fetch(`${apiBase}/api/projects/${currentProjectId}/creative/plan/scenes/${sc.scene_id}/regenerate`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ instructions: customInstructions })
+              });
+
+              if (regenRes.ok) {
+                const updatedScene = await regenRes.json();
+                currentPlan.storyboard[idx] = updatedScene;
+                recalculatePlanTiming(currentPlan);
+                updateStoryboardStats(currentPlan);
+
+                sc.title = updatedScene.title;
+                sc.narration = updatedScene.narration;
+                sc.metaphor = updatedScene.metaphor;
+                if (updatedScene.duration) sc.duration = updatedScene.duration;
+                if (updatedScene.background) sc.background = updatedScene.background;
+                if (updatedScene.camera) sc.camera = updatedScene.camera;
+                if (updatedScene.transitions) sc.transitions = updatedScene.transitions;
+                if (updatedScene.objects) sc.objects = updatedScene.objects;
+                if (updatedScene.typography) sc.typography = updatedScene.typography;
+
+                titleInput.value = updatedScene.title || '';
+                narrInput.value = updatedScene.narration || '';
+                if (metaphorSelect && updatedScene.metaphor) metaphorSelect.value = updatedScene.metaphor;
+                if (durInput && updatedScene.duration) durInput.value = Number(updatedScene.duration).toFixed(1);
+                if (bgColorInput && updatedScene.background && updatedScene.background.color_hex) {
+                  bgColorInput.value = updatedScene.background.color_hex;
+                  bgColorPicker.value = updatedScene.background.color_hex;
+                }
+
+                sceneCard.classList.remove('is-dirty');
+                const pill = sceneCard.querySelector('.scene-unsaved-pill');
+                if (pill) pill.style.display = 'none';
+                updateUnsavedStatus();
+
+                regenBtn.textContent = '✅ Updated';
+                setTimeout(() => { regenBtn.textContent = '🔄 Regenerate'; regenBtn.disabled = false; }, 2000);
+              } else {
+                let errText = `HTTP ${regenRes.status}`;
+                try {
+                  const errJson = await regenRes.json();
+                  errText = errJson.detail || errText;
+                } catch (e) {}
+                throw new Error(errText);
+              }
+            } catch (err) {
+              alert('Regeneration failed: ' + err.message);
+              regenBtn.textContent = '❌ Failed';
+              setTimeout(() => { regenBtn.textContent = '🔄 Regenerate'; regenBtn.disabled = false; }, 2000);
+            }
+          });
+
+          scenesContainer.appendChild(sceneCard);
+        });
+
+        updateUnsavedStatus();
+      }
+
+      // Backward compatible alias
+      function renderStoryboardFromPlan(plan, project) {
+        return renderStoryboardEditor(plan, project);
       }
 
       // Open Project Workflow
@@ -2932,7 +3603,7 @@
         document.getElementById('draft-meta-fps').textContent = `${project.frame_rate || 30} fps`;
         document.getElementById('draft-meta-created').textContent = project.creation_date ? new Date(project.creation_date).toLocaleString() : 'Recent';
         document.getElementById('draft-meta-id').textContent = project.project_id;
-        
+
         const renameInput = document.getElementById('draft-rename-input');
         renameInput.value = project.name || '';
 
@@ -3109,7 +3780,7 @@
             const card = document.createElement('div');
             card.className = 'project-card-item';
             const dateStr = p.creation_date ? new Date(p.creation_date).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' }) : 'Recent';
-            
+
             const statusBadgeClass = p.status === 'completed' ? 'badge-success' :
               (p.status === 'failed' ? 'badge-error' :
               (p.status === 'rendering' ? 'badge-warning' :
@@ -3250,7 +3921,7 @@
             card.className = 'project-card';
             const createdStr = p.creation_date ? new Date(p.creation_date).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' }) : 'Recent';
             const updatedStr = p.updated_at ? new Date(p.updated_at).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' }) : createdStr;
-            
+
             const statusBadgeClass = p.status === 'completed' ? 'badge-success' :
               (p.status === 'failed' ? 'badge-error' :
               (p.status === 'rendering' ? 'badge-warning' :
@@ -3429,7 +4100,7 @@
                 <h3 class="job-card-title">${escapeHtml(j.topic || 'Video Production Render')}</h3>
                 <span class="badge ${statusBadgeClass}">${escapeHtml(j.status)}</span>
               </div>
-              
+
               <div>
                 <div style="display: flex; justify-content: space-between; font-size: 12px; color: var(--text-secondary); margin-bottom: 4px;">
                   <span>Stage: <strong>${escapeHtml(j.stage || 'queued')}</strong></span>
