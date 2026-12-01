@@ -1675,6 +1675,16 @@
       });
 
       function openGuidedModal() {
+        currentProjectId = null;
+        currentPlan = null;
+        currentJobId = null;
+        activeBrief = null;
+        activeDirections = [];
+        selectedDirection = null;
+        if (activeJobPollInterval) {
+          clearInterval(activeJobPollInterval);
+          activeJobPollInterval = null;
+        }
         guidedModal.classList.add('open');
         goToStep(1);
       }
@@ -1752,6 +1762,15 @@
           }
         } else if (currentStep === 3) {
           // Storyboard approved -> Persist manual edits to saved production plan first!
+          if (!currentProjectId) {
+            alert('Cannot proceed: Valid project ID is required for storyboard persistence.');
+            return;
+          }
+          if (!currentPlan || !currentPlan.plan_id) {
+            alert('Cannot proceed: No valid production plan found to persist.');
+            return;
+          }
+
           guideFooterBtnNext.disabled = true;
           guideFooterBtnNext.textContent = 'Saving Plan...';
 
@@ -1773,25 +1792,27 @@
             }
 
             // Persist plan via PUT /api/projects/{projectId}/creative/plan
-            if (currentProjectId && currentPlan) {
-              const saveRes = await fetch(`${apiBase}/api/projects/${currentProjectId}/creative/plan`, {
-                method: 'PUT',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify(currentPlan)
-              });
+            const saveRes = await fetch(`${apiBase}/api/projects/${currentProjectId}/creative/plan`, {
+              method: 'PUT',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify(currentPlan)
+            });
 
-              if (!saveRes.ok) {
-                let errMsg = `HTTP ${saveRes.status}`;
-                try {
-                  const errPayload = await saveRes.json();
-                  errMsg = errPayload.detail || (errPayload.error && errPayload.error.message) || errMsg;
-                } catch (e) {}
-                throw new Error(errMsg);
-              }
-
-              // Update currentPlan with authoritative server response
-              currentPlan = await saveRes.json();
+            if (!saveRes.ok) {
+              let errMsg = `HTTP ${saveRes.status}`;
+              try {
+                const errPayload = await saveRes.json();
+                errMsg = errPayload.detail || (errPayload.error && errPayload.error.message) || errMsg;
+              } catch (e) {}
+              throw new Error(errMsg);
             }
+
+            // Update currentPlan with authoritative server response and verify plan_id
+            const savedPlan = await saveRes.json();
+            if (!savedPlan || !savedPlan.plan_id) {
+              throw new Error('Server returned invalid plan data after persistence');
+            }
+            currentPlan = savedPlan;
 
             // Successfully persisted -> Proceed to Step 4 and submit job
             goToStep(4);
@@ -1811,6 +1832,10 @@
 
       // Reference Video Upload & Visual DNA Polling Integration
       async function uploadAndAnalyzeReference(file, projectId) {
+        if (!projectId) {
+          throw new Error('Valid project ID is required for reference video analysis');
+        }
+
         directionsContainer.innerHTML = `
           <div style="background: var(--surface-elevated); border: 1px solid var(--accent); border-radius: var(--radius-md); padding: 24px 20px; text-align: center;">
             <div class="spinner" style="margin: 0 auto 12px auto;"></div>
@@ -1832,7 +1857,7 @@
 
         const formData = new FormData();
         formData.append('file', file);
-        if (projectId) formData.append('project_id', projectId);
+        formData.append('project_id', projectId);
 
         // 1. Upload file using POST /api/analysis/upload
         let job = null;
@@ -1906,17 +1931,32 @@
       }
 
       async function startGuidedCreationFlow(promptText) {
+        // Requirement 1 & 7: Reset currentProjectId and workflow state at the beginning of every creation session
+        currentProjectId = null;
+        currentPlan = null;
+        currentJobId = null;
+        activeBrief = null;
+        activeDirections = [];
+        selectedDirection = null;
+        if (activeJobPollInterval) {
+          clearInterval(activeJobPollInterval);
+          activeJobPollInterval = null;
+        }
+
+        guideFooterBtnNext.disabled = true;
+
         directionsContainer.innerHTML = `
           <div style="text-align: center; padding: 30px; color: var(--text-muted);">
             <div class="spinner" style="margin: 0 auto 12px auto;"></div>
-            <div>Initializing creation session...</div>
+            <div>Initializing persistent project...</div>
           </div>
         `;
 
         const ratio = currentCreationMode === 'advanced' ? homeOptRatio.value : '9:16';
         const isReconstruction = !!attachedRefFile;
         const projName = promptText ? promptText.slice(0, 40) : (attachedRefFile ? `DNA: ${attachedRefFile.name}`.slice(0, 40) : 'Mimic Production');
-        
+
+        // Requirement 2 & 3: Check HTTP response from POST /api/projects. Stop workflow on failure.
         try {
           const pRes = await fetch(`${apiBase}/api/projects`, {
             method: 'POST',
@@ -1929,16 +1969,50 @@
             })
           });
 
-          if (pRes.ok) {
-            const pData = await pRes.json();
-            currentProjectId = pData.project_id;
+          if (!pRes.ok) {
+            let errMsg = `Server returned status ${pRes.status}`;
+            try {
+              const errPayload = await pRes.json();
+              errMsg = errPayload.detail || (errPayload.error && errPayload.error.message) || errMsg;
+            } catch (e) {}
+            throw new Error(errMsg);
           }
-        } catch (e) {
-          console.warn('Could not persist project prior to directions:', e);
+
+          const pData = await pRes.json();
+          if (!pData || !pData.project_id) {
+            throw new Error('Project creation response did not contain a valid project ID');
+          }
+          currentProjectId = pData.project_id;
+        } catch (projErr) {
+          console.error('Project creation failed:', projErr);
+          currentProjectId = null;
+          guideFooterBtnNext.disabled = true;
+          directionsContainer.innerHTML = `
+            <div style="background: var(--surface-elevated); border: 1px solid var(--error); border-radius: var(--radius-md); padding: 18px; text-align: left;">
+              <div style="font-weight: 700; color: var(--error); font-family: var(--font-display);">Project Initialization Failed</div>
+              <div style="font-size: 13px; color: var(--text-secondary); margin-top: 6px;">
+                Could not initialize a persistent production project on the server: ${escapeHtml(projErr.message)}. A persistent project is required to track your production plan and render video.
+              </div>
+              <div style="margin-top: 12px; display: flex; gap: 8px;">
+                <button type="button" class="btn btn-sm btn-outline" id="btn-retry-project">Try Again</button>
+                <button type="button" class="btn btn-sm btn-ghost" id="btn-cancel-project">Cancel</button>
+              </div>
+            </div>
+          `;
+          const retryBtn = document.getElementById('btn-retry-project');
+          const cancelBtn = document.getElementById('btn-cancel-project');
+          if (retryBtn) retryBtn.addEventListener('click', () => startGuidedCreationFlow(promptText));
+          if (cancelBtn) cancelBtn.addEventListener('click', closeGuidedModal);
+          return; // Stop workflow immediately!
         }
 
+        // Requirement 5: Require valid project ID before reference video upload
         let extractedVisualDna = null;
         if (attachedRefFile) {
+          if (!currentProjectId) {
+            console.error('Cannot upload reference video without a valid project ID');
+            return;
+          }
           try {
             extractedVisualDna = await uploadAndAnalyzeReference(attachedRefFile, currentProjectId);
           } catch (dnaErr) {
@@ -1962,6 +2036,12 @@
           }
         }
 
+        // Requirement 4 & 5: Require valid project ID before requesting creative directions; no stateless fallback
+        if (!currentProjectId) {
+          console.error('Cannot request creative directions without a valid project ID');
+          return;
+        }
+
         // Prepare Creative Brief with creation_mode mapped according to schema!
         activeBrief = {
           topic: promptText ? promptText.slice(0, 100) : (attachedRefFile ? `Reconstruction: ${attachedRefFile.name}` : 'Commercial Concept'),
@@ -1980,21 +2060,24 @@
           </div>
         `;
 
-        guideFooterBtnNext.disabled = false;
+        // Strictly project-scoped endpoint: /api/projects/{currentProjectId}/creative/directions
+        const directionsUrl = `${apiBase}/api/projects/${currentProjectId}/creative/directions`;
 
-        // Fetch Creative Directions
         try {
-          const directionsUrl = currentProjectId
-            ? `${apiBase}/api/projects/${currentProjectId}/creative/directions`
-            : `${apiBase}/api/creative/directions`;
-
           const dirRes = await fetch(directionsUrl, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify(activeBrief)
           });
 
-          if (!dirRes.ok) throw new Error(`Status ${dirRes.status}`);
+          if (!dirRes.ok) {
+            let errMsg = `Status ${dirRes.status}`;
+            try {
+              const errPayload = await dirRes.json();
+              errMsg = errPayload.detail || errMsg;
+            } catch (e) {}
+            throw new Error(errMsg);
+          }
           const data = await dirRes.json();
           activeDirections = data.directions || [];
           renderCreativeDirections(activeDirections);
@@ -2003,15 +2086,28 @@
             selectedDirection = activeDirections[0];
             activeBrief.selected_direction_id = selectedDirection.direction_id;
           }
+          guideFooterBtnNext.disabled = false;
         } catch (err) {
-          console.warn('Backend creative directions fallback:', err);
+          console.error('Project creative directions error:', err);
           directionsContainer.innerHTML = `
-            <div style="background: var(--surface-elevated); border: 1px solid var(--border); border-radius: var(--radius-md); padding: 16px;">
-              <div style="font-weight: 700; color: var(--accent-soft); font-family: var(--font-display);">Standard Production Direction</div>
-              <div style="font-size: 13px; color: var(--text-secondary); margin-top: 4px;">Dynamic narrative pacing with matched visual metaphors for: "<strong>${escapeHtml(promptText || 'Video Production')}</strong>".</div>
-              <div style="margin-top: 10px; font-size: 12px; color: var(--text-muted);">Standard renderer pipeline ready.</div>
+            <div style="background: var(--surface-elevated); border: 1px solid var(--border); border-radius: var(--radius-md); padding: 18px; text-align: left;">
+              <div style="font-weight: 700; color: var(--error); font-family: var(--font-display);">Creative Directions Failed</div>
+              <div style="font-size: 13px; color: var(--text-secondary); margin-top: 6px;">
+                Could not retrieve creative directions: ${escapeHtml(err.message)}.
+              </div>
+              <div style="margin-top: 12px; display: flex; gap: 8px;">
+                <button type="button" class="btn btn-sm btn-outline" id="btn-retry-directions">Try Again</button>
+                <button type="button" class="btn btn-sm btn-ghost" id="btn-cancel-directions">Cancel</button>
+              </div>
             </div>
           `;
+          const retryDirBtn = document.getElementById('btn-retry-directions');
+          const cancelDirBtn = document.getElementById('btn-cancel-directions');
+          if (retryDirBtn) {
+            retryDirBtn.addEventListener('click', () => startGuidedCreationFlow(promptText));
+          }
+          if (cancelDirBtn) cancelDirBtn.addEventListener('click', closeGuidedModal);
+          guideFooterBtnNext.disabled = true;
           selectedDirection = null;
         }
       }
@@ -2050,6 +2146,11 @@
 
       // Step C: Compile Plan and Display Script & Storyboard
       async function compileAndShowStoryboard() {
+        // Requirement 4 & 5: Require valid project ID before production plan creation; no stateless fallback
+        if (!currentProjectId) {
+          throw new Error('Valid project ID is required for production plan creation');
+        }
+
         const engineType = document.getElementById('guide-opt-engine').value;
         const style = document.getElementById('guide-opt-style').value;
         const ratio = document.getElementById('guide-opt-ratio').value;
@@ -2063,9 +2164,8 @@
           activeBrief.selected_direction_id = selectedDirection.direction_id;
         }
 
-        const planUrl = currentProjectId
-          ? `${apiBase}/api/projects/${currentProjectId}/creative/plan`
-          : `${apiBase}/api/creative/plan`;
+        // Strictly project-scoped endpoint: /api/projects/{currentProjectId}/creative/plan
+        const planUrl = `${apiBase}/api/projects/${currentProjectId}/creative/plan`;
 
         const payload = {
           brief: activeBrief,
@@ -2078,8 +2178,18 @@
           body: JSON.stringify(payload)
         });
 
-        if (!planRes.ok) throw new Error(`Plan creation failed (${planRes.status})`);
+        if (!planRes.ok) {
+          let errMsg = `Plan creation failed (${planRes.status})`;
+          try {
+            const errPayload = await planRes.json();
+            errMsg = errPayload.detail || errMsg;
+          } catch (e) {}
+          throw new Error(errMsg);
+        }
         currentPlan = await planRes.json();
+        if (!currentPlan || !currentPlan.plan_id) {
+          throw new Error('Production plan response missing valid plan ID');
+        }
 
         // Render script overview
         const script = currentPlan.script || {};
@@ -2166,6 +2276,14 @@
 
       // Step D: Submit Job and Poll Real Backend Progress
       async function submitJobAndPoll() {
+        // Requirement 5: Require valid project ID and saved plan before job submission
+        if (!currentProjectId) {
+          throw new Error('Valid project ID is required for job submission');
+        }
+        if (!currentPlan || !currentPlan.plan_id) {
+          throw new Error('Persisted production plan is required for job submission');
+        }
+
         const progressFill = document.getElementById('guide-progress-fill');
         const progressMsg = document.getElementById('guide-progress-msg');
         const jobStatusText = document.getElementById('guide-job-status');
@@ -2179,10 +2297,10 @@
 
         try {
           const jobPayload = {
-            project_id: currentProjectId || undefined,
+            project_id: currentProjectId,
             job_type: 'video_render',
-            use_saved_plan: !!(currentPlan && currentPlan.plan_id),
-            plan_id: currentPlan ? currentPlan.plan_id : undefined,
+            use_saved_plan: true,
+            plan_id: currentPlan.plan_id,
             topic: activeBrief ? activeBrief.topic : 'Production Video'
           };
 
