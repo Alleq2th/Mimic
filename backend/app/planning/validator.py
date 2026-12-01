@@ -131,7 +131,12 @@ class CreativePlanValidator:
 
     @staticmethod
     def _text_units(plan: ProductionPlanSchema) -> List[Dict[str, Any]]:
-        """Every place a plan asserts something: narration, on-screen text, titles, script."""
+        """
+        Every place a plan asserts something: scene narration, titles, badges,
+        keyphrases and typography; script title, hook, every beat title and
+        narration, CTA and full_narration. Identical text in several locations is
+        one unit (audited and scored once) that lists all of its locations.
+        """
         raw: List[tuple] = []
         for sc in plan.storyboard or []:
             for sent in split_sentences(sc.narration or ""):
@@ -158,6 +163,8 @@ class CreativePlanValidator:
                     raw.append((sent, f"script.{b.beat_id}", "script"))
             for sent in split_sentences(script.cta or ""):
                 raw.append((sent, "script.cta", "script"))
+            for sent in split_sentences(getattr(script, "full_narration", "") or ""):
+                raw.append((sent, "script.full_narration", "script"))
 
         units: Dict[str, Dict[str, Any]] = {}
         for text, loc, kind in raw:
@@ -165,7 +172,8 @@ class CreativePlanValidator:
             if not key:
                 continue
             u = units.setdefault(key, {"text": text.strip(), "locations": [], "kinds": set()})
-            u["locations"].append(loc)
+            if loc not in u["locations"]:
+                u["locations"].append(loc)
             u["kinds"].add(kind)
         return list(units.values())
 
@@ -218,6 +226,159 @@ class CreativePlanValidator:
                 if ClaimAuditor.detect(c.claim_text, brief):
                     add("metaphor_contains_material_claim", c, where,
                         "A material factual assertion is labelled as a creative metaphor.")
+
+        issues.extend(cls._reconcile_claim_records(plan, brief, seen))
+        return issues
+
+    # ------------------------------------------------------------------
+    # Task 03.2.2: reconcile claim records with the plan's actual content
+    # ------------------------------------------------------------------
+    @staticmethod
+    def _norm(text: Optional[str]) -> str:
+        return re.sub(r"\s+", " ", (text or "").strip().lower()).rstrip(".!?")
+
+    @classmethod
+    def _scene_location_texts(cls, sc, plan) -> Dict[str, List[str]]:
+        texts: Dict[str, List[str]] = {
+            "narration": [sc.narration or ""],
+            "title": [sc.title or ""],
+            "badge": [sc.badge or ""],
+            "keyphrase": [sc.keyphrase or ""],
+        }
+        for t in sc.typography or []:
+            texts.setdefault(f"typography:{t.role}", []).append(t.text or "")
+        md = getattr(sc, "metaphor_detail", None)
+        if md is not None:
+            vo = md.get("visual_object") if isinstance(md, dict) else getattr(md, "visual_object", None)
+            co = md.get("concept") if isinstance(md, dict) else getattr(md, "concept", None)
+            texts["visual"] = [f"Visual metaphor: {vo} represents {co}"]
+        return texts
+
+    @classmethod
+    def _script_location_texts(cls, plan) -> Dict[str, List[str]]:
+        script = plan.script
+        if not script:
+            return {}
+        texts: Dict[str, List[str]] = {
+            "script.title": [script.title or ""],
+            "script.hook": [script.hook or ""],
+            "script.cta": [script.cta or ""],
+            "script.full_narration": [getattr(script, "full_narration", "") or ""],
+        }
+        for b in script.beats or []:
+            texts[f"script.{b.beat_id}"] = [b.narration or ""]
+            texts[f"script.{b.beat_id}:title"] = [b.title or ""]
+        return texts
+
+    @classmethod
+    def _text_in(cls, claim_text: str, candidates: List[str]) -> bool:
+        needle = cls._norm(claim_text)
+        if not needle:
+            return False
+        return any(needle in cls._norm(c) for c in candidates if c)
+
+    @classmethod
+    def _reconcile_claim_records(cls, plan: ProductionPlanSchema, brief, seen: set) -> List[Dict[str, Any]]:
+        issues: List[Dict[str, Any]] = []
+
+        def add(kind, text, where, msg):
+            key = (kind, text, where)
+            if key not in seen:
+                seen.add(key)
+                issues.append({"kind": kind, "claim_text": text, "where": where, "message": msg})
+
+        script_texts = cls._script_location_texts(plan)
+        scene_texts = {sc.scene_id: cls._scene_location_texts(sc, plan) for sc in plan.storyboard or []}
+        all_texts: List[str] = []
+        for loc_map in list(scene_texts.values()) + [script_texts]:
+            for vals in loc_map.values():
+                all_texts.extend(vals)
+
+        def check_location(c, where, loc_map):
+            loc = (c.location or "").strip()
+            if not cls._text_in(c.claim_text, all_texts):
+                add("stale_claim_record", c.claim_text, where,
+                    "Claim record describes text that no longer appears anywhere in the plan.")
+                return
+            if not loc:
+                return
+            if loc.startswith("script."):
+                cand = script_texts.get(loc)
+            elif loc_map is not None:
+                cand = loc_map.get(loc)
+            else:
+                # plan-level record: the location may be in any scene
+                cand = [t for m in scene_texts.values() for t in m.get(loc, [])]
+            if cand is None:
+                add("claim_location_mismatch", c.claim_text, where,
+                    f"Claim record names location '{loc}', which does not exist.")
+            elif not cls._text_in(c.claim_text, cand):
+                add("claim_location_mismatch", c.claim_text, where,
+                    f"Claim text does not appear at its stated location '{loc}'.")
+
+        def check_record(c, where):
+            cat, status = c.claim_category, c.verification_status
+            ref = (c.supporting_reference or "").strip()
+            # Evidence a record cites must be the brief's own text and must support it.
+            if (c.supporting_evidence or (ref.startswith("brief.") and not ref.startswith("brief.topic"))) and brief is not None:
+                ok, reason = ClaimAuditor.evidence_supports(c.claim_text, brief, ref, c.supporting_evidence)
+                if not ok:
+                    msgs = {
+                        "reference_unresolvable": f"Claim cites '{ref or 'no reference'}', which does not resolve to brief content.",
+                        "evidence_not_in_reference": "Claim's supporting_evidence is not the text at its supporting_reference.",
+                        "unrelated_evidence": "Claim's attached evidence does not support the claim text.",
+                        "evidence_does_not_cover_claim": "Claim asserts more than its attached evidence establishes.",
+                    }
+                    kind = "unrelated_evidence" if reason in ("unrelated_evidence", "evidence_does_not_cover_claim") \
+                        else "evidence_reference_mismatch"
+                    add(kind, c.claim_text, where, msgs[reason])
+            if c.claim_text.startswith("Visual metaphor:"):
+                return
+            recomputed = ClaimAuditor.classify_sentence(c.claim_text, brief, is_cta=(cat == "call_to_action"))
+            material_now = ClaimCategory(recomputed.claim_category) in MATERIAL_CATEGORIES
+            material_rec = ClaimCategory(cat) in MATERIAL_CATEGORIES
+            if material_now and not material_rec and cat not in ("creative_metaphor",):
+                add("category_understates_claim", c.claim_text, where,
+                    f"Claim is labelled '{cat}' but its text makes a material {recomputed.claim_category} assertion.")
+            if material_rec and status == "creative_license":
+                add("material_claim_marked_creative_license", c.claim_text, where,
+                    "A material factual claim is marked as creative license.")
+            if status == "flagged_unsupported" and recomputed.verification_status in ("user_supplied", "verified") \
+                    and not material_rec:
+                add("status_inconsistent", c.claim_text, where,
+                    "Claim status and category disagree with what its text and evidence establish.")
+
+        scene_record_texts = set()
+        scene_record_dumps = set()
+        for sc in plan.storyboard or []:
+            dup = set()
+            for c in sc.claims or []:
+                key = (cls._norm(c.claim_text), c.location or "")
+                if key in dup:
+                    add("duplicate_claim_record", c.claim_text, sc.scene_id,
+                        "The same claim is recorded more than once at the same location.")
+                dup.add(key)
+                scene_record_texts.add(cls._norm(c.claim_text))
+                scene_record_dumps.add(c.model_dump_json())
+                check_location(c, sc.scene_id, scene_texts.get(sc.scene_id))
+                check_record(c, sc.scene_id)
+        for c in plan.claims or []:
+            # Plan-level records that mirror a scene record exactly were checked above.
+            if c.model_dump_json() not in scene_record_dumps:
+                check_location(c, "plan", None)
+                check_record(c, "plan")
+
+        # Every material assertion in the plan needs a claim record.
+        record_texts = scene_record_texts | {cls._norm(c.claim_text) for c in plan.claims or []}
+        for unit in cls._text_units(plan):
+            key = cls._norm(unit["text"])
+            if key in record_texts:
+                continue
+            is_cta = "script.cta" in unit["locations"]
+            a = ClaimAuditor.assess(unit["text"], brief, is_cta=is_cta)
+            if a.is_material:
+                add("claim_missing_from_provenance", unit["text"], ", ".join(unit["locations"]),
+                    "Material assertion has no structured claim record.")
         return issues
 
     @classmethod
@@ -397,6 +558,7 @@ class CreativePlanValidator:
         all_narrations = " ".join(sc.narration for sc in scenes)
         unsupported_claims_found: List[Dict[str, Any]] = []
         material_claims: List[Dict[str, Any]] = []
+        unverified_statements: List[Dict[str, Any]] = []
         severity_penalties = 0.0
         penalised = set()
         cta_text_norm = ((brief.call_to_action if brief else plan.script.cta) or "").strip().lower().rstrip(".!")
@@ -406,6 +568,12 @@ class CreativePlanValidator:
             is_cta = "script.cta" in unit["locations"] or (cta_text_norm and text.strip().lower().rstrip(".!") == cta_text_norm)
             a = ClaimAuditor.assess(text, brief, is_cta=bool(is_cta))
             if not a.is_material:
+                if "narration" in unit["kinds"] or "script" in unit["kinds"]:
+                    c = ClaimAuditor.classify_sentence(text, brief, is_cta=bool(is_cta))
+                    if c.verification_status == "unverified" and c.warning_notes and \
+                            c.claim_category in ("general_statement", "technical_explanation", "conceptual_explanation"):
+                        unverified_statements.append({"text": text, "category": c.claim_category,
+                                                      "locations": unit["locations"]})
                 continue
             supported = a.is_supported
             entry = {
@@ -440,6 +608,24 @@ class CreativePlanValidator:
                 elif d.kind == "product_integration":
                     penalty = 20.0
                     msg = f"{where} introduces third-party integration ('{d.matched.title()}') not specified in the brief."
+                elif d.kind == "superiority":
+                    penalty = 20.0
+                    msg = f"{where} makes an unsupported superiority or comparison claim ('{d.matched}')."
+                elif d.kind == "popularity":
+                    penalty = 20.0
+                    msg = f"{where} makes an unsupported popularity or preference claim ('{d.matched}')."
+                elif d.kind == "audience_generalization":
+                    penalty = 15.0
+                    msg = f"{where} makes an unsupported audience-wide generalisation ('{d.matched}')."
+                elif d.kind == "statistic":
+                    penalty = 20.0
+                    msg = f"{where} cites an unsupported statistic or quantity ('{d.matched}')."
+                elif d.kind == "established_fact":
+                    penalty = 20.0
+                    msg = f"{where} presents an unsupported assertion as established fact ('{d.matched}')."
+                elif d.kind == "absolute":
+                    penalty = 20.0
+                    msg = f"{where} makes an unqualified absolute assertion ('{d.matched}') with no supporting evidence."
                 elif d.kind == "disallowed":
                     penalty = 30.0
                     msg = f"{where} contains a claim the brief explicitly disallows ('{d.matched}')."
@@ -451,6 +637,13 @@ class CreativePlanValidator:
                     warnings.append(msg)
 
         has_unsupported_legacy = bool(unsupported_claims_found)
+        if unverified_statements:
+            # Explanatory statements are not blocking, but they are not facts either.
+            warnings.append(
+                f"{len(unverified_statements)} general or technical statement(s) are unverified: no supplied "
+                "evidence backs them. They are presented as explanation; qualify them or supply evidence if they "
+                "are meant as facts."
+            )
 
         # Structured claim records must match their actual evidence
         provenance_issues = cls._audit_structured_claims(plan, brief)
@@ -723,6 +916,7 @@ class CreativePlanValidator:
                 "unsupported_claims": unsupported_claims_found,
                 "material_claims": material_claims,
                 "material_claim_count": len(material_claims),
+                "unverified_statements": unverified_statements,
                 "supported_material_claim_count": supported_material,
                 "evidence_coverage_applicable": evidence_coverage_applicable,
                 "provenance_issues": provenance_issues,

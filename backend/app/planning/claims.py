@@ -1,5 +1,12 @@
 """
-Claim auditing shared by the deterministic provider and the plan validator (Task 03.2.1).
+Claim auditing shared by the deterministic provider and the plan validator
+(Task 03.2.1, extended in Task 03.2.2).
+
+Task 03.2.2 adds families of assertion signals (superiority and comparison
+morphology, popularity, audience-wide quantifiers, statistics and quantities,
+established-fact framing, unhedged absolutes) and a generic subject-predicate
+check for product sentences. Detection is heuristic: it narrows what can slip
+through, it is not complete factual verification.
 
 Principles
 - Evidence is only what the user supplied: verified claims, explicit features,
@@ -72,6 +79,10 @@ def _contains_sequence(haystack: Sequence[str], needle: Sequence[str]) -> bool:
     return any(list(haystack[i:i + n]) == list(needle) for i in range(len(haystack) - n + 1))
 
 
+def _norm(text: str) -> str:
+    return re.sub(r"\s+", " ", (text or "").strip().lower()).rstrip(".!?")
+
+
 def split_sentences(text: str) -> List[str]:
     parts = re.split(r"(?<=[.!?])\s+", (text or "").strip())
     return [p.strip() for p in parts if p.strip()]
@@ -92,6 +103,7 @@ RISK_PATTERNS = {
         r"\b\d+(\.\d+)?x\b", r"\bmultipl(y|ies)\b", r"\binstant(aneous)?\s+latency\b", r"\bsub-millisecond\b",
         r"\bzero\s+latency\b", r"\binfinite(ly)?\s+scal\w*\b", r"\b\d+[\d.]*\s*%\s*(faster|less|more|fewer|uptime|accuracy)\b",
         r"\btwice\s+as\b", r"\b(half|double)\s+the\s+time\b",
+        r"\bwithin\s+(seconds|minutes|hours|a\s+(day|minute|second))\b", r"\bin\s+(seconds|minutes)\b",
     ],
     ClaimCategory.SECURITY_COMPLIANCE: [
         r"\bunhackable\b", r"\b100\s*%\s*secure\b", r"\bzero\s+breach(es)?\b", r"\bbulletproof\b", r"\bimpenetrable\b",
@@ -137,6 +149,117 @@ FIGURATIVE_MARKERS = r"\b(is\s+like|like\s+a|like\s+an|as\s+if|think\s+of\s+it\s
 
 PRODUCT_NOUNS = r"\b(app|application|tool|platform|product|device|service|software|hardware|keyboard|camera|engine|suite|solution|system|brand|network|api|sdk)\b"
 
+# ---------------------------------------------------------------------------
+# Task 03.2.2: broader assertion detection
+#
+# These are families of linguistic signals (comparison morphology, quantifiers
+# over people, numeric quantities, evidential framing, absolutes, and a generic
+# subject-predicate check for product sentences), not a list of banned phrases.
+# They are heuristics: they catch far more wording than the 03.2.1 keyword
+# lists, but they are not complete factual verification.
+# ---------------------------------------------------------------------------
+HEDGES = (
+    r"\b(can|could|may|might|often|sometimes|tend\s+to|tends\s+to|typically|usually|frequently|"
+    r"many|some|several|perhaps|likely|possibly|potentially|in\s+many\s+cases|it\s+is\s+possible)\b"
+)
+NEGATION_START = r"^(does\s+not|doesn'?t|do\s+not|don'?t|is\s+not|isn'?t|are\s+not|aren'?t|cannot|can'?t|will\s+not|won'?t|not)\b"
+
+# Words that never form comparatives even though they end in -er / -est.
+NOT_COMPARATIVE = {
+    "rather", "other", "whether", "either", "neither", "never", "ever", "over", "under", "after", "later",
+    "order", "number", "together", "per", "user", "customer", "developer", "power", "matter", "paper",
+    "water", "computer", "server", "layer", "player", "member", "partner", "manager", "provider", "consumer",
+    "trader", "founder", "designer", "creator", "engineer", "freelancer", "builder", "owner", "buyer", "seller",
+}
+NOT_SUPERLATIVE = {
+    "interest", "request", "test", "honest", "rest", "west", "nest", "guest", "chest", "forest", "harvest",
+    "modest", "suggest", "invest", "manifest", "contest", "protest", "latest", "digest", "earnest", "quest",
+    "arrest", "priest", "crest", "pest", "vest", "zest", "unrest", "conquest", "inquest", "interest",
+}
+
+SUPERIORITY_PATTERNS = [
+    r"\b(the|our|its|world'?s|america'?s|europe'?s)\s+best\b(?!\s+practices?)", r"\bbest[- ](in[- ]class|selling|rated|of\s+breed)\b",
+    r"\b(market|industry|world|category|sector)[- ]lead\w*", r"\bthe\s+leading\b(?!\s+(cause|reason|driver|source))",
+    r"\bleaders?\s+in\b", r"\bleads\s+the\s+(market|industry|pack|way|field)\b", r"\btop[- ](rated|ranked|tier|performing|selling)\b",
+    r"\bthe\s+top\b(?!\s+of\b)", r"\boutperform\w*\b", r"\bout(pace|class|shine|sell|run)\w*\b", r"\bsurpass\w*\b",
+    r"\bbeats?\s+(every|all|any|the|its|other|rival|competitor)\w*\b", r"\bunlike\s+(other|traditional|legacy|competing|most|any)\b",
+    r"\b(no|nothing|nobody)\s+(other|else)\b", r"\bthe\s+only\b", r"\bunmatched\b", r"\bunrival+ed\b", r"\bunparalleled\b",
+    r"\bunbeatable\b", r"\bsecond\s+to\s+none\b", r"\bin\s+a\s+(league|class)\s+of\s+its\s+own\b", r"\bworld-class\b",
+    r"\bstate-of-the-art\b", r"\bcutting-edge\b", r"\bfirst[- ](ever|of\s+its\s+kind)\b", r"\b(number|no\.?)\s*(one|1)\b", r"(?<!\w)#\s?1\b",
+    r"\b(the|our|its)\s+(most|least)\s+(?!important\b|obvious\b|interesting\b)\w+",
+]
+POPULARITY_PATTERNS = [
+    r"\bloved\s+by\b", r"\b(trusted|used|chosen|preferred|relied\s+on|adopted|backed|endorsed|recommended)\s+by\b",
+    r"\b(most|wildly|hugely|increasingly|incredibly)\s+popular\b", r"\bpopular\s+(with|among)\b",
+    r"\b(everyone|everybody|people|developers|users|creators|customers|teams)'?s?\s+favou?rite\b", r"\bgo-to\b",
+    r"\b(everyone|everybody|the\s+world|the\s+internet|the\s+industry)\s+(is|are)\s+(switching|talking|using|loving|moving|adopting)\b",
+    r"\bjoin\s+(thousands|millions|hundreds|the\s+\w+\s+who)\b", r"\b(thousands|millions|billions|hundreds)\s+of\b",
+    r"\b(widely|broadly|universally)\s+(used|adopted|regarded|recognized|recognised|loved)\b", r"\bindustry[- ]standard\b",
+    r"\bbeloved\b", r"\bviral\b", r"\b(fans|customers|users|reviewers|critics)\s+(love|rave|swear|agree|say)\b",
+    r"\b(five|5)[- ]star\b", r"\bhighly\s+rated\b", r"\bfastest[- ]growing\b", r"\bbest[- ]selling\b", r"\bsold\s+out\b",
+]
+PEOPLE_NOUNS = (
+    "people|persons|humans|users|customers|clients|buyers|consumers|teams|developers|engineers|designers|"
+    "freelancers|founders|startups|businesses|companies|enterprises|organizations|organisations|marketers|"
+    "creators|investors|traders|parents|students|professionals|workers|employees|managers|leaders|executives|"
+    "experts|beginners|shoppers|patients|athletes|gamers|writers|artists|owners|households|families|americans|"
+    "adults|kids|children|men|women|millennials|consumers|programmers|admins|administrators|analysts|researchers"
+)
+AUDIENCE_QUANTIFIERS = (
+    r"\b(every|all|most|nearly\s+all|almost\s+all|nearly\s+every|almost\s+every|virtually\s+all|virtually\s+every|"
+    r"the\s+majority\s+of|the\s+vast\s+majority\s+of|none\s+of\s+the|no)\s+(?:\w+\s+){0,2}?(?:{nouns})\b"
+)
+AUDIENCE_PRONOUNS = r"\b(everyone|everybody|no\s+one|nobody)\b"
+STATISTIC_PATTERNS = [
+    r"\b\d[\d,.]*\s*(%|percent\b|per\s+cent\b)", r"\b\d+\s+(in|out\s+of)\s+\d+\b",
+    r"\b(one|two|three|four|five|six|seven|eight|nine)\s+(in|out\s+of)\s+(two|three|four|five|six|seven|eight|nine|ten|\d+)\b",
+    r"\b(half|a\s+third|a\s+quarter|two-thirds|three-quarters|the\s+majority|a\s+minority)\s+of\b", r"\$\s?\d[\d,.]*",
+    r"\b\d[\d,.]*\s*(million|billion|trillion|bn|mn)\b", r"\b(millions|billions|trillions)\b",
+    r"\b(one|two|three|four|five|six|seven|eight|nine|ten|twelve|twenty|thirty|forty|fifty|hundred|hundreds|thousands)\s+"
+    r"(hours|minutes|days|weeks|months|years|percent|times|dollars)\b",
+]
+NUMBER_LABELS = r"(day|step|part|episode|chapter|season|version|v|phase|level|stage|module|lesson|week|round|section|page|no|#)"
+ESTABLISHED_FACT_PATTERNS = [
+    r"\b(studies|study|research|science|data|surveys?|experts?|scientists|analysts|reports?|statistics)\s+"
+    r"(show|shows|showed|prove|proves|proved|proven|confirm|confirms|suggest|suggests|agree|agrees|say|says|found|finds|indicate|indicates|reveal|reveals)\b",
+    r"\b(it\s+is|it'?s)\s+(a\s+)?(proven|known|well-known|established|scientific|documented)\s+(fact|that)\b",
+    r"\b(proven|scientifically|statistically|clinically|empirically)\b", r"\baccording\s+to\b",
+    r"\bthe\s+(leading|main|primary|biggest|number\s+one|#1|top|single\s+biggest)\s+(cause|reason|driver|source|factor)\b",
+    r"\b(everyone|everybody)\s+knows\b", r"\bthe\s+truth\s+is\b", r"\bfacts?\s*:", r"\bundeniabl\w*\b", r"\bit\s+is\s+a\s+fact\b",
+]
+ABSOLUTE_PATTERNS = [
+    r"\b(always|never|every\s+time|without\s+fail|without\s+exception|forever|impossible|inevitabl\w*)\b",
+    r"\beliminat\w+\b", r"\b(completely|entirely|totally|fully)\s+(eliminat\w+|remov\w+|solv\w+|prevent\w+|secur\w+|protect\w+|automat\w+)\b",
+    r"\bno\s+more\b", r"\bnothing\s+(slips|falls|gets\s+lost|goes\s+wrong)\b", r"\ba\s+thing\s+of\s+the\s+past\b",
+]
+FIGURATIVE_VEHICLES = (
+    r"\b(sea|ocean|mountain|avalanche|storm|flood|maze|labyrinth|jungle|battlefield|symphony|heartbeat|lifeline|"
+    r"superpower|north\s+star|secret\s+weapon|rocket\s+fuel|engine\s+room|black\s+hole|tsunami|wildfire|"
+    r"drowning|buried|juggling|tightrope|treadmill|puzzle|compass|bridge|blueprint|backbone|spotlight)\b"
+)
+SUBJECTIVE_WORDS = {
+    "simple", "simpler", "simply", "easy", "easier", "easily", "effortless", "effortlessly", "beautiful", "beautifully",
+    "elegant", "intuitive", "delightful", "clean", "calm", "calmer", "clear", "clearer", "friendly", "modern", "smart",
+    "smarter", "powerful", "fun", "enjoyable", "pleasant", "thoughtful", "thoughtfully", "designed", "crafted", "love",
+    "loves", "enjoy", "feel", "feels", "refreshing", "sleek", "polished", "better", "way", "new", "fresh", "bold",
+    "brilliant", "gorgeous", "lovely", "inspiring", "joy", "joyful", "peace", "reimagined", "rethought", "care",
+    "carefully", "focused", "human", "revolutionary", "game-changing", "exciting", "stylish", "approachable",
+    "welcoming", "honest", "transparent", "worth", "deserve", "deserves", "matters", "matter", "good", "great",
+    "nice", "wonderful", "amazing", "awesome", "incredible", "fantastic", "remarkable", "light", "lighter",
+}
+OPINION_MARKERS = (
+    r"\b(we\s+believe|we\s+think|we\s+feel|in\s+our\s+(view|opinion)|we\s+hope|you'?ll\s+love|we\s+love|"
+    r"our\s+take|i\s+think|i\s+believe|we'?re\s+proud|we\s+made|we\s+built|we\s+designed)\b"
+)
+NEUTRAL_PHRASES = [r"\bcomes?\s+in\b", r"\bin\s+mind\b", r"\bthat\s+is\s+where\b", r"\bhere\s+is\b", r"\bmeet\b"]
+PREDICATE_SKIP = {"also", "now", "quietly", "simply", "finally", "even", "actually", "really", "just", "truly", "still"}
+PREDICATE_VERB_STARTS = {
+    "is", "are", "was", "were", "has", "have", "can", "will", "would", "could", "makes", "make", "lets", "let",
+    "gives", "give", "helps", "help", "keeps", "keep", "turns", "puts", "brings", "takes", "saves", "cuts", "frees",
+    "removes", "does", "do", "becomes", "stays", "works", "runs", "means", "knows", "never", "always", "comes",
+}
+SUBJECT_INTRODUCERS = r"^(with|in|using|through|via|inside|on)\s+$"
+
 
 @dataclass
 class Detection:
@@ -180,8 +303,10 @@ class ClaimAssessment:
     @property
     def primary_category(self) -> ClaimCategory:
         order = [ClaimCategory.SECURITY_COMPLIANCE, ClaimCategory.FINANCIAL_OUTCOME, ClaimCategory.MEDICAL_LEGAL,
-                 ClaimCategory.CUSTOMER_EVIDENCE, ClaimCategory.PERFORMANCE_METRIC,
-                 ClaimCategory.PRODUCT_INTEGRATION, ClaimCategory.PRODUCT_FEATURE]
+                 ClaimCategory.CUSTOMER_EVIDENCE, ClaimCategory.COMPETITIVE_COMPARISON,
+                 ClaimCategory.PERFORMANCE_METRIC, ClaimCategory.INDUSTRY_STATISTIC,
+                 ClaimCategory.PRODUCT_INTEGRATION, ClaimCategory.PRODUCT_FEATURE,
+                 ClaimCategory.GENERAL_FACTUAL_ASSERTION]
         cats = {d.category for d in self.detections}
         for c in order:
             if c in cats:
@@ -217,13 +342,153 @@ class ClaimAuditor:
     def _topic(brief) -> str:
         return (getattr(brief, "topic", "") or "").strip() if brief is not None else ""
 
+    @staticmethod
+    def _brand_short(topic: str) -> Optional[str]:
+        """A distinctive short brand name ('PaySync' in 'PaySync Invoicing'), if the first word is one."""
+        words = topic.split()
+        if len(words) < 2:
+            return None
+        w = words[0]
+        if len(w) > 3 and (re.search(r"[a-z][A-Z]", w) or re.search(r"\d", w)):
+            return w
+        return None
+
+    @classmethod
+    def subject_names(cls, brief) -> List[str]:
+        topic = cls._topic(brief)
+        names = [topic] if topic else []
+        short = cls._brand_short(topic) if topic else None
+        if short:
+            names.append(short)
+        return names
+
     @classmethod
     def refers_to_subject(cls, text: str, brief) -> bool:
-        topic = cls._topic(brief)
         low = text.lower().strip()
-        if topic and topic.lower() in low:
-            return True
+        for name in cls.subject_names(brief):
+            if re.search(r"(?<![a-z0-9])" + re.escape(name.lower()) + r"(?![a-z0-9])", low):
+                return True
         return bool(re.search(SELF_REFERENCE, low))
+
+    @staticmethod
+    def is_product_brief(brief) -> bool:
+        """Whether the topic names a product (so sentences about it assert product facts)."""
+        if brief is None:
+            return False
+        if getattr(brief, "explicit_features", None) or getattr(brief, "verified_claims", None):
+            return True
+        if re.search(PRODUCT_NOUNS, (getattr(brief, "prompt", None) or "").lower()):
+            return True
+        obj = (getattr(brief, "objective", None) or "").lower()
+        return any(w in obj for w in ["commercial", "product", "conversion", "launch", "lead", "sales", "advert"])
+
+    @staticmethod
+    def is_hedged(text: str) -> bool:
+        return bool(re.search(HEDGES, (text or "").lower()))
+
+    @staticmethod
+    def is_figurative(text: str) -> bool:
+        low = (text or "").lower()
+        return bool(re.search(FIGURATIVE_MARKERS, low) or re.search(FIGURATIVE_VEHICLES, low))
+
+    @staticmethod
+    def is_opinion(text: str) -> bool:
+        low = (text or "").lower()
+        if re.search(OPINION_MARKERS, low):
+            return True
+        if re.search(r"\b(should|deserves?|ought\s+to)\b", low):
+            return True
+        words = [w for w in tokens(low) if w not in STOPWORDS]
+        subj = sum(1 for w in words if w in SUBJECTIVE_WORDS)
+        return bool(words) and subj >= 1 and subj / len(words) >= 0.34
+
+    @staticmethod
+    def _audience_nouns(brief) -> str:
+        irregular = {"people": "person", "children": "child", "men": "man", "women": "woman"}
+        forms = set()
+        for n in PEOPLE_NOUNS.split("|"):
+            forms.add(n)
+            forms.add(irregular.get(n, n[:-1] if n.endswith("s") else n))
+        nouns = "|".join(sorted(forms, key=len, reverse=True))
+        aud = (getattr(brief, "target_audience", None) or "") if brief is not None else ""
+        extra = [w for w in tokens(aud) if len(w) > 3 and w.endswith("s") and w not in STOPWORDS]
+        extra += [w[:-1] for w in extra]
+        if extra:
+            nouns = nouns + "|" + "|".join(sorted(set(re.escape(w) for w in extra)))
+        return nouns
+
+    @classmethod
+    def subject_predicate(cls, text: str, brief) -> Optional[str]:
+        """
+        For a sentence whose grammatical subject is the product (its name, its
+        short brand name, 'it', 'our app', or 'With <name>, you ...'), return the
+        predicate that asserts something about it. Returns None for sentences that
+        only mention the name ('Meet X', 'Discover X') or that are disclaimers.
+        This catches capability assertions that use no capability keyword.
+        """
+        raw = text.strip()
+        low = raw.lower()
+        tail = None
+        free_form = False   # predicate after an introducer or a colon needs no verb check
+        for name in cls.subject_names(brief):
+            m = re.search(r"(?<![a-z0-9])" + re.escape(name.lower()) + r"(?![a-z0-9])", low)
+            if m:
+                before, after = low[:m.start()], low[m.end():]
+                if re.match(SUBJECT_INTRODUCERS, before) and after.lstrip().startswith(","):
+                    tail = after.lstrip()[1:]          # "With PaySync, you never miss a payment"
+                    free_form = True
+                    break
+                # The name must be the grammatical subject: sentence-initial, or right
+                # after an introductory clause ("At its core, X ..."), optionally
+                # preceded by an article. "understanding X starts ..." is not.
+                if re.match(r"^((?:[\w'\- ]+,\s*)?(?:the\s+|new\s+|introducing\s+)?)$", before):
+                    tail = after
+                break
+        if tail is None:
+            m = re.match(SELF_REFERENCE, low)
+            if not m:
+                return None
+            # For a topic that is a subject area rather than a product, "it" is not
+            # a product; only explicit product self-reference ("our app") counts.
+            if brief is not None and not cls.is_product_brief(brief) and m.group(0) == "it":
+                return None
+            tail = low[m.end():]
+        elif brief is not None and not cls.is_product_brief(brief):
+            # Sentences about a subject area are explanations, not product claims.
+            return None
+        tail = tail.strip()
+        if tail.startswith(":"):
+            tail = tail[1:]
+            free_form = True
+        elif tail.startswith(","):
+            return None
+        words = tokens(tail)
+        while words and words[0] in PREDICATE_SKIP:
+            words = words[1:]
+        if not words:
+            return None
+        joined = " ".join(words)
+        if re.match(NEGATION_START, joined):
+            return None
+        first = words[0]
+        third_person = len(first) > 3 and first.endswith("s") and not first.endswith(("ss", "us", "is"))
+        if not (free_form or first in PREDICATE_VERB_STARTS or third_person):
+            return None
+        for ph in NEUTRAL_PHRASES:
+            joined = re.sub(ph, " ", joined)
+        return joined.strip() or None
+
+    @classmethod
+    def _predicate_content(cls, predicate: str, brief) -> List[str]:
+        connectives = {_stem(w) for w in NEUTRAL_CONNECTIVES}
+        audience = set(content_tokens(getattr(brief, "target_audience", "") or "")) if brief is not None else set()
+        subjective = {_stem(w) for w in SUBJECTIVE_WORDS}
+        out = []
+        for t in content_tokens(predicate):
+            if t in connectives or t in audience or t in subjective:
+                continue
+            out.append(t)
+        return out
 
     # ------------------------------------------------------------------
     # Detection
@@ -233,43 +498,127 @@ class ClaimAuditor:
         low = text.lower()
         found: List[Detection] = []
         seen = set()
+
+        def add(kind, cat, matched):
+            key = (kind, matched)
+            if key not in seen:
+                seen.add(key)
+                found.append(Detection(kind, cat, matched))
+
         for cat, pats in RISK_PATTERNS.items():
             for pat in pats:
                 for m in re.finditer(pat, low):
-                    key = (cat, m.group(0))
-                    if key not in seen:
-                        seen.add(key)
-                        found.append(Detection("risk", cat, m.group(0)))
+                    add("risk", cat, m.group(0))
         for name in INTEGRATION_NAMES:
             if re.search(r"\b" + re.escape(name) + r"\b", low):
-                found.append(Detection("product_integration", ClaimCategory.PRODUCT_INTEGRATION, name))
+                add("product_integration", ClaimCategory.PRODUCT_INTEGRATION, name)
         if not any(d.kind == "product_integration" for d in found) and re.search(INTEGRATION_VERBS, low):
             m = re.search(INTEGRATION_VERBS, low)
-            found.append(Detection("product_integration", ClaimCategory.PRODUCT_INTEGRATION, m.group(0)))
+            add("product_integration", ClaimCategory.PRODUCT_INTEGRATION, m.group(0))
+
         cap = None
         for pat in CAPABILITY_TERMS:
             m = re.search(pat, low)
             if m:
                 cap = m.group(0)
                 break
-        if cap is None and cls.refers_to_subject(text, brief):
-            stripped = _strip_phrase(low, cls._topic(brief).lower() or None)
-            m = re.search(CAPABILITY_VERBS, stripped)
-            if m:
-                cap = m.group(0)
+        refers = cls.refers_to_subject(text, brief)
+        if cap is None and refers:
+            # Generic subject-predicate check: any predicate about the product that
+            # carries content (not just subjective adjectives) is a product assertion.
+            pred = cls.subject_predicate(text, brief)
+            if pred and cls._predicate_content(pred, brief):
+                cap = pred
+            elif brief is None:
+                stripped = _strip_phrase(low, cls._topic(brief).lower() or None)
+                m = re.search(CAPABILITY_VERBS, stripped)
+                if m:
+                    cap = m.group(0)
         if cap is not None:
-            found.append(Detection("product_capability", ClaimCategory.PRODUCT_FEATURE, cap))
+            add("product_capability", ClaimCategory.PRODUCT_FEATURE, cap)
+
+        figurative = cls.is_figurative(text) and not refers
+        hedged = cls.is_hedged(text)
+        hypothetical = cls.has_hypothetical_framing(text)
+
+        # Superiority / market-leading / comparisons with alternatives
+        if not figurative:
+            for pat in SUPERIORITY_PATTERNS:
+                m = re.search(pat, low)
+                if m:
+                    add("superiority", ClaimCategory.COMPETITIVE_COMPARISON, m.group(0))
+            for m in re.finditer(r"\b(?:the|our|its|world'?s)\s+([a-z]+est)\b", low):
+                if m.group(1) not in NOT_SUPERLATIVE:
+                    add("superiority", ClaimCategory.COMPETITIVE_COMPARISON, m.group(0))
+            for m in re.finditer(r"\b([a-z]{3,}er|more\s+[a-z]+|less\s+[a-z]+|fewer\s+[a-z]+)\s+than\b", low):
+                head = m.group(1).split()[0]
+                if head not in NOT_COMPARATIVE:
+                    add("superiority", ClaimCategory.COMPETITIVE_COMPARISON, m.group(0))
+
+        # Popularity / preference
+        for pat in POPULARITY_PATTERNS:
+            m = re.search(pat, low)
+            if m:
+                add("popularity", ClaimCategory.CUSTOMER_EVIDENCE, m.group(0))
+
+        # Audience-wide generalisations
+        if not figurative and not hypothetical:
+            nouns = cls._audience_nouns(brief)
+            m = re.search(AUDIENCE_QUANTIFIERS.replace("{nouns}", nouns), low)
+            if m:
+                add("audience_generalization", ClaimCategory.GENERAL_FACTUAL_ASSERTION, m.group(0))
+            m = re.search(AUDIENCE_PRONOUNS, low)
+            if m and not hedged:
+                add("audience_generalization", ClaimCategory.GENERAL_FACTUAL_ASSERTION, m.group(0))
+            if not hedged:
+                # Bare generic plural subject: "Freelancers hate chasing invoices."
+                plural = "|".join(sorted({n for n in nouns.split("|") if n.endswith("s") or n in ("people", "children", "men", "women")}, key=len, reverse=True))
+                m = re.match(r"^(?!(?:for|to|in|as|with|by|at|on|when|if|because|while|after|before|once|from|of|the|a|an)\b)(?:[a-z-]+\s+)?(" + plural + r")\s+(?!and\b|or\b|who\b|that\b|with\b|in\b|for\b|of\b|at\b|on\b|deserve\b|should\b|need\b)([a-z']+)", low)
+                if m:
+                    add("audience_generalization", ClaimCategory.GENERAL_FACTUAL_ASSERTION, m.group(0))
+
+        # Statistics and quantities about the world (illustrative numbers inside an
+        # explicitly hypothetical frame are not presented as facts)
+        for pat in ([] if hypothetical else STATISTIC_PATTERNS):
+            m = re.search(pat, low)
+            if m:
+                add("statistic", ClaimCategory.INDUSTRY_STATISTIC, m.group(0))
+        for m in ([] if hypothetical else re.finditer(r"(?<![\w$])(\d[\d,.]*)(?![\w%])", low)):
+            prefix = low[:m.start()].rstrip()
+            if re.search(r"\b" + NUMBER_LABELS + r"\.?$", prefix) or prefix.endswith("#"):
+                continue
+            if not any(d.kind == "statistic" and m.group(1) in d.matched for d in found):
+                add("statistic", ClaimCategory.INDUSTRY_STATISTIC, m.group(1))
+
+        # Evidential framing: assertions presented as established fact
+        for pat in ESTABLISHED_FACT_PATTERNS:
+            m = re.search(pat, low)
+            if m:
+                add("established_fact", ClaimCategory.GENERAL_FACTUAL_ASSERTION, m.group(0))
+
+        # Unhedged absolutes
+        if not figurative and not hedged and not hypothetical:
+            for pat in ABSOLUTE_PATTERNS:
+                m = re.search(pat, low)
+                if m:
+                    add("absolute", ClaimCategory.GENERAL_FACTUAL_ASSERTION, m.group(0))
+
         for i, d in enumerate(getattr(brief, "disallowed_claims", []) or [] if brief is not None else []):
             d_c = content_tokens(d)
             if d_c and _contains_sequence(content_tokens(text), d_c):
-                found.append(Detection("disallowed", ClaimCategory.GENERAL_STATEMENT, d))
+                add("disallowed", ClaimCategory.GENERAL_STATEMENT, d)
         return found
 
     # ------------------------------------------------------------------
     # Support (phrase-level)
     # ------------------------------------------------------------------
     @classmethod
-    def assess(cls, text: str, brief, is_cta: bool = False) -> ClaimAssessment:
+    def assess(cls, text: str, brief, is_cta: bool = False,
+               evidence: Optional[List[Evidence]] = None) -> ClaimAssessment:
+        """
+        ``evidence`` restricts support to the given items (used to check that the
+        evidence a claim record cites actually supports it).
+        """
         a = ClaimAssessment(text=text, is_cta=is_cta)
         a.detections = cls.detect(text, brief)
         a.refers_to_subject = cls.refers_to_subject(text, brief)
@@ -279,7 +628,8 @@ class ClaimAuditor:
 
         topic = cls._topic(brief)
         claim_seq = content_tokens(_strip_phrase(text, topic))
-        evidence = cls.evidence_items(brief)
+        if evidence is None:
+            evidence = cls.evidence_items(brief)
 
         matched: List[Evidence] = []
         for ev in evidence:
@@ -315,7 +665,10 @@ class ClaimAuditor:
             if d.kind == "disallowed":
                 a.unsupported.append(d)
                 continue
-            d_tokens = set(content_tokens(d.matched)) - connectives
+            if d.kind == "product_capability" and len(d.matched.split()) > 1:
+                d_tokens = set(cls._predicate_content(d.matched, brief))
+            else:
+                d_tokens = set(content_tokens(d.matched)) - connectives
             ok = False
             for ev in matched:
                 if ev.kind == "cta" and d.kind != "risk":
@@ -386,7 +739,7 @@ class ClaimAuditor:
             return meta(ClaimCategory.HYPOTHETICAL_EXAMPLE, ClaimSourceType.HYPOTHETICAL_EXAMPLE,
                         ClaimVerificationStatus.CREATIVE_LICENSE, ref="creative_license:hypothetical_framing", conf=0.9)
 
-        if origin == "metaphor" or re.search(FIGURATIVE_MARKERS, low):
+        if origin == "metaphor" or cls.is_figurative(text):
             return meta(ClaimCategory.CREATIVE_METAPHOR, ClaimSourceType.CREATIVE_INTERPRETATION,
                         ClaimVerificationStatus.CREATIVE_LICENSE, ref="creative_license:metaphor", conf=0.95)
 
@@ -398,13 +751,21 @@ class ClaimAuditor:
             return meta(ClaimCategory.CALL_TO_ACTION, ClaimSourceType.USER_BRIEF_INFERRED,
                         ClaimVerificationStatus.UNVERIFIED, conf=0.9)
 
+        if origin == "generated_positioning" or cls.is_opinion(text):
+            return meta(ClaimCategory.PERSUASIVE_OPINION, ClaimSourceType.CREATIVE_INTERPRETATION,
+                        ClaimVerificationStatus.CREATIVE_LICENSE, ref="creative_license:subjective_positioning",
+                        conf=0.85, note="Subjective positioning; asserts no checkable fact.")
+
         if origin == "generated_concept":
-            return meta(ClaimCategory.CONCEPTUAL_EXPLANATION, ClaimSourceType.USER_BRIEF_INFERRED,
+            return meta(ClaimCategory.TECHNICAL_EXPLANATION, ClaimSourceType.USER_BRIEF_INFERRED,
                         ClaimVerificationStatus.UNVERIFIED, conf=0.85,
-                        note="General explanation of the subject area; not a claim about a specific product.")
+                        note="Unverified: general explanation of the subject area, not backed by supplied evidence "
+                             "and not a claim about a specific product.")
 
         return meta(ClaimCategory.GENERAL_STATEMENT, ClaimSourceType.USER_BRIEF_INFERRED,
-                    ClaimVerificationStatus.UNVERIFIED, conf=0.85)
+                    ClaimVerificationStatus.UNVERIFIED, conf=0.85,
+                    note=None if cls.is_hedged(text) else
+                    "Unverified: stated without qualification and not backed by supplied evidence.")
 
     @classmethod
     def classify_text(cls, text: str, brief, origin: Optional[str] = None, location: Optional[str] = None,
@@ -448,6 +809,59 @@ class ClaimAuditor:
             if ev.kind in allowed:
                 return ev
         return None
+
+    @classmethod
+    def resolve_reference(cls, reference: Optional[str], brief) -> Optional[Evidence]:
+        """Resolve 'brief.explicit_features[0]' etc. to the evidence it names."""
+        if not reference or brief is None:
+            return None
+        ref = reference.strip()
+        m = re.match(r"^brief\.(verified_claims|explicit_features)\[(\d+)\]$", ref)
+        if m:
+            field_name, idx = m.group(1), int(m.group(2))
+            values = getattr(brief, field_name, []) or []
+            if idx < len(values) and values[idx] and values[idx].strip():
+                kind = "verified" if field_name == "verified_claims" else "explicit_feature"
+                return Evidence(kind, ref, values[idx].strip())
+            return None
+        if ref == "brief.prompt":
+            return Evidence("prompt", ref, (getattr(brief, "prompt", None) or "").strip())
+        if ref == "brief.call_to_action":
+            cta = (getattr(brief, "call_to_action", None) or "").strip().rstrip(".!")
+            return Evidence("cta", ref, cta) if cta else None
+        return None
+
+    @classmethod
+    def evidence_supports(cls, text: str, brief, reference: Optional[str], evidence_text: Optional[str]) -> Tuple[bool, str]:
+        """
+        Check the evidence a claim record itself cites. Returns (ok, reason).
+        The cited text must exist at the cited brief field, and that evidence alone
+        must support the claim (phrase-level). Attaching unrelated evidence fails.
+        """
+        resolved = cls.resolve_reference(reference, brief)
+        if resolved is None:
+            return False, "reference_unresolvable"
+        if resolved.kind == "prompt":
+            sentences = [Evidence("prompt", "brief.prompt", s.rstrip(".!?").strip())
+                         for s in split_sentences(resolved.text) if s.strip()]
+            if evidence_text:
+                norm = _norm(evidence_text)
+                sentences = [e for e in sentences if _norm(e.text) == norm or norm in _norm(e.text)]
+                if not sentences:
+                    return False, "evidence_not_in_reference"
+                if not any(_norm(e.text) == norm for e in sentences):
+                    sentences = [Evidence("prompt", "brief.prompt", evidence_text.strip().rstrip(".!?"))]
+            candidates = sentences
+        else:
+            if evidence_text and _norm(evidence_text) != _norm(resolved.text):
+                return False, "evidence_not_in_reference"
+            candidates = [resolved]
+        a = cls.assess(text, brief, is_cta=resolved.kind == "cta", evidence=candidates)
+        if not a.supports:
+            return False, "unrelated_evidence"
+        if a.unsupported:
+            return False, "evidence_does_not_cover_claim"
+        return True, "ok"
 
     @staticmethod
     def has_hypothetical_framing(text: str) -> bool:

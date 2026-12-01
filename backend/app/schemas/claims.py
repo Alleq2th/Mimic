@@ -21,9 +21,15 @@ class ClaimCategory(str, Enum):
     MEDICAL_LEGAL = "medical_legal"
     CREATIVE_METAPHOR = "creative_metaphor"
     HYPOTHETICAL_EXAMPLE = "hypothetical_example"
-    CONCEPTUAL_EXPLANATION = "conceptual_explanation"
+    CONCEPTUAL_EXPLANATION = "conceptual_explanation"   # legacy (Task 03.2); still accepted
     GENERAL_STATEMENT = "general_statement"
     CALL_TO_ACTION = "call_to_action"
+    # Task 03.2.2
+    COMPETITIVE_COMPARISON = "competitive_comparison"    # superiority / market-leading / "better than"
+    INDUSTRY_STATISTIC = "industry_statistic"            # numbers, shares, rates about the world
+    GENERAL_FACTUAL_ASSERTION = "general_factual_assertion"  # established-fact framing, absolutes, audience-wide claims
+    TECHNICAL_EXPLANATION = "technical_explanation"      # explanation of how a subject area works
+    PERSUASIVE_OPINION = "persuasive_opinion"            # subjective positioning, no checkable fact
 
 
 class ClaimSourceType(str, Enum):
@@ -52,6 +58,17 @@ MATERIAL_CATEGORIES = {
     ClaimCategory.SECURITY_COMPLIANCE,
     ClaimCategory.CUSTOMER_EVIDENCE,
     ClaimCategory.MEDICAL_LEGAL,
+    ClaimCategory.COMPETITIVE_COMPARISON,
+    ClaimCategory.INDUSTRY_STATISTIC,
+    ClaimCategory.GENERAL_FACTUAL_ASSERTION,
+}
+
+# Explanatory categories: not blocking on their own, but never "verified" without
+# evidence; they carry an unverified status and a warning note.
+EXPLANATORY_CATEGORIES = {
+    ClaimCategory.TECHNICAL_EXPLANATION,
+    ClaimCategory.CONCEPTUAL_EXPLANATION,
+    ClaimCategory.GENERAL_STATEMENT,
 }
 
 
