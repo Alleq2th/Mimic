@@ -1,0 +1,290 @@
+{
+  "schema_version": "1.0.0",
+  "assets": [
+    {
+      "id": "kenney-ui-audio-click1",
+      "asset_type": "sound_effect",
+      "tags": [
+        "ui-click"
+      ],
+      "file_location": "assets/kenney/ui-audio/Audio/click1.ogg",
+      "license": "CC0-1.0",
+      "author": "Kenney Vleugels (Kenney.nl)",
+      "source_url": "https://kenney.nl/assets/ui-audio",
+      "attribution_required": false,
+      "source_pack": "UI Audio (50 assets)",
+      "source_pack_sha256": "946fc23a63d535d693eb31b2eabb80c8c28d6351e2186b344ceb71b2cb1d5eb6",
+      "sha256": "59175ac17cd49a68dd736285738441287636112a84a6f7ce0d89921bda5a5360",
+      "license_file": "assets/kenney/ui-audio/LICENSE.txt",
+      "license_verified_at": "2026-12-01"
+    },
+    {
+      "id": "kenney-ui-audio-rollover1",
+      "asset_type": "sound_effect",
+      "tags": [
+        "notification",
+        "ui-click"
+      ],
+      "file_location": "assets/kenney/ui-audio/Audio/rollover1.ogg",
+      "license": "CC0-1.0",
+      "author": "Kenney Vleugels (Kenney.nl)",
+      "source_url": "https://kenney.nl/assets/ui-audio",
+      "attribution_required": false,
+      "source_pack": "UI Audio (50 assets)",
+      "source_pack_sha256": "946fc23a63d535d693eb31b2eabb80c8c28d6351e2186b344ceb71b2cb1d5eb6",
+      "sha256": "4eb47e2e1540c44847b47a89825e21335c820a4e54cacf8c4c1eb5100e36af42",
+      "license_file": "assets/kenney/ui-audio/LICENSE.txt",
+      "license_verified_at": "2026-12-01"
+    },
+    {
+      "id": "kenney-ui-audio-switch1",
+      "asset_type": "sound_effect",
+      "tags": [
+        "ui-click"
+      ],
+      "file_location": "assets/kenney/ui-audio/Audio/switch1.ogg",
+      "license": "CC0-1.0",
+      "author": "Kenney Vleugels (Kenney.nl)",
+      "source_url": "https://kenney.nl/assets/ui-audio",
+      "attribution_required": false,
+      "source_pack": "UI Audio (50 assets)",
+      "source_pack_sha256": "946fc23a63d535d693eb31b2eabb80c8c28d6351e2186b344ceb71b2cb1d5eb6",
+      "sha256": "efdd1d1e2904fb2d81259cd96bb80101caceae94be02baa4b5310714a6708b19",
+      "license_file": "assets/kenney/ui-audio/LICENSE.txt",
+      "license_verified_at": "2026-12-01"
+    },
+    {
+      "id": "kenney-digital-audio-highup",
+      "asset_type": "sound_effect",
+      "tags": [
+        "digital",
+        "riser",
+        "transition"
+      ],
+      "file_location": "assets/kenney/digital-audio/Audio/highUp.ogg",
+      "license": "CC0-1.0",
+      "author": "Kenney Vleugels (Kenney.nl)",
+      "source_url": "https://kenney.nl/assets/digital-audio",
+      "attribution_required": false,
+      "source_pack": "Digital Audio (60 assets)",
+      "source_pack_sha256": "24e6ce28b76a6d8c89cff4d331e0965ff5c3de8a73c612028e9d363cc64e4f06",
+      "sha256": "cbc1c3c7ccf5d7903818144a4c3f5b2ed2385095792f29d8d7c76360ba4fa559",
+      "license_file": "assets/kenney/digital-audio/LICENSE.txt",
+      "license_verified_at": "2026-12-01"
+    },
+    {
+      "id": "kenney-digital-audio-lowdown",
+      "asset_type": "sound_effect",
+      "tags": [
+        "digital",
+        "transition"
+      ],
+      "file_location": "assets/kenney/digital-audio/Audio/lowDown.ogg",
+      "license": "CC0-1.0",
+      "author": "Kenney Vleugels (Kenney.nl)",
+      "source_url": "https://kenney.nl/assets/digital-audio",
+      "attribution_required": false,
+      "source_pack": "Digital Audio (60 assets)",
+      "source_pack_sha256": "24e6ce28b76a6d8c89cff4d331e0965ff5c3de8a73c612028e9d363cc64e4f06",
+      "sha256": "e0215fcfd8b9d7877f74d5c46b239a13d7db0d25998da97b80404931ef9eef5d",
+      "license_file": "assets/kenney/digital-audio/LICENSE.txt",
+      "license_verified_at": "2026-12-01"
+    },
+    {
+      "id": "kenney-digital-audio-phasejump1",
+      "asset_type": "sound_effect",
+      "tags": [
+        "digital",
+        "transition",
+        "whoosh"
+      ],
+      "file_location": "assets/kenney/digital-audio/Audio/phaseJump1.ogg",
+      "license": "CC0-1.0",
+      "author": "Kenney Vleugels (Kenney.nl)",
+      "source_url": "https://kenney.nl/assets/digital-audio",
+      "attribution_required": false,
+      "source_pack": "Digital Audio (60 assets)",
+      "source_pack_sha256": "24e6ce28b76a6d8c89cff4d331e0965ff5c3de8a73c612028e9d363cc64e4f06",
+      "sha256": "c60069ed7108678dd6a1306404d168a93cc2575cda37b06add9dd6c4d46352a3",
+      "license_file": "assets/kenney/digital-audio/LICENSE.txt",
+      "license_verified_at": "2026-12-01"
+    },
+    {
+      "id": "kenney-digital-audio-laser1",
+      "asset_type": "sound_effect",
+      "tags": [
+        "digital",
+        "transition"
+      ],
+      "file_location": "assets/kenney/digital-audio/Audio/laser1.ogg",
+      "license": "CC0-1.0",
+      "author": "Kenney Vleugels (Kenney.nl)",
+      "source_url": "https://kenney.nl/assets/digital-audio",
+      "attribution_required": false,
+      "source_pack": "Digital Audio (60 assets)",
+      "source_pack_sha256": "24e6ce28b76a6d8c89cff4d331e0965ff5c3de8a73c612028e9d363cc64e4f06",
+      "sha256": "0bf468769b48a834dc1c6e38e457f2c71159b010225a9aedf84316795e8cc3e5",
+      "license_file": "assets/kenney/digital-audio/LICENSE.txt",
+      "license_verified_at": "2026-12-01"
+    },
+    {
+      "id": "kenney-digital-audio-threetone1",
+      "asset_type": "sound_effect",
+      "tags": [
+        "digital",
+        "notification",
+        "transition"
+      ],
+      "file_location": "assets/kenney/digital-audio/Audio/threeTone1.ogg",
+      "license": "CC0-1.0",
+      "author": "Kenney Vleugels (Kenney.nl)",
+      "source_url": "https://kenney.nl/assets/digital-audio",
+      "attribution_required": false,
+      "source_pack": "Digital Audio (60 assets)",
+      "source_pack_sha256": "24e6ce28b76a6d8c89cff4d331e0965ff5c3de8a73c612028e9d363cc64e4f06",
+      "sha256": "bdf21eb12e65507f091d074886fdac820e1ccae51d060caa168e5567acadb84b",
+      "license_file": "assets/kenney/digital-audio/LICENSE.txt",
+      "license_verified_at": "2026-12-01"
+    },
+    {
+      "id": "kenney-impact-sounds-impactmetal-heavy-000",
+      "asset_type": "sound_effect",
+      "tags": [
+        "impact",
+        "mechanical"
+      ],
+      "file_location": "assets/kenney/impact-sounds/Audio/impactMetal_heavy_000.ogg",
+      "license": "CC0-1.0",
+      "author": "Kenney Vleugels (Kenney.nl)",
+      "source_url": "https://kenney.nl/assets/impact-sounds",
+      "attribution_required": false,
+      "source_pack": "Impact Sounds (130 assets)",
+      "source_pack_sha256": "029d734af1582474edf3a694d1b0cebc97c1c152f2f39fa34d4c2bafc5de77f8",
+      "sha256": "e07045693e4a2b3d165c424e3dab4c781d9ff8880a386880ac89a51315d7f831",
+      "license_file": "assets/kenney/impact-sounds/LICENSE.txt",
+      "license_verified_at": "2026-12-01"
+    },
+    {
+      "id": "kenney-impact-sounds-impactgeneric-light-000",
+      "asset_type": "sound_effect",
+      "tags": [
+        "impact"
+      ],
+      "file_location": "assets/kenney/impact-sounds/Audio/impactGeneric_light_000.ogg",
+      "license": "CC0-1.0",
+      "author": "Kenney Vleugels (Kenney.nl)",
+      "source_url": "https://kenney.nl/assets/impact-sounds",
+      "attribution_required": false,
+      "source_pack": "Impact Sounds (130 assets)",
+      "source_pack_sha256": "029d734af1582474edf3a694d1b0cebc97c1c152f2f39fa34d4c2bafc5de77f8",
+      "sha256": "f0e982611e97512fee5f777986b67e8b435434b601f94992ec044f7e89fb5acb",
+      "license_file": "assets/kenney/impact-sounds/LICENSE.txt",
+      "license_verified_at": "2026-12-01"
+    },
+    {
+      "id": "kenney-impact-sounds-impactglass-medium-000",
+      "asset_type": "sound_effect",
+      "tags": [
+        "impact"
+      ],
+      "file_location": "assets/kenney/impact-sounds/Audio/impactGlass_medium_000.ogg",
+      "license": "CC0-1.0",
+      "author": "Kenney Vleugels (Kenney.nl)",
+      "source_url": "https://kenney.nl/assets/impact-sounds",
+      "attribution_required": false,
+      "source_pack": "Impact Sounds (130 assets)",
+      "source_pack_sha256": "029d734af1582474edf3a694d1b0cebc97c1c152f2f39fa34d4c2bafc5de77f8",
+      "sha256": "9252d50bfb85edb17d6073c4a7806e10cdb9de56d3dbfc93a4b9727146d2df6d",
+      "license_file": "assets/kenney/impact-sounds/LICENSE.txt",
+      "license_verified_at": "2026-12-01"
+    },
+    {
+      "id": "kenney-sci-fi-sounds-computernoise-000",
+      "asset_type": "sound_effect",
+      "tags": [
+        "mechanical"
+      ],
+      "file_location": "assets/kenney/sci-fi-sounds/Audio/computerNoise_000.ogg",
+      "license": "CC0-1.0",
+      "author": "Kenney Vleugels (Kenney.nl)",
+      "source_url": "https://kenney.nl/assets/sci-fi-sounds",
+      "attribution_required": false,
+      "source_pack": "Sci-fi Sounds (70 assets)",
+      "source_pack_sha256": "119340f351a5098ad814f78719438c0da355a9ce8a4c8a3af6a8d48aa3d49e04",
+      "sha256": "1527944e16eb14b48ee03fe3e7ce6aae94262833a4e1f83928d451a7414fe4e1",
+      "license_file": "assets/kenney/sci-fi-sounds/LICENSE.txt",
+      "license_verified_at": "2026-12-01"
+    },
+    {
+      "id": "kenney-sci-fi-sounds-dooropen-000",
+      "asset_type": "sound_effect",
+      "tags": [
+        "mechanical"
+      ],
+      "file_location": "assets/kenney/sci-fi-sounds/Audio/doorOpen_000.ogg",
+      "license": "CC0-1.0",
+      "author": "Kenney Vleugels (Kenney.nl)",
+      "source_url": "https://kenney.nl/assets/sci-fi-sounds",
+      "attribution_required": false,
+      "source_pack": "Sci-fi Sounds (70 assets)",
+      "source_pack_sha256": "119340f351a5098ad814f78719438c0da355a9ce8a4c8a3af6a8d48aa3d49e04",
+      "sha256": "5b7e07eccd4413ad9ef3720c2d14f9cc699f4c50111e9b2f48bd60e6f1a164c3",
+      "license_file": "assets/kenney/sci-fi-sounds/LICENSE.txt",
+      "license_verified_at": "2026-12-01"
+    },
+    {
+      "id": "kenney-sci-fi-sounds-impactmetal-000",
+      "asset_type": "sound_effect",
+      "tags": [
+        "impact",
+        "mechanical"
+      ],
+      "file_location": "assets/kenney/sci-fi-sounds/Audio/impactMetal_000.ogg",
+      "license": "CC0-1.0",
+      "author": "Kenney Vleugels (Kenney.nl)",
+      "source_url": "https://kenney.nl/assets/sci-fi-sounds",
+      "attribution_required": false,
+      "source_pack": "Sci-fi Sounds (70 assets)",
+      "source_pack_sha256": "119340f351a5098ad814f78719438c0da355a9ce8a4c8a3af6a8d48aa3d49e04",
+      "sha256": "956c6612a256aa1a67a2327fffe2454f6b1d82e4c1c2be28fd66916335d5b1d6",
+      "license_file": "assets/kenney/sci-fi-sounds/LICENSE.txt",
+      "license_verified_at": "2026-12-01"
+    },
+    {
+      "id": "kenney-sci-fi-sounds-laserlarge-000",
+      "asset_type": "sound_effect",
+      "tags": [
+        "digital",
+        "transition"
+      ],
+      "file_location": "assets/kenney/sci-fi-sounds/Audio/laserLarge_000.ogg",
+      "license": "CC0-1.0",
+      "author": "Kenney Vleugels (Kenney.nl)",
+      "source_url": "https://kenney.nl/assets/sci-fi-sounds",
+      "attribution_required": false,
+      "source_pack": "Sci-fi Sounds (70 assets)",
+      "source_pack_sha256": "119340f351a5098ad814f78719438c0da355a9ce8a4c8a3af6a8d48aa3d49e04",
+      "sha256": "a56d95794cd732d6c2d66ce488c14cf557fe526c282897c9a77675c2bd9b77e6",
+      "license_file": "assets/kenney/sci-fi-sounds/LICENSE.txt",
+      "license_verified_at": "2026-12-01"
+    },
+    {
+      "id": "kenney-sci-fi-sounds-forcefield-000",
+      "asset_type": "sound_effect",
+      "tags": [
+        "digital",
+        "transition"
+      ],
+      "file_location": "assets/kenney/sci-fi-sounds/Audio/forceField_000.ogg",
+      "license": "CC0-1.0",
+      "author": "Kenney Vleugels (Kenney.nl)",
+      "source_url": "https://kenney.nl/assets/sci-fi-sounds",
+      "attribution_required": false,
+      "source_pack": "Sci-fi Sounds (70 assets)",
+      "source_pack_sha256": "119340f351a5098ad814f78719438c0da355a9ce8a4c8a3af6a8d48aa3d49e04",
+      "sha256": "c2916f2a062c8ddd1aca2826d134fe90847037db31342726ffb0f9097afe339c",
+      "license_file": "assets/kenney/sci-fi-sounds/LICENSE.txt",
+      "license_verified_at": "2026-12-01"
+    }
+  ]
+}

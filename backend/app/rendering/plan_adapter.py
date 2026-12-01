@@ -128,7 +128,12 @@ class PlanToMotionInstructionAdapter:
                 "voice_provider": plan.audio_instructions.voice_provider,
                 "bgm_track": plan.audio_instructions.bgm_track,
                 "bgm_volume": plan.audio_instructions.bgm_volume,
-                "sfx_enabled": plan.audio_instructions.sfx_enabled
+                "music_mood": plan.audio_instructions.music_mood,
+                "music_fade_in_seconds": plan.audio_instructions.music_fade_in_seconds,
+                "music_fade_out_seconds": plan.audio_instructions.music_fade_out_seconds,
+                "sfx_enabled": plan.audio_instructions.sfx_enabled,
+                "voiceover_ducking_enabled": plan.audio_instructions.voiceover_ducking_enabled,
+                "ducking_db": plan.audio_instructions.ducking_db
             },
             "unsupported_fields": unsupported
         }
@@ -440,7 +445,12 @@ class PlanToMotionInstructionAdapter:
                 "duration": scene.transitions.duration if scene.transitions else 0.35
             },
             "objects": converted_objects,
-            "typography": converted_typography
+            "typography": converted_typography,
+            "audio_cues": [
+                {"cue_id": cue.cue_id, "type": cue.type, "timestamp_offset": cue.timestamp_offset,
+                 "sound_name": cue.sound_name, "volume": cue.volume}
+                for cue in (scene.audio_cues or [])
+            ]
         }
 
         return converted, unsupported

@@ -1,0 +1,22 @@
+{
+  "schema_version": "1.0.0",
+  "libraries": [
+    {
+      "id": "kenney-cc0-audio",
+      "version": "2026-12-01",
+      "asset_manifest": "assets/manifest.json",
+      "adapter": "backend.app.audio.library:KenneyAudioAdapter",
+      "interface": ["init()", "play(t)", "dispose()"],
+      "license_policy": ["CC0-1.0"],
+      "source": "https://kenney.nl/assets",
+      "pinned_by": "asset_sha256_and_source_pack_sha256"
+    },
+    {
+      "id": "mimic-procedural-music",
+      "version": "1.0.0",
+      "adapter": "backend.app.audio.music:MusicSynthesizer",
+      "interface": ["init()", "play(t)", "dispose()"],
+      "license_policy": ["originally_generated_by_mimic"]
+    }
+  ]
+}

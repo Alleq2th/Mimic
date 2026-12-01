@@ -393,3 +393,26 @@ The production plan structure is renderer-independent. While the creative plan d
   - 199 automated tests passing across the entire backend suite (30.99s runtime).
   - New dedicated test suite in `backend/tests/test_rendering_accuracy_correction.py`.
   - Real demonstration video generated at `backend/static/demos/task_04_2_1_accuracy_demonstration.mp4` (9.0 seconds, 720x1280 @ 30 FPS, H.264/AAC, 1.35 MB), validated with `ffprobe`.
+
+---
+
+## 14. Task 05.1: Library Foundation & Audio Integration
+
+### Library and licensing
+- Added `assets/manifest.json` with 16 curated Kenney sound effects (UI clicks, notification, digital transition/riser/whoosh, impacts, mechanical/door/force-field sounds) and `libs/registry.json` with pinned adapter interfaces.
+- Retained each downloaded Kenney pack's original `LICENSE.txt` beside its selected files in `assets/kenney/`. Current source pages and package license files were verified on 2026-12-01 as CC0-1.0; manifests include file and source archive SHA-256 values, source URLs, author, and attribution policy.
+- No complete pack was bundled. Runtime catalog loading rejects noncommercial or unrecognized licenses, verifies paths and hashes, supports tag-based search, and automatically creates attribution text when a future asset requires attribution.
+- FreePD is permanently closed per its current canonical homepage. No FreePD files were bundled because per-track source and license could not be verified; procedural music is used instead.
+
+### Audio implementation
+- Added `backend/app/audio/library.py`, `events.py`, and `mixer.py`; expanded `backend/app/audio/music.py` with deterministic original procedural music in cinematic, technology, documentary, corporate, suspense, and lo-fi moods.
+- Extended `AudioInstructions` with mood, volume, fade-in/out, ducking enablement, and bounded ducking strength. `PlanToMotionInstructionAdapter` now preserves the existing per-scene audio cues.
+- Updated `MotionCanvasRendererAdapter` to produce the silent Motion Canvas video first, then mix existing edge-tts voiceover, procedural BGM, and scene-timed sound effects into the final AAC stream with FFmpeg. Voice stays at unity; speech is the sidechain detector for BGM compression. Scene cues use declared offsets; scenes without explicit cues use a stable, deterministic effect selected by their metaphor or a scene-boundary transition.
+- Added `backend/AUDIO_LIBRARY.md` and `THIRD_PARTY.md`. No database migration or new dependency is required; FFmpeg/ffprobe, existing NumPy, and the existing Node renderer are reused.
+
+### Verification and limitations
+- `backend/tests/test_audio_library_task_05_1.py` covers manifest/hash validation, license enforcement, tag search, missing assets, exact deterministic cue timing, all six local music moods, Pydantic audio controls, attribution generation, sidechain attenuation, music fades, AAC mux, and timestamped effect audibility.
+- Full backend verification: `PYTHONPATH=. /tmp/venv/bin/pytest -q backend/tests` → **210 passed, 2 existing deprecation warnings, in 55.61s**.
+- Generated demonstration: `backend/static/demos/task_05_1_audio_integration_demonstration.mp4` (6.0 seconds, 720×1280, 30 fps H.264 + 44.1 kHz AAC, 143,666 bytes). FFprobe confirmed both streams and exact 6.0-second container duration. The track contains locally generated spoken narration, procedural technology music, and the CC0 click, transition, and impact events at 0.6s, 2.8s, and 4.4s; the automated mixer tests verify audible event timing and sidechain/fade behavior.
+- Three existing real-render integration tests also passed: Motion Canvas MP4 generation, advanced composition demo, and Task 04.2.1 accuracy demo. No schema migration or new dependency is required; Render needs the same existing FFmpeg/ffprobe and Node renderer prerequisites.
+- Limits: no FreePD track is included; procedural music is intentionally simple oscillator-based underscore, not a sampled music library. Speech-aware ducking uses FFmpeg level compression (not speech recognition); it does not claim beat sync or scene-specific score composition.

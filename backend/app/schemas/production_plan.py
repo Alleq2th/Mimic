@@ -1,4 +1,4 @@
-from typing import List, Dict, Optional, Any
+from typing import List, Dict, Optional, Any, Literal
 from pydantic import BaseModel, Field, field_validator
 from .version import CURRENT_SCHEMA_VERSION
 from .scene import SceneSchema
@@ -51,9 +51,13 @@ class AudioInstructions(BaseModel):
     voice_id: str = "en-US-ChristopherNeural"
     voice_provider: str = "edge"
     bgm_track: str = "procedural_lofi_synth"
-    bgm_volume: float = 0.18
+    bgm_volume: float = Field(default=0.18, ge=0.0, le=1.0)
+    music_mood: Literal["cinematic", "technology", "documentary", "corporate", "suspense", "lo_fi"] = "lo_fi"
+    music_fade_in_seconds: float = Field(default=0.5, ge=0.0, le=10.0)
+    music_fade_out_seconds: float = Field(default=0.7, ge=0.0, le=10.0)
     sfx_enabled: bool = True
-    ducking_db: float = -14.0
+    voiceover_ducking_enabled: bool = True
+    ducking_db: float = Field(default=-14.0, ge=-30.0, le=0.0)
 
 
 class RenderingSettings(BaseModel):

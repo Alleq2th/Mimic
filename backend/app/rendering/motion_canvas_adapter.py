@@ -10,6 +10,7 @@ import shutil
 import asyncio
 import logging
 import subprocess
+import tempfile
 from typing import Optional, List, Callable, Dict, Any
 from .base import RendererInterface
 from .plan_adapter import PlanToMotionInstructionAdapter
@@ -17,6 +18,10 @@ from ..schemas.scene import SceneSchema
 from ..schemas.production_plan import ProductionPlanSchema
 from ..core.errors import RenderingError
 from ..core.config import settings
+from ..audio.library import KenneyAudioAdapter
+from ..audio.music import MusicSynthesizer
+from ..audio.events import build_audio_events
+from ..audio.mixer import AudioMixer, AudioEvent
 
 logger = logging.getLogger("mimic.rendering.motion_canvas")
 
@@ -74,109 +79,162 @@ class MotionCanvasRendererAdapter(RendererInterface):
 
         plan_file = os.path.join(temp_dir, "instructions.json")
         audio_file = os.path.join(temp_dir, "narration.mp3")
-
-        with open(plan_file, "w", encoding="utf-8") as f:
-            json.dump(instructions, f, indent=2)
-
-        # Generate audio if voice narration is present
-        has_audio = False
-        full_text = " ".join([sc.get("narration", "") for sc in instructions["scenes"] if sc.get("narration")]).strip()
-        voice_id = instructions.get("audio_settings", {}).get("voice_id", "en-US-ChristopherNeural")
-
-        if full_text and settings.ENVIRONMENT != "test":
-            try:
-                if progress_callback:
-                    progress_callback(0.08, "Generating neural voiceover...")
-                cmd_tts = ["edge-tts", "--voice", voice_id, "--text", full_text, "--write-media", audio_file]
-                proc_tts = await asyncio.create_subprocess_exec(
-                    *cmd_tts, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE
-                )
-                _, stderr_tts = await proc_tts.communicate()
-                if proc_tts.returncode == 0 and os.path.exists(audio_file) and os.path.getsize(audio_file) > 0:
-                    has_audio = True
-                else:
-                    logger.warning(f"TTS generation returned non-zero, continuing without audio: {stderr_tts.decode()}")
-            except Exception as tts_err:
-                logger.warning(f"Audio generation skipped or failed: {tts_err}")
-
-        # Assemble CLI arguments
-        cmd = [
-            "node", CLI_SCRIPT_PATH,
-            "--plan", plan_file,
-            "--output", output_path,
-            "--width", str(instructions["width"]),
-            "--height", str(instructions["height"]),
-            "--fps", str(instructions["fps"]),
-            "--crf", "22",
-            "--preset", "veryfast"
-        ]
-        if has_audio:
-            cmd.extend(["--audio", audio_file])
-
-        logger.info(f"Spawning Motion Canvas engine: {' '.join(cmd)}")
-        if progress_callback:
-            progress_callback(0.15, "Initializing 2D motion graphics engine...")
-
-        proc = await asyncio.create_subprocess_exec(
-            *cmd,
-            stdout=asyncio.subprocess.PIPE,
-            stderr=asyncio.subprocess.PIPE
-        )
-
-        async def read_progress():
-            while True:
-                line = await proc.stderr.readline()
-                if not line:
-                    break
-                text = line.decode().strip()
-                if text.startswith("{") and text.endswith("}"):
-                    try:
-                        data = json.loads(text)
-                        if data.get("event") == "progress" and progress_callback:
-                            p = float(data.get("progress", 0.0))
-                            sc_idx = data.get("sceneIndex", 0)
-                            scaled_prog = 0.15 + (p * 0.80)
-                            progress_callback(
-                                min(0.95, scaled_prog),
-                                f"Rendering scene {sc_idx + 1}/{len(instructions['scenes'])} ({int(p * 100)}%)"
-                            )
-                    except Exception:
-                        pass
-
-        stdout_chunks = []
-        async def read_stdout():
-            while True:
-                chunk = await proc.stdout.read(4096)
-                if not chunk:
-                    break
-                stdout_chunks.append(chunk)
+        music_file = os.path.join(temp_dir, "background.wav")
+        mixed_file = os.path.join(temp_dir, "mixed.mp4")
 
         try:
-            await asyncio.wait_for(
-                asyncio.gather(read_progress(), read_stdout(), proc.wait()),
-                timeout=240.0
+            with open(plan_file, "w", encoding="utf-8") as f:
+                json.dump(instructions, f, indent=2)
+
+            # Generate audio if voice narration is present
+            has_audio = False
+            full_text = " ".join([sc.get("narration", "") for sc in instructions["scenes"] if sc.get("narration")]).strip()
+            voice_id = instructions.get("audio_settings", {}).get("voice_id", "en-US-ChristopherNeural")
+
+            if full_text and settings.ENVIRONMENT != "test":
+                try:
+                    if progress_callback:
+                        progress_callback(0.08, "Generating neural voiceover...")
+                    cmd_tts = ["edge-tts", "--voice", voice_id, "--text", full_text, "--write-media", audio_file]
+                    proc_tts = await asyncio.create_subprocess_exec(
+                        *cmd_tts, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE
+                    )
+                    _, stderr_tts = await proc_tts.communicate()
+                    if proc_tts.returncode == 0 and os.path.exists(audio_file) and os.path.getsize(audio_file) > 0:
+                        has_audio = True
+                    else:
+                        logger.warning(f"TTS generation returned non-zero, continuing without audio: {stderr_tts.decode()}")
+                except Exception as tts_err:
+                    logger.warning(f"Audio generation skipped or failed: {tts_err}")
+
+            # Assemble CLI arguments
+            cmd = [
+                "node", CLI_SCRIPT_PATH,
+                "--plan", plan_file,
+                "--output", output_path,
+                "--width", str(instructions["width"]),
+                "--height", str(instructions["height"]),
+                "--fps", str(instructions["fps"]),
+                "--crf", "22",
+                "--preset", "veryfast"
+            ]
+            # Render the visual stream silent; the Python audio bus mixes voice, music, and timestamped SFX afterward.
+
+            logger.info(f"Spawning Motion Canvas engine: {' '.join(cmd)}")
+            if progress_callback:
+                progress_callback(0.15, "Initializing 2D motion graphics engine...")
+
+            proc = await asyncio.create_subprocess_exec(
+                *cmd,
+                stdout=asyncio.subprocess.PIPE,
+                stderr=asyncio.subprocess.PIPE
             )
-        except asyncio.TimeoutError:
-            proc.kill()
-            raise RenderingError(f"Motion Canvas rendering timed out after 240s for plan {plan.plan_id}.", "RENDER_TIMEOUT")
 
-        if proc.returncode != 0:
-            raise RenderingError(f"Motion Canvas CLI failed with code {proc.returncode}.", "RENDER_FAILED")
+            async def read_progress():
+                while True:
+                    line = await proc.stderr.readline()
+                    if not line:
+                        break
+                    text = line.decode().strip()
+                    if text.startswith("{") and text.endswith("}"):
+                        try:
+                            data = json.loads(text)
+                            if data.get("event") == "progress" and progress_callback:
+                                p = float(data.get("progress", 0.0))
+                                sc_idx = data.get("sceneIndex", 0)
+                                scaled_prog = 0.15 + (p * 0.80)
+                                progress_callback(
+                                    min(0.95, scaled_prog),
+                                    f"Rendering scene {sc_idx + 1}/{len(instructions['scenes'])} ({int(p * 100)}%)"
+                                )
+                        except Exception:
+                            pass
 
-        # Validate generated MP4 output
-        self._validate_output(output_path, instructions)
+            stdout_chunks = []
+            async def read_stdout():
+                while True:
+                    chunk = await proc.stdout.read(4096)
+                    if not chunk:
+                        break
+                    stdout_chunks.append(chunk)
 
-        # Cleanup temporary files
-        try:
-            if os.path.exists(temp_dir):
-                shutil.rmtree(temp_dir)
-        except Exception as clean_err:
-            logger.warning(f"Failed to cleanup temp dir {temp_dir}: {clean_err}")
+            try:
+                await asyncio.wait_for(
+                    asyncio.gather(read_progress(), read_stdout(), proc.wait()),
+                    timeout=240.0
+                )
+            except asyncio.TimeoutError:
+                proc.kill()
+                raise RenderingError(f"Motion Canvas rendering timed out after 240s for plan {plan.plan_id}.", "RENDER_TIMEOUT")
 
-        if progress_callback:
-            progress_callback(1.0, "Video rendering completed.")
+            if proc.returncode != 0:
+                raise RenderingError(f"Motion Canvas CLI failed with code {proc.returncode}.", "RENDER_FAILED")
 
-        return output_path
+            # Build music and deterministic scene/cue events, then mux the full bus with FFmpeg.
+            audio_settings = instructions.get("audio_settings", {})
+            duration = sum(max(0.5, float(scene.get("duration", 5.0))) for scene in instructions.get("scenes", []))
+            music_volume = float(audio_settings.get("bgm_volume", 0.18))
+            has_music = music_volume > 0.0
+            if has_music:
+                try:
+                    MusicSynthesizer.generate_ambient_loop(
+                        music_file, duration=duration,
+                        mood=audio_settings.get("music_mood", "lo_fi"),
+                        volume=min(1.0, music_volume)
+                    )
+                except Exception as music_err:
+                    logger.warning("Procedural background music unavailable; continuing with other audio: %s", music_err)
+                    music_file = None
+            else:
+                music_file = None
+
+            library = KenneyAudioAdapter().init()
+            event_result = build_audio_events(
+                instructions.get("scenes", []), library,
+                enabled=bool(audio_settings.get("sfx_enabled", True))
+            )
+            for warning in event_result.warnings:
+                logger.warning("Audio library: %s", warning)
+            if event_result.events or has_audio or music_file:
+                try:
+                    AudioMixer().mix(
+                        video_path=output_path, output_path=mixed_file, duration=duration,
+                        voice_path=audio_file if has_audio else None,
+                        music_path=music_file, events=event_result.events,
+                        music_volume=1.0,
+                        fade_in=float(audio_settings.get("music_fade_in_seconds", 0.5)),
+                        fade_out=float(audio_settings.get("music_fade_out_seconds", 0.7)),
+                        ducking_db=float(audio_settings.get("ducking_db", -14.0)),
+                        ducking_enabled=bool(audio_settings.get("voiceover_ducking_enabled", True))
+                    )
+                    # Temp storage and final output can be different mounts (e.g. Render/tests);
+                    # stage beside the destination, then atomically replace it.
+                    fd, staged_output = tempfile.mkstemp(prefix=".mimic-mixed-", suffix=".mp4", dir=os.path.dirname(os.path.abspath(output_path)))
+                    os.close(fd)
+                    try:
+                        shutil.copyfile(mixed_file, staged_output)
+                        os.replace(staged_output, output_path)
+                    finally:
+                        if os.path.exists(staged_output):
+                            os.unlink(staged_output)
+                except Exception as mix_err:
+                    raise RenderingError(f"Audio mixing failed: {mix_err}", "AUDIO_MIX_FAILED") from mix_err
+            library.dispose()
+
+            # Validate the final muxed MP4 after the audio bus has completed.
+            self._validate_output(output_path, instructions)
+
+            if progress_callback:
+                progress_callback(1.0, "Video rendering completed.")
+
+            return output_path
+
+        finally:
+            try:
+                if os.path.exists(temp_dir):
+                    shutil.rmtree(temp_dir)
+            except Exception as clean_err:
+                logger.warning(f"Failed to cleanup temp dir {temp_dir}: {clean_err}")
 
     async def assemble_video(
         self,
