@@ -2748,7 +2748,8 @@
           }
 
           if (savedPlan && savedPlan.plan_id) {
-            // Case A: Production plan exists -> Restore project and storyboard
+            // Open first: this resets guided state, so restore all project context afterwards.
+            openGuidedModal();
             currentProjectId = project.project_id;
             currentPlan = savedPlan;
             currentJobId = null;
@@ -2759,19 +2760,20 @@
 
             const cd = savedPlan.creative_direction || {};
             const ps = savedPlan.project_settings || {};
-            const audio = savedPlan.audio || {};
-
+            const audio = savedPlan.audio_instructions || {};
+            selectedDirection = savedPlan.selected_direction || cd;
+            activeDirections = selectedDirection ? [selectedDirection] : [];
             activeBrief = {
-              topic: cd.topic || project.name,
-              prompt: cd.concept || cd.topic || project.name,
+              ...(savedPlan.creative_brief && typeof savedPlan.creative_brief === 'object' ? savedPlan.creative_brief : {}),
+              topic: (savedPlan.creative_brief && savedPlan.creative_brief.topic) || cd.topic || project.name,
+              prompt: (savedPlan.creative_brief && savedPlan.creative_brief.prompt) || cd.concept || cd.topic || project.name,
               creation_mode: savedPlan.creation_mode || project.production_mode || 'prompt_to_video',
-              target_duration_seconds: cd.target_duration_seconds || ps.duration_seconds || 30,
+              target_duration_seconds: savedPlan.target_duration_seconds || 30,
               aspect_ratio: ps.aspect_ratio || project.aspect_ratio || '9:16',
-              selected_direction_id: cd.direction_id
+              selected_direction_id: selectedDirection && selectedDirection.direction_id
             };
-            selectedDirection = cd;
 
-            // Restore form option fields in guided modal
+            // Restore form controls from the saved ProductionPlanSchema fields.
             const optStyle = document.getElementById('guide-opt-style');
             const optRatio = document.getElementById('guide-opt-ratio');
             const optDuration = document.getElementById('guide-opt-duration');
@@ -2779,13 +2781,37 @@
             const optMusic = document.getElementById('guide-opt-music');
 
             if (optStyle && cd.visual_style) optStyle.value = cd.visual_style;
-            if (optRatio && ps.aspect_ratio) optRatio.value = ps.aspect_ratio;
-            if (optDuration) optDuration.value = String(activeBrief.target_duration_seconds);
-            if (optVoice && audio.voice_id) optVoice.value = audio.voice_id;
-            if (optMusic && audio.music_track) optMusic.value = audio.music_track;
+            if (optRatio && activeBrief.aspect_ratio) optRatio.value = activeBrief.aspect_ratio;
+            if (optDuration) {
+              const durationValue = String(activeBrief.target_duration_seconds);
+              if (![...optDuration.options].some(option => option.value === durationValue)) {
+                const option = document.createElement('option');
+                option.value = durationValue;
+                option.textContent = `${durationValue} seconds`;
+                optDuration.appendChild(option);
+              }
+              optDuration.value = durationValue;
+            }
+            if (optVoice && audio.voice_id) {
+              if (![...optVoice.options].some(option => option.value === audio.voice_id)) {
+                const option = document.createElement('option');
+                option.value = audio.voice_id;
+                option.textContent = 'Saved voice';
+                optVoice.appendChild(option);
+              }
+              optVoice.value = audio.voice_id;
+            }
+            if (optMusic && audio.bgm_track) {
+              if (![...optMusic.options].some(option => option.value === audio.bgm_track)) {
+                const option = document.createElement('option');
+                option.value = audio.bgm_track;
+                option.textContent = 'Saved soundtrack';
+                optMusic.appendChild(option);
+              }
+              optMusic.value = audio.bgm_track;
+            }
 
-            // Navigate guided modal directly to Step 3 (Storyboard)
-            openGuidedModal();
+            // Navigate guided modal directly to Step 3 (Storyboard).
             goToStep(3);
 
             renderStoryboardFromPlan(savedPlan, project);
@@ -2817,7 +2843,14 @@
       }
 
       // Continue Unfinished Draft without duplicate project creation
-      async function continueDraftCreationFlow(projectId, projectName) {
+      async function continueDraftCreationFlow(projectId, projectName, projectRecord = {}) {
+        if (!projectId) {
+          alert('Cannot continue this draft: a valid project ID is required.');
+          return;
+        }
+
+        // The modal clears guided state, so open it before restoring the existing draft ID.
+        openGuidedModal();
         currentProjectId = projectId;
         currentPlan = null;
         currentJobId = null;
@@ -2830,7 +2863,6 @@
         }
 
         guideFooterBtnNext.disabled = true;
-        openGuidedModal();
         goToStep(1);
 
         directionsContainer.innerHTML = `
@@ -2841,11 +2873,11 @@
         `;
 
         try {
-          const ratio = currentCreationMode === 'advanced' ? homeOptRatio.value : '9:16';
+          const ratio = projectRecord.aspect_ratio || (currentCreationMode === 'advanced' ? homeOptRatio.value : '9:16');
           activeBrief = {
             topic: projectName || 'Commercial Concept',
             prompt: projectName || 'Commercial Concept',
-            creation_mode: 'prompt_to_video',
+            creation_mode: projectRecord.production_mode || 'prompt_to_video',
             target_duration_seconds: 30,
             aspect_ratio: ratio
           };
@@ -2865,8 +2897,19 @@
             throw new Error(errMsg);
           }
 
-          activeDirections = await dirRes.json();
-          renderDirectionsOptions(activeDirections);
+          const directionsResponse = await dirRes.json();
+          activeDirections = directionsResponse.directions || [];
+          renderCreativeDirections(activeDirections);
+          if (directionsResponse.recommended_direction_id) {
+            const recommendedIndex = activeDirections.findIndex(direction => direction.direction_id === directionsResponse.recommended_direction_id);
+            if (recommendedIndex >= 0) {
+              selectedDirection = activeDirections[recommendedIndex];
+              document.querySelectorAll('.direction-card-option').forEach((card, index) => {
+                card.classList.toggle('selected', index === recommendedIndex);
+              });
+            }
+          }
+          guideFooterBtnNext.disabled = false;
         } catch (err) {
           directionsContainer.innerHTML = `
             <div style="background: var(--surface-elevated); border: 1px solid var(--error); border-radius: var(--radius-md); padding: 18px; text-align: left;">
@@ -2925,7 +2968,7 @@
         const continueBtn = document.getElementById('draft-continue-creation-btn');
         continueBtn.onclick = () => {
           modal.style.display = 'none';
-          continueDraftCreationFlow(project.project_id, project.name || 'Commercial Concept');
+          continueDraftCreationFlow(project.project_id, project.name || 'Commercial Concept', project);
         };
 
         modal.style.display = 'flex';
