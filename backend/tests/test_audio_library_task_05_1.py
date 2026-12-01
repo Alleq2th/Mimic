@@ -22,7 +22,8 @@ def test_manifest_records_validate_and_pin_real_bytes():
     assert data["schema_version"] == "1.0.0"
     assert data["assets"]
     adapter = KenneyAudioAdapter(MANIFEST, attribution_path=ROOT / "assets" / "test-attribution.txt").init()
-    assert len(adapter.assets) == len(data["assets"])
+    assert len(adapter.assets) == sum(record["asset_type"] == "sound_effect" for record in data["assets"])
+    assert all(asset.asset_type == "sound_effect" for asset in adapter.assets.values())
     for asset in adapter.assets.values():
         assert asset.license == "CC0-1.0"
         assert asset.sha256

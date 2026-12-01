@@ -4,12 +4,13 @@
   "description": "",
   "main": "index.js",
   "scripts": {
-    "test": "node --test gsap_motion.test.js"
+    "test": "node --test gsap_motion.test.js lottie_engine.test.js"
   },
   "keywords": [],
   "author": "",
   "license": "ISC",
   "dependencies": {
+    "@lottiefiles/dotlottie-web": "0.83.2",
     "@napi-rs/canvas": "^1.2.1",
     "gsap": "3.15.1"
   }

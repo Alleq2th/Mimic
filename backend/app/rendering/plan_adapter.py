@@ -203,9 +203,28 @@ class PlanToMotionInstructionAdapter:
                     unsupported.append(f"scene[{index}].objects[{o_idx}] exit_animation '{obj.exit_animation}' defaulted to 'none'")
                     obj_exit = "none"
 
+                obj_type = (obj.type or "metaphor").lower()
+                if obj_type not in {"metaphor", "shape", "card", "icon", "badge", "container", "lottie"}:
+                    unsupported.append(f"scene[{index}].objects[{o_idx}] type '{obj_type}' is unsupported; mapped to 'metaphor'")
+                    obj_type = "metaphor"
+                if obj_type == "lottie" and not (obj.asset_id or obj.source):
+                    unsupported.append(f"scene[{index}].objects[{o_idx}] Lottie needs asset_id or a local source path")
+                if obj_type == "lottie" and obj.source and str(obj.source).lower().startswith(("http://", "https://")):
+                    unsupported.append(f"scene[{index}].objects[{o_idx}] remote Lottie sources are not supported; source ignored")
+                lottie_source = None if (obj.source and str(obj.source).lower().startswith(("http://", "https://"))) else obj.source
+                segment = obj.segment
+                if segment is not None and (len(segment) != 2 or float(segment[0]) < 0 or float(segment[1]) <= float(segment[0])):
+                    unsupported.append(f"scene[{index}].objects[{o_idx}] invalid Lottie segment ignored")
+                    segment = None
+
                 converted_objects.append({
                     "object_id": obj.object_id,
-                    "type": obj.type,
+                    "type": obj_type,
+                    "asset_id": obj.asset_id,
+                    "source": lottie_source,
+                    "playback_speed": float(obj.playback_speed),
+                    "loop": bool(obj.loop),
+                    "segment": segment,
                     "metaphor": obj_meta or (metaphor if obj.type == "metaphor" else None),
                     "shape_type": obj.shape_type,
                     "position_x": float(obj.position_x),

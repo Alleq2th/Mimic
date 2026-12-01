@@ -436,3 +436,28 @@ The production plan structure is renderer-independent. While the creative plan d
 - The four scenes demonstrate a cinematic product reveal, kinetic typography, staggered infographic bars, camera movement with layered parallax, curved object paths, and multiple scene transitions. FFprobe reports H.264, 720×1280, 30 fps, 9.6 seconds; this visual-only demonstration has no audio stream.
 - Dedicated Node tests: `backend/motion_engine/gsap_motion.test.js`; Python integration tests: `backend/tests/test_gsap_motion_engine.py`. Final full-suite results are recorded after completion.
 - No Python dependency, database migration, external service, or new paid infrastructure is required. Render needs the existing Node.js runtime and FFmpeg/libx264 setup; npm installation uses the checked-in lockfile.
+
+---
+
+## 16. Task 05.3: Lottie Animation Integration
+
+### Runtime and license assessment
+- Evaluated `@lottiefiles/dotlottie-web@0.83.2` first. The official package declares the MIT license and Node `>=18.17.0` (npm `>=9.5.0`); the repository runtime used for this implementation is Node `v22.23.5`. Official license: https://github.com/LottieFiles/dotlottie-web/blob/main/LICENSE. Official project: https://github.com/LottieFiles/dotlottie-web.
+- Proved real frame loading/rendering for both Lottie JSON and `.lottie` in Node against Mimic's existing `@napi-rs/canvas` surface. The actual tests seek timestamps, compare pixels across frames, repeat a timestamp, and verify identical rendered pixels.
+- The MIT package license covers the player package, not animation files. Four original task-authored assets were created for Mimic and registered as CC0-1.0 with author, repository source URL, attribution flag, and SHA-256 in `assets/manifest.json`. No third-party animation was downloaded. See `THIRD_PARTY.md`; this record is not legal advice.
+
+### Engine and production-plan integration
+- Added `backend/motion_engine/lottie_engine.js` with the library lifecycle (`init()`, deterministic `play(t)`, `preloadPlan(plan)`, `render(ctx, object, sceneTime)`, `dispose()`). It loads local `.json` and `.lottie`, caches one player per registered asset for a render, uses exact frame sampling (no autoplay/ticker), supports scene-local start/duration/end, playback speed, segment and explicit looping, and composites transparent frames into the existing Canvas renderer.
+- Lottie objects reuse the current scene renderer's position/scale/rotation/opacity, layer ordering, camera/parallax, and GSAP object transforms. Per-job preload and `finally` cleanup are connected in `backend/motion_engine/render_cli.js`; older plans and non-Lottie objects keep their existing path.
+- Extended `SceneObject` and `PlanToMotionInstructionAdapter` for local Lottie asset IDs/paths, playback speed, loop, and segment controls. Remote URLs are explicitly warned and removed. The shared Kenney audio catalog continues to expose only sound-effect records from the combined manifest.
+- Added `lottie-vector-engine` to `libs/registry.json`. Asset loading requires a manifest record with an approved commercial-compatible license, author/source/attribution metadata and matching SHA-256. Paths are confined to `assets/lottie` and symlink escapes, unregistered assets, oversized files/layers/surfaces, unsafe ZIP entries, and dotLottie decompression beyond 20 MB are rejected. Default cache limit: eight assets per render; cache cleanup destroys player instances.
+
+### Demonstration and verification
+- Added `backend/motion_engine/demos/task_05_3_lottie_render_demo.json` and generated `backend/static/demos/task_05_3_lottie_animation_demonstration.mp4` through Mimic's existing Canvas/FFmpeg CLI. Four scenes demonstrate the shield vector, layered orbital illustration, animated infographic, multiple timed Lottie elements over GSAP-driven typography/object movement, transparency, and scene transitions.
+- The MP4 was inspected as representative extracted frames and FFprobe-verified: H.264, 720×1280, 30/1 fps, 13.2 seconds, 1,043,494 bytes; the renderer reported 396 frames and no animation warnings. This is a real render, not a mocked frame export.
+- Node rendering tests: `npm test` in `backend/motion_engine` → 17 passed, including actual Canvas pixels, deterministic repeat seeks, timing/speed/segments/looping, JSON and `.lottie` loading, cache limits, unsafe archive and path handling, transparent compositing with GSAP, warnings and disposal.
+- Python adapter/schema and shared library tests: `PYTHONPATH=. /tmp/mimic-venv/bin/pytest -q backend/tests/test_gsap_motion_engine.py backend/tests/test_audio_library_task_05_1.py` → 15 passed, 1 existing Starlette deprecation warning. Full backend suite: `PYTHONPATH=. /tmp/mimic-venv/bin/pytest -q backend/tests` → **214 passed, 2 existing deprecation warnings, in 78.36s**.
+
+### Limitations and deployment
+- Unsupported: state machines, theme switching, selection of alternate animation names/indices, expression evaluation, embedded audio, 3D rendering, remote sources, arbitrary inline animation JSON, and non-Lottie formats. The adapter reports unsupported requests; it does not claim these features work.
+- Requires the existing Node.js + Canvas + FFmpeg rendering setup and checked-in npm lockfile; package minimum is Node 18.17, validated here on 22.23.5. No Python dependency, database migration, hosted service, API key, or GPU is required.

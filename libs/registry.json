@@ -6,8 +6,14 @@
       "version": "2026-12-01",
       "asset_manifest": "assets/manifest.json",
       "adapter": "backend.app.audio.library:KenneyAudioAdapter",
-      "interface": ["init()", "play(t)", "dispose()"],
-      "license_policy": ["CC0-1.0"],
+      "interface": [
+        "init()",
+        "play(t)",
+        "dispose()"
+      ],
+      "license_policy": [
+        "CC0-1.0"
+      ],
       "source": "https://kenney.nl/assets",
       "pinned_by": "asset_sha256_and_source_pack_sha256"
     },
@@ -15,8 +21,33 @@
       "id": "mimic-procedural-music",
       "version": "1.0.0",
       "adapter": "backend.app.audio.music:MusicSynthesizer",
-      "interface": ["init()", "play(t)", "dispose()"],
-      "license_policy": ["originally_generated_by_mimic"]
+      "interface": [
+        "init()",
+        "play(t)",
+        "dispose()"
+      ],
+      "license_policy": [
+        "originally_generated_by_mimic"
+      ]
+    },
+    {
+      "id": "lottie-vector-engine",
+      "version": "0.83.2",
+      "asset_manifest": "assets/manifest.json",
+      "adapter": "backend/motion_engine/lottie_engine.js:LottieEngine",
+      "interface": [
+        "init()",
+        "play(t)",
+        "preloadPlan(plan)",
+        "render(ctx, object, sceneTime)",
+        "dispose()"
+      ],
+      "license_policy": [
+        "MIT",
+        "CC0-1.0"
+      ],
+      "source": "https://github.com/LottieFiles/dotlottie-web",
+      "pinned_by": "package_version_and_asset_sha256"
     }
   ]
 }

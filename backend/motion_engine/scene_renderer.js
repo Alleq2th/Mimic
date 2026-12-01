@@ -22,7 +22,7 @@ const { Camera2D } = require('./camera');
 const { clamp, easeOutBack, easeOutCubic, easeInCubic, lerp } = require('./easing');
 const { evaluateAnimationTracks } = require('./animation_tracks');
 
-function renderSceneFrame(ctx, width, height, scene, sceneTime, sceneDuration, sceneIndex, totalScenes, globalTime, motionTimeline = null) {
+function renderSceneFrame(ctx, width, height, scene, sceneTime, sceneDuration, sceneIndex, totalScenes, globalTime, motionTimeline = null, lottieEngine = null) {
   const accentColor = (scene.lighting && scene.lighting.key_light) || '#FFB800';
   const progress = clamp(sceneTime / Math.max(0.1, sceneDuration), 0, 1);
   const remainingTime = Math.max(0, sceneDuration - sceneTime);
@@ -123,7 +123,7 @@ function renderSceneFrame(ctx, width, height, scene, sceneTime, sceneDuration, s
 
       ctx.save();
       camera.applyTransform(ctx, width, height, progress, objDepth);
-      renderVisualObject(ctx, obj, sceneTime, sceneDuration, width, height, accentColor, motionTimeline);
+      renderVisualObject(ctx, obj, sceneTime, sceneDuration, width, height, accentColor, motionTimeline, lottieEngine);
       ctx.restore();
     });
 
@@ -152,7 +152,7 @@ function renderSceneFrame(ctx, width, height, scene, sceneTime, sceneDuration, s
 /**
  * Renders an individual visual object with its independent timing, easing, tracks, and transforms.
  */
-function renderVisualObject(ctx, obj, sceneTime, sceneDuration, width, height, accentColor, motionTimeline = null) {
+function renderVisualObject(ctx, obj, sceneTime, sceneDuration, width, height, accentColor, motionTimeline = null, lottieEngine = null) {
   const startTime = Math.max(0, obj.start_time || 0);
   if (sceneTime < startTime) return; // Not yet visible
 
@@ -254,7 +254,14 @@ function renderVisualObject(ctx, obj, sceneTime, sceneDuration, width, height, a
 
   const objType = (obj.type || 'metaphor').toLowerCase();
 
-  if (objType === 'metaphor') {
+  if (objType === 'lottie') {
+    if (lottieEngine) {
+      lottieEngine.render(ctx, obj, sceneTime);
+    } else {
+      // Explicitly fail soft for callers using the legacy synchronous renderer.
+      if (obj.asset_id || obj.source) console.warn(`Lottie object '${obj.object_id || obj.asset_id || obj.source}' requires LottieEngine; skipped.`);
+    }
+  } else if (objType === 'metaphor') {
     renderMetaphor(
       ctx,
       obj.metaphor || 'network',

@@ -82,8 +82,11 @@ class KenneyAudioAdapter:
             raise LibraryError(f"Unable to load audio manifest: {exc}") from exc
         if data.get("schema_version") != "1.0.0" or not isinstance(data.get("assets"), list):
             raise LibraryError("Unsupported or invalid asset manifest")
-        parsed = [AudioAsset.from_record(record) for record in data["assets"]]
-        if len({item.id for item in parsed}) != len(parsed):
+        # The shared manifest also contains non-audio creative assets (e.g. Lottie).
+        # Validate all records, but expose only sound effects through this adapter.
+        parsed_all = [AudioAsset.from_record(record) for record in data["assets"]]
+        parsed = [item for item in parsed_all if item.asset_type == "sound_effect"]
+        if len({item.id for item in parsed_all}) != len(parsed_all):
             raise LibraryError("Asset ids must be unique")
         self.assets = {item.id: item for item in parsed}
         self.initialized = True

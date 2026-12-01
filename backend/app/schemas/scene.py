@@ -13,7 +13,12 @@ class SceneBackground(BaseModel):
 
 class SceneObject(BaseModel):
     object_id: str
-    type: str = "metaphor"  # metaphor, shape, card, icon, badge, container
+    type: str = "metaphor"  # metaphor, shape, card, icon, badge, container, lottie
+    asset_id: Optional[str] = None  # local manifest ID for Lottie objects
+    source: Optional[str] = None  # local assets/lottie path; remote URLs are rejected
+    playback_speed: float = Field(default=1.0, gt=0.0, le=8.0)
+    loop: bool = False
+    segment: Optional[List[float]] = None  # inclusive [start_frame, end_frame]
     metaphor: Optional[str] = None
     shape_type: Optional[str] = None  # rect, circle, polygon, card, ring, arrow, line, icon
     position_x: float = 0.5

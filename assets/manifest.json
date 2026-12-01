@@ -285,6 +285,82 @@
       "sha256": "c2916f2a062c8ddd1aca2826d134fe90847037db31342726ffb0f9097afe339c",
       "license_file": "assets/kenney/sci-fi-sounds/LICENSE.txt",
       "license_verified_at": "2026-12-01"
+    },
+    {
+      "id": "lottie-icon-shield",
+      "asset_type": "lottie_animation",
+      "tags": [
+        "icon",
+        "vector",
+        "shield",
+        "security",
+        "verification"
+      ],
+      "file_location": "assets/lottie/icon_shield.json",
+      "license": "CC0-1.0",
+      "author": "Mimic project contributors (original task-authored vector assets)",
+      "source_url": "https://github.com/Alleq2th/Mimic",
+      "attribution_required": false,
+      "sha256": "1046fdbe6e73d41b7a919853ca0e3a6c3e6e69e93c863992058d5bc2dad18c24",
+      "license_verified_at": "2026-12-01",
+      "license_url": "https://creativecommons.org/publicdomain/zero/1.0/"
+    },
+    {
+      "id": "lottie-infographic-chart",
+      "asset_type": "lottie_animation",
+      "tags": [
+        "data",
+        "chart",
+        "infographic",
+        "metric",
+        "growth"
+      ],
+      "file_location": "assets/lottie/infographic_chart.json",
+      "license": "CC0-1.0",
+      "author": "Mimic project contributors (original task-authored vector assets)",
+      "source_url": "https://github.com/Alleq2th/Mimic",
+      "attribution_required": false,
+      "sha256": "ae0a88e9f9744c822b26cf987d5296dd78172cf5cd47c9988f0600c1fe2c6c68",
+      "license_verified_at": "2026-12-01",
+      "license_url": "https://creativecommons.org/publicdomain/zero/1.0/"
+    },
+    {
+      "id": "lottie-tech-core",
+      "asset_type": "lottie_animation",
+      "tags": [
+        "illustration",
+        "technology",
+        "quantum",
+        "core",
+        "orbital"
+      ],
+      "file_location": "assets/lottie/tech_core.json",
+      "license": "CC0-1.0",
+      "author": "Mimic project contributors (original task-authored vector assets)",
+      "source_url": "https://github.com/Alleq2th/Mimic",
+      "attribution_required": false,
+      "sha256": "2276eb0957ae5792df13fd739ccab4292017b37df04b3630b1abc4ea13ab9604",
+      "license_verified_at": "2026-12-01",
+      "license_url": "https://creativecommons.org/publicdomain/zero/1.0/"
+    },
+    {
+      "id": "lottie-dotlottie-shield",
+      "asset_type": "lottie_animation",
+      "tags": [
+        "dotlottie",
+        "archive",
+        "shield",
+        "binary",
+        "vector"
+      ],
+      "file_location": "assets/lottie/icon_shield.lottie",
+      "license": "CC0-1.0",
+      "author": "Mimic project contributors (original task-authored vector assets)",
+      "source_url": "https://github.com/Alleq2th/Mimic",
+      "attribution_required": false,
+      "sha256": "a72c00f80daabf8a3d2022d18da6aab45f345606e742213d0c72b0da00ca5510",
+      "license_verified_at": "2026-12-01",
+      "license_url": "https://creativecommons.org/publicdomain/zero/1.0/"
     }
   ]
 }

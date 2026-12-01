@@ -11,6 +11,7 @@ const { spawn } = require('child_process');
 const { createCanvas } = require('@napi-rs/canvas');
 const { renderSceneFrame } = require('./scene_renderer');
 const { createSceneTimeline } = require('./gsap_motion');
+const { LottieEngine } = require('./lottie_engine');
 
 function parseArgs() {
   const args = process.argv.slice(2);
@@ -77,6 +78,8 @@ async function main() {
     return warning;
   }));
 
+  const lottieEngine = new LottieEngine().init();
+  await lottieEngine.preloadPlan(plan);
   const width = params.width;
   const height = params.height;
   const fps = params.fps;
@@ -137,6 +140,7 @@ async function main() {
 
     const item = schedule[currentSceneIdx];
     const sceneTime = Math.max(0, globalTime - item.start);
+    lottieEngine.play(sceneTime);
 
     // Sample the paused scene-local timeline at this exact frame timestamp.
     item.timeline.sample(sceneTime);
@@ -152,7 +156,8 @@ async function main() {
       item.index,
       schedule.length,
       globalTime,
-      item.timeline
+      item.timeline,
+      lottieEngine
     );
 
     // Extract raw RGBA bytes and stream into FFmpeg
@@ -182,6 +187,7 @@ async function main() {
     throw renderError;
   } finally {
     schedule.forEach(({ timeline }) => timeline.dispose());
+    lottieEngine.dispose();
   }
 
   ffmpeg.stdin.end();
@@ -209,7 +215,7 @@ async function main() {
     file_size_bytes: fileSize,
     elapsed_seconds: elapsed,
     rendering_fps: Number((totalFrames / Math.max(0.01, elapsed)).toFixed(1)),
-    animation_warnings: animationWarnings
+    animation_warnings: [...animationWarnings, ...lottieEngine.warnings]
   };
 
   process.stdout.write(JSON.stringify(result) + '\n');
