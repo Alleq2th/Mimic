@@ -1751,9 +1751,57 @@
             guideFooterBtnNext.disabled = false;
           }
         } else if (currentStep === 3) {
-          // Storyboard approved -> Submit Job & Render
-          goToStep(4);
-          await submitJobAndPoll();
+          // Storyboard approved -> Persist manual edits to saved production plan first!
+          guideFooterBtnNext.disabled = true;
+          guideFooterBtnNext.textContent = 'Saving Plan...';
+
+          try {
+            // Synchronize current input field values from DOM into currentPlan.storyboard
+            if (currentPlan && currentPlan.storyboard) {
+              const titleInputs = document.querySelectorAll('.scene-edit-title');
+              const narrInputs = document.querySelectorAll('.scene-edit-narration');
+              titleInputs.forEach((inp, idx) => {
+                if (currentPlan.storyboard[idx]) {
+                  currentPlan.storyboard[idx].title = inp.value;
+                }
+              });
+              narrInputs.forEach((inp, idx) => {
+                if (currentPlan.storyboard[idx]) {
+                  currentPlan.storyboard[idx].narration = inp.value;
+                }
+              });
+            }
+
+            // Persist plan via PUT /api/projects/{projectId}/creative/plan
+            if (currentProjectId && currentPlan) {
+              const saveRes = await fetch(`${apiBase}/api/projects/${currentProjectId}/creative/plan`, {
+                method: 'PUT',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(currentPlan)
+              });
+
+              if (!saveRes.ok) {
+                let errMsg = `HTTP ${saveRes.status}`;
+                try {
+                  const errPayload = await saveRes.json();
+                  errMsg = errPayload.detail || (errPayload.error && errPayload.error.message) || errMsg;
+                } catch (e) {}
+                throw new Error(errMsg);
+              }
+
+              // Update currentPlan with authoritative server response
+              currentPlan = await saveRes.json();
+            }
+
+            // Successfully persisted -> Proceed to Step 4 and submit job
+            goToStep(4);
+            await submitJobAndPoll();
+          } catch (saveErr) {
+            alert('Failed to persist storyboard edits: ' + saveErr.message);
+            guideFooterBtnNext.disabled = false;
+            guideFooterBtnNext.textContent = '🚀 Approve & Render Video';
+            return; // Prevent rendering on failed save!
+          }
         }
       });
 
@@ -1761,17 +1809,113 @@
       // GUIDED FLOW BACKEND PIPELINE
       // -------------------------------------------------------------
 
+      // Reference Video Upload & Visual DNA Polling Integration
+      async function uploadAndAnalyzeReference(file, projectId) {
+        directionsContainer.innerHTML = `
+          <div style="background: var(--surface-elevated); border: 1px solid var(--accent); border-radius: var(--radius-md); padding: 24px 20px; text-align: center;">
+            <div class="spinner" style="margin: 0 auto 12px auto;"></div>
+            <div id="dna-status-title" style="font-family: var(--font-display); font-weight: 700; font-size: 15px; color: var(--accent-soft);">
+              Uploading Reference Video...
+            </div>
+            <div id="dna-status-detail" style="font-size: 13px; color: var(--text-secondary); margin-top: 6px;">
+              Streaming ${escapeHtml(file.name)} (${(file.size / 1024 / 1024).toFixed(1)} MB) to engine...
+            </div>
+            <div style="margin: 16px auto 0; max-width: 360px; background: var(--surface); height: 6px; border-radius: 3px; overflow: hidden; border: 1px solid var(--border);">
+              <div id="dna-status-bar" style="width: 10%; height: 100%; background: linear-gradient(90deg, var(--accent) 0%, var(--accent-hover) 100%); transition: width 0.3s ease;"></div>
+            </div>
+          </div>
+        `;
+
+        const statusTitle = document.getElementById('dna-status-title');
+        const statusDetail = document.getElementById('dna-status-detail');
+        const statusBar = document.getElementById('dna-status-bar');
+
+        const formData = new FormData();
+        formData.append('file', file);
+        if (projectId) formData.append('project_id', projectId);
+
+        // 1. Upload file using POST /api/analysis/upload
+        let job = null;
+        try {
+          const upRes = await fetch(`${apiBase}/api/analysis/upload`, {
+            method: 'POST',
+            body: formData
+          });
+
+          if (!upRes.ok) {
+            let errMsg = `Upload error (${upRes.status})`;
+            try {
+              const errPayload = await upRes.json();
+              errMsg = errPayload.detail || errMsg;
+            } catch (e) {}
+            throw new Error(errMsg);
+          }
+          job = await upRes.json();
+        } catch (uploadErr) {
+          throw new Error('Upload failed: ' + uploadErr.message);
+        }
+
+        // 2. Poll GET /api/analysis/jobs/{job_id} for analysis completion
+        if (statusTitle) statusTitle.textContent = 'Extracting Visual DNA...';
+        if (statusBar) statusBar.style.width = '25%';
+
+        const analysisJobId = job.id;
+        const maxAttempts = 60;
+        let attempts = 0;
+
+        while (attempts < maxAttempts) {
+          await new Promise(r => setTimeout(r, 1000));
+          attempts++;
+
+          try {
+            const pollRes = await fetch(`${apiBase}/api/analysis/jobs/${analysisJobId}?project_id=${encodeURIComponent(projectId || '')}`);
+            if (!pollRes.ok) continue;
+            const jobData = await pollRes.json();
+
+            const progress = Math.max(25, Math.min(95, Math.round(jobData.progress || 0)));
+            if (statusBar) statusBar.style.width = `${progress}%`;
+            if (statusDetail) {
+              const stageMsg = jobData.metadata && jobData.metadata.status_message ? jobData.metadata.status_message : `Stage: ${jobData.stage || 'analyzing'}`;
+              statusDetail.textContent = `${stageMsg} (${Math.round(jobData.progress || 0)}%)`;
+            }
+
+            if (jobData.status === 'completed') {
+              if (statusBar) statusBar.style.width = '100%';
+              if (statusTitle) statusTitle.textContent = 'Visual DNA Extracted!';
+              if (statusDetail) statusDetail.textContent = 'Retrieving completed Visual DNA profile...';
+
+              // 3. Retrieve Visual DNA from GET /api/analysis/jobs/{job_id}/dna
+              const dnaRes = await fetch(`${apiBase}/api/analysis/jobs/${analysisJobId}/dna?project_id=${encodeURIComponent(projectId || '')}`);
+              if (!dnaRes.ok) {
+                throw new Error(`Failed to retrieve Visual DNA profile (${dnaRes.status})`);
+              }
+              const dnaProfile = await dnaRes.json();
+              return dnaProfile;
+            }
+
+            if (jobData.status === 'failed') {
+              throw new Error(jobData.error_message || 'Video intelligence analysis failed');
+            }
+          } catch (pollErr) {
+            if (attempts >= maxAttempts) throw pollErr;
+            if (pollErr.message.includes('failed') || pollErr.message.includes('error')) throw pollErr;
+          }
+        }
+
+        throw new Error('Visual DNA analysis timed out');
+      }
+
       async function startGuidedCreationFlow(promptText) {
         directionsContainer.innerHTML = `
           <div style="text-align: center; padding: 30px; color: var(--text-muted);">
             <div class="spinner" style="margin: 0 auto 12px auto;"></div>
-            <div>Consulting Creative Director for innovative directions...</div>
+            <div>Initializing creation session...</div>
           </div>
         `;
 
-        // Create Project first
-        const projName = promptText.slice(0, 40) || 'Mimic Production';
         const ratio = currentCreationMode === 'advanced' ? homeOptRatio.value : '9:16';
+        const isReconstruction = !!attachedRefFile;
+        const projName = promptText ? promptText.slice(0, 40) : (attachedRefFile ? `DNA: ${attachedRefFile.name}`.slice(0, 40) : 'Mimic Production');
         
         try {
           const pRes = await fetch(`${apiBase}/api/projects`, {
@@ -1779,8 +1923,8 @@
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
               name: projName,
-              topic: promptText.slice(0, 100),
-              production_mode: attachedRefFile ? 'reference_reconstruction' : 'prompt_to_video',
+              topic: promptText ? promptText.slice(0, 100) : (attachedRefFile ? attachedRefFile.name : 'Commercial Concept'),
+              production_mode: isReconstruction ? 'reference_reconstruction' : 'prompt_to_video',
               aspect_ratio: ratio
             })
           });
@@ -1793,14 +1937,50 @@
           console.warn('Could not persist project prior to directions:', e);
         }
 
-        // Prepare Creative Brief
+        let extractedVisualDna = null;
+        if (attachedRefFile) {
+          try {
+            extractedVisualDna = await uploadAndAnalyzeReference(attachedRefFile, currentProjectId);
+          } catch (dnaErr) {
+            console.error('Visual DNA upload error:', dnaErr);
+            directionsContainer.innerHTML = `
+              <div style="background: var(--surface-elevated); border: 1px solid var(--error); border-radius: var(--radius-md); padding: 18px; text-align: left;">
+                <div style="font-weight: 700; color: var(--error); font-family: var(--font-display);">Reference Analysis Failed</div>
+                <div style="font-size: 13px; color: var(--text-secondary); margin-top: 6px;">${escapeHtml(dnaErr.message)}</div>
+                <div style="margin-top: 12px; display: flex; gap: 8px;">
+                  <button type="button" class="btn btn-sm btn-outline" id="btn-retry-dna">Try Again</button>
+                  <button type="button" class="btn btn-sm btn-ghost" id="btn-cancel-dna">Cancel</button>
+                </div>
+              </div>
+            `;
+            const retryBtn = document.getElementById('btn-retry-dna');
+            const cancelBtn = document.getElementById('btn-cancel-dna');
+            if (retryBtn) retryBtn.addEventListener('click', () => startGuidedCreationFlow(promptText));
+            if (cancelBtn) cancelBtn.addEventListener('click', closeGuidedModal);
+            guideFooterBtnNext.disabled = true;
+            return;
+          }
+        }
+
+        // Prepare Creative Brief with creation_mode mapped according to schema!
         activeBrief = {
-          topic: promptText.slice(0, 100) || 'Commercial Concept',
-          prompt: promptText,
-          production_mode: attachedRefFile ? 'reference_reconstruction' : 'prompt_to_video',
+          topic: promptText ? promptText.slice(0, 100) : (attachedRefFile ? `Reconstruction: ${attachedRefFile.name}` : 'Commercial Concept'),
+          prompt: promptText || (attachedRefFile ? `Reconstruct visual rhythm and pacing from ${attachedRefFile.name}` : ''),
+          creation_mode: isReconstruction ? 'reference_reconstruction' : 'prompt_to_video',
           target_duration_seconds: parseInt(homeOptDuration.value || '30'),
-          aspect_ratio: ratio
+          aspect_ratio: ratio,
+          reference_dna: extractedVisualDna || undefined,
+          reference_dna_id: extractedVisualDna ? extractedVisualDna.profile_id : undefined
         };
+
+        directionsContainer.innerHTML = `
+          <div style="text-align: center; padding: 30px; color: var(--text-muted);">
+            <div class="spinner" style="margin: 0 auto 12px auto;"></div>
+            <div>Consulting Creative Director for innovative directions...</div>
+          </div>
+        `;
+
+        guideFooterBtnNext.disabled = false;
 
         // Fetch Creative Directions
         try {
@@ -1820,16 +2000,15 @@
           renderCreativeDirections(activeDirections);
 
           if (currentCreationMode === 'quick' && activeDirections.length > 0) {
-            // Select first by default
             selectedDirection = activeDirections[0];
+            activeBrief.selected_direction_id = selectedDirection.direction_id;
           }
         } catch (err) {
           console.warn('Backend creative directions fallback:', err);
-          // Fallback gracefully without fabricating AI
           directionsContainer.innerHTML = `
             <div style="background: var(--surface-elevated); border: 1px solid var(--border); border-radius: var(--radius-md); padding: 16px;">
               <div style="font-weight: 700; color: var(--accent-soft); font-family: var(--font-display);">Standard Production Direction</div>
-              <div style="font-size: 13px; color: var(--text-secondary); margin-top: 4px;">Dynamic narrative pacing with matched visual metaphors for: "<strong>${escapeHtml(promptText)}</strong>".</div>
+              <div style="font-size: 13px; color: var(--text-secondary); margin-top: 4px;">Dynamic narrative pacing with matched visual metaphors for: "<strong>${escapeHtml(promptText || 'Video Production')}</strong>".</div>
               <div style="margin-top: 10px; font-size: 12px; color: var(--text-muted);">Standard renderer pipeline ready.</div>
             </div>
           `;
@@ -1880,6 +2059,9 @@
 
         activeBrief.aspect_ratio = ratio;
         activeBrief.target_duration_seconds = duration;
+        if (selectedDirection && selectedDirection.direction_id) {
+          activeBrief.selected_direction_id = selectedDirection.direction_id;
+        }
 
         const planUrl = currentProjectId
           ? `${apiBase}/api/projects/${currentProjectId}/creative/plan`
