@@ -3,6 +3,8 @@ from typing import List, Dict, Optional, Any
 from ..schemas.production_plan import ProductionPlanSchema
 from ..schemas.creative import CreativeBrief, PlanQualityScore
 from ..core.errors import ValidationError
+from .claims import ClaimAuditor, split_sentences
+from ..schemas.claims import ClaimCategory, ClaimVerificationStatus, ClaimSourceType, MATERIAL_CATEGORIES
 
 
 class CreativePlanValidator:
@@ -112,35 +114,111 @@ class CreativePlanValidator:
     @classmethod
     def _is_claim_supported(cls, matched_text: str, category: str, brief: Optional[CreativeBrief]) -> bool:
         """
-        Determines whether a factual claim is traceable to the user-supplied brief
-        (topic, prompt, explicit features, verified claims).
+        Backward-compatible helper. Support now requires phrase-level evidence from
+        verified claims, explicit features or the prompt; matching individual words
+        (or the topic name) is not support.
         """
         if not brief:
             return False
+        return ClaimAuditor.find_support(matched_text, brief) is not None
 
-        brief_sources = [
-            brief.topic or "",
-            brief.prompt or "",
-            " ".join(getattr(brief, "explicit_features", []) or []),
-            " ".join(getattr(brief, "verified_claims", []) or [])
-        ]
-        combined_sources = " ".join(brief_sources).lower()
+    # ------------------------------------------------------------------
+    # Factual audit (Task 03.2.1)
+    # ------------------------------------------------------------------
+    HIGH_RISK = {ClaimCategory.FINANCIAL_OUTCOME.value, ClaimCategory.SECURITY_COMPLIANCE.value,
+                 ClaimCategory.MEDICAL_LEGAL.value}
+    MEDIUM_RISK = {ClaimCategory.PERFORMANCE_METRIC.value, ClaimCategory.CUSTOMER_EVIDENCE.value}
 
-        clean_words = set(re.findall(r"\b[a-z0-9]+\b", matched_text.lower()))
-        significant_words = {w for w in clean_words if len(w) > 2 and w not in {"the", "and", "our", "all", "your", "with", "this", "that"}}
+    @staticmethod
+    def _text_units(plan: ProductionPlanSchema) -> List[Dict[str, Any]]:
+        """Every place a plan asserts something: narration, on-screen text, titles, script."""
+        raw: List[tuple] = []
+        for sc in plan.storyboard or []:
+            for sent in split_sentences(sc.narration or ""):
+                raw.append((sent, f"{sc.scene_id}:narration", "narration"))
+            if sc.title:
+                raw.append((sc.title, f"{sc.scene_id}:title", "on_screen"))
+            if sc.badge:
+                raw.append((sc.badge, f"{sc.scene_id}:badge", "on_screen"))
+            if sc.keyphrase:
+                raw.append((sc.keyphrase, f"{sc.scene_id}:keyphrase", "on_screen"))
+            for t in sc.typography or []:
+                if t.text:
+                    raw.append((t.text, f"{sc.scene_id}:typography:{t.role}", "on_screen"))
+        script = plan.script
+        if script:
+            if script.title:
+                raw.append((script.title, "script.title", "script"))
+            for sent in split_sentences(script.hook or ""):
+                raw.append((sent, "script.hook", "script"))
+            for b in script.beats or []:
+                if b.title:
+                    raw.append((b.title, f"script.{b.beat_id}:title", "script"))
+                for sent in split_sentences(b.narration or ""):
+                    raw.append((sent, f"script.{b.beat_id}", "script"))
+            for sent in split_sentences(script.cta or ""):
+                raw.append((sent, "script.cta", "script"))
 
-        if not significant_words:
-            return False
+        units: Dict[str, Dict[str, Any]] = {}
+        for text, loc, kind in raw:
+            key = re.sub(r"\s+", " ", text.strip().lower()).rstrip(".!?")
+            if not key:
+                continue
+            u = units.setdefault(key, {"text": text.strip(), "locations": [], "kinds": set()})
+            u["locations"].append(loc)
+            u["kinds"].add(kind)
+        return list(units.values())
 
-        # If significant tokens are explicitly present in brief text
-        matched_count = sum(1 for w in significant_words if w in combined_sources)
-        if matched_count == len(significant_words):
-            return True
+    @classmethod
+    def _audit_structured_claims(cls, plan: ProductionPlanSchema, brief) -> List[Dict[str, Any]]:
+        records = []
+        for sc in plan.storyboard or []:
+            for c in sc.claims or []:
+                records.append((sc.scene_id, c))
+        for c in plan.claims or []:
+            records.append(("plan", c))
 
-        if matched_text.lower().strip() in combined_sources:
-            return True
+        issues: List[Dict[str, Any]] = []
+        seen = set()
 
-        return False
+        def add(kind, c, where, msg):
+            key = (kind, c.claim_text)
+            if key not in seen:
+                seen.add(key)
+                issues.append({"kind": kind, "claim_text": c.claim_text, "where": where, "message": msg})
+
+        cta_kinds = ["cta"]
+        for where, c in records:
+            status, source, cat = c.verification_status, c.source_type, c.claim_category
+            ref = (c.supporting_reference or "").strip()
+            if ref == "brief.topic" or ref.startswith("brief.topic"):
+                if status in ("user_supplied", "verified") or cat in {m.value for m in MATERIAL_CATEGORIES}:
+                    add("topic_used_as_evidence", c, where,
+                        "Claim cites brief.topic as evidence; a topic name does not establish any capability or fact.")
+            if source == ClaimSourceType.USER_BRIEF_INFERRED.value and status in ("user_supplied", "verified"):
+                add("inferred_marked_user_supplied", c, where,
+                    "Claim is inferred but labelled as user-supplied/verified.")
+            if status == "verified":
+                if ClaimAuditor.find_support(c.claim_text, brief, kinds=["verified"]) is None:
+                    add("verified_without_evidence", c, where,
+                        "Claim is labelled verified but no verified claim in the brief supports it.")
+            elif status == "user_supplied":
+                is_cta = cat == ClaimCategory.CALL_TO_ACTION.value
+                ev = ClaimAuditor.find_support(
+                    c.claim_text, brief,
+                    kinds=["verified", "explicit_feature", "prompt"] + (cta_kinds if is_cta else []),
+                )
+                if ev is None:
+                    add("user_supplied_without_evidence", c, where,
+                        "Claim is labelled user-supplied but no brief feature, prompt text or verified claim supports it.")
+            if cat == ClaimCategory.HYPOTHETICAL_EXAMPLE.value and not ClaimAuditor.has_hypothetical_framing(c.claim_text):
+                add("factual_text_labelled_hypothetical", c, where,
+                    "Text without hypothetical framing is labelled as a hypothetical example.")
+            if cat == ClaimCategory.CREATIVE_METAPHOR.value and not c.claim_text.startswith("Visual metaphor:"):
+                if ClaimAuditor.detect(c.claim_text, brief):
+                    add("metaphor_contains_material_claim", c, where,
+                        "A material factual assertion is labelled as a creative metaphor.")
+        return issues
 
     @classmethod
     def validate_plan_structure(
@@ -314,65 +392,87 @@ class CreativePlanValidator:
         hook_score = min(100.0, max(0.0, hook_score))
 
         # ---------------------------------------------------------
-        # 4. Factual Reliability & Claim Provenance Analysis (0 - 100)
+        # 4. Factual Reliability: audit every asserted text against evidence
         # ---------------------------------------------------------
-        factual_reliability_score = 100.0
         all_narrations = " ".join(sc.narration for sc in scenes)
-        unsupported_claims_found = []
+        unsupported_claims_found: List[Dict[str, Any]] = []
+        material_claims: List[Dict[str, Any]] = []
         severity_penalties = 0.0
+        penalised = set()
+        cta_text_norm = ((brief.call_to_action if brief else plan.script.cta) or "").strip().lower().rstrip(".!")
 
-        # Multi-category claim scan
-        for category, patterns in cls.CLAIM_CATEGORIES.items():
-            for pat in patterns:
-                for match in re.finditer(pat, all_narrations, re.IGNORECASE):
-                    matched_str = match.group(0)
-                    if not cls._is_claim_supported(matched_str, category, brief):
-                        unsupported_claims_found.append({
-                            "category": category,
-                            "text": matched_str
-                        })
-                        if category in ("unsupported_guarantee", "financial_returns", "security_compliance", "medical_legal_claim"):
-                            penalty = 30.0
-                            warning_msg = f"Narration contains unsupported absolute claims or unverified metrics ('{matched_str}'). Use cautious, realistic phrasing."
-                        elif category in ("performance_improvement", "customer_evidence"):
-                            penalty = 20.0
-                            warning_msg = f"Narration contains unverified measurable metrics ('{matched_str}') not supported by the brief."
-                        else:
-                            penalty = 15.0
-                            warning_msg = f"Narration asserts unverified claims ('{matched_str}') not found in brief."
-                        
-                        severity_penalties += penalty
-                        if warning_msg not in warnings:
-                            warnings.append(warning_msg)
+        for unit in cls._text_units(plan):
+            text = unit["text"]
+            is_cta = "script.cta" in unit["locations"] or (cta_text_norm and text.strip().lower().rstrip(".!") == cta_text_norm)
+            a = ClaimAuditor.assess(text, brief, is_cta=bool(is_cta))
+            if not a.is_material:
+                continue
+            supported = a.is_supported
+            entry = {
+                "text": text,
+                "locations": unit["locations"],
+                "supported": supported,
+                "category": a.primary_category.value,
+                "supporting_reference": a.support.reference if supported and a.support else None,
+                "supporting_evidence": a.support.text if supported and a.support else None,
+                "detections": [{"kind": d.kind, "category": d.category.value, "text": d.matched} for d in a.detections],
+            }
+            material_claims.append(entry)
+            if supported:
+                continue
 
-        # Legacy pattern sweep for backwards compatibility
-        has_unsupported_legacy = any(re.search(pat, all_narrations, re.IGNORECASE) for pat in cls.UNSUPPORTED_CLAIMS_PATTERNS)
-        if has_unsupported_legacy and not unsupported_claims_found:
-            severity_penalties += 25.0
-            warnings.append("Narration contains unsupported absolute claims or unverified metrics ('100%', 'zero error', etc.). Use cautious, realistic phrasing.")
+            kinds = unit["kinds"]
+            where = "Narration" if "narration" in kinds else ("On-screen text" if "on_screen" in kinds else "Script")
+            for d in a.unsupported:
+                key = (d.kind, d.matched.lower())
+                if key in penalised:
+                    continue
+                penalised.add(key)
+                cat = d.category.value
+                unsupported_claims_found.append({"category": cat, "kind": d.kind, "text": d.matched,
+                                                 "claim": text, "locations": unit["locations"]})
+                if d.kind == "risk" and cat in cls.HIGH_RISK:
+                    penalty = 30.0
+                    msg = f"{where} contains unsupported absolute claims or unverified metrics ('{d.matched}'). Use cautious, realistic phrasing."
+                elif d.kind == "risk":
+                    penalty = 20.0
+                    msg = f"{where} contains unverified measurable metrics ('{d.matched}') not supported by the brief."
+                elif d.kind == "product_integration":
+                    penalty = 20.0
+                    msg = f"{where} introduces third-party integration ('{d.matched.title()}') not specified in the brief."
+                elif d.kind == "disallowed":
+                    penalty = 30.0
+                    msg = f"{where} contains a claim the brief explicitly disallows ('{d.matched}')."
+                else:
+                    penalty = 20.0
+                    msg = f"Unsupported product capability in {where.lower()}: '{text}' is not established by the brief's features, prompt or verified claims."
+                severity_penalties += penalty
+                if msg not in warnings:
+                    warnings.append(msg)
 
-        # Check for ungrounded third-party integrations (e.g. Stripe, Salesforce, AWS, QuickBooks)
-        common_integrations = ["stripe", "salesforce", "quickbooks", "aws", "kubernetes", "terraform", "hubspot", "jira"]
-        user_brief_text = f"{brief.topic if brief else ''} {brief.prompt if brief else ''} {' '.join(getattr(brief, 'explicit_features', []) or [])}".lower()
-        for integ in common_integrations:
-            if re.search(r"\b" + re.escape(integ) + r"\b", all_narrations, re.IGNORECASE):
-                if integ not in user_brief_text:
-                    severity_penalties += 15.0
-                    warnings.append(f"Narration introduces third-party integration ('{integ.capitalize()}') not specified in the brief.")
-                    unsupported_claims_found.append({
-                        "category": "product_feature_integration",
-                        "text": integ
-                    })
+        has_unsupported_legacy = bool(unsupported_claims_found)
+
+        # Structured claim records must match their actual evidence
+        provenance_issues = cls._audit_structured_claims(plan, brief)
+        for issue in provenance_issues:
+            severity_penalties += 10.0
+            msg = f"Claim provenance issue ({issue['kind']}): {issue['message']}"
+            if msg not in warnings:
+                warnings.append(msg)
 
         factual_reliability_score = max(10.0, 100.0 - severity_penalties)
 
         # ---------------------------------------------------------
-        # 5. Evidence Coverage Score (0 - 100)
+        # 5. Evidence Coverage: supported material claims / material claims
         # ---------------------------------------------------------
-        if unsupported_claims_found:
-            evidence_coverage_score = max(20.0, 100.0 - (len(unsupported_claims_found) * 20.0))
+        supported_material = sum(1 for m in material_claims if m["supported"])
+        evidence_coverage_applicable = len(material_claims) > 0
+        if evidence_coverage_applicable:
+            evidence_coverage_score = round(100.0 * supported_material / len(material_claims), 1)
         else:
             evidence_coverage_score = 100.0
+        if evidence_coverage_applicable and evidence_coverage_score < 100.0:
+            recommendations.append("Back every material claim with an explicit feature, prompt statement or verified claim, or remove it.")
 
         # ---------------------------------------------------------
         # 6. Narrative Coherence (0 - 100)
@@ -591,9 +691,11 @@ class CreativePlanValidator:
                 "duplicate scene titles", "repeated scene narration"
             ])
         ]
+        factual_blocking = bool(unsupported_claims_found) or bool(provenance_issues)
         passed = (
             (overall_score >= 70.0) and
             (factual_reliability_score >= 60.0) and
+            (not factual_blocking) and
             (len(critical_warnings) == 0) and
             (duration_delta <= 1.0)
         )
@@ -619,6 +721,18 @@ class CreativePlanValidator:
                 "scene_wpms": [round(w, 1) for w in scene_wpms],
                 "unsupported_claims_count": len(unsupported_claims_found),
                 "unsupported_claims": unsupported_claims_found,
+                "material_claims": material_claims,
+                "material_claim_count": len(material_claims),
+                "supported_material_claim_count": supported_material,
+                "evidence_coverage_applicable": evidence_coverage_applicable,
+                "provenance_issues": provenance_issues,
+                "factual_blocking": factual_blocking,
+                "score_dimensions": {
+                    "structural_validity": {"valid": structural_valid, "errors": structural_errors},
+                    "creative_quality": creative_quality,
+                    "factual_reliability": round(factual_reliability_score, 1),
+                    "evidence_coverage": round(evidence_coverage_score, 1),
+                },
                 "critical_defect_count": len(critical_warnings)
             }
         )

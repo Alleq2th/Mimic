@@ -1,6 +1,7 @@
 from typing import List, Dict, Optional, Any
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 from .version import CURRENT_SCHEMA_VERSION
+from .claims import ClaimMetadata, coerce_legacy_claims
 
 
 class SceneBackground(BaseModel):
@@ -96,4 +97,9 @@ class SceneSchema(BaseModel):
     required_assets: List[str] = Field(default_factory=list, description="IDs or URLs of required external media assets")
     visual_references: List[str] = Field(default_factory=list, description="Descriptive visual reference notes or style prompts")
     style_instructions: Optional[str] = Field(default=None, description="Specific rendering and layout instructions for future renderers")
-    claims: List[Any] = Field(default_factory=list, description="Traceable factual claim provenance for this scene")
+    claims: List[ClaimMetadata] = Field(default_factory=list, description="Traceable factual claim provenance for this scene")
+
+    @field_validator("claims", mode="before")
+    @classmethod
+    def _legacy_claims(cls, v):
+        return coerce_legacy_claims(v)

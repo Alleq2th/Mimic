@@ -52,3 +52,34 @@ def db_session() -> Generator:
 def client() -> Generator[TestClient, None, None]:
     with TestClient(app) as test_client:
         yield test_client
+
+
+# ---------------------------------------------------------------------------
+# Minimal asyncio support for `@pytest.mark.asyncio` tests.
+# pytest-asyncio is not in requirements.txt; this hook runs coroutine tests on a
+# fresh event loop so the async suites execute instead of being skipped.
+# If pytest-asyncio is installed it takes precedence.
+# ---------------------------------------------------------------------------
+import asyncio
+import inspect
+
+
+def pytest_configure(config):
+    config.addinivalue_line("markers", "asyncio: run the test inside an asyncio event loop")
+
+
+@pytest.hookimpl(tryfirst=True)
+def pytest_pyfunc_call(pyfuncitem):
+    if pyfuncitem.config.pluginmanager.hasplugin("asyncio"):
+        return None
+    if inspect.iscoroutinefunction(pyfuncitem.obj):
+        funcargs = pyfuncitem.funcargs
+        argnames = pyfuncitem._fixtureinfo.argnames
+        kwargs = {name: funcargs[name] for name in argnames}
+        loop = asyncio.new_event_loop()
+        try:
+            loop.run_until_complete(pyfuncitem.obj(**kwargs))
+        finally:
+            loop.close()
+        return True
+    return None

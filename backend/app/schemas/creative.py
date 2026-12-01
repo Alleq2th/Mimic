@@ -8,47 +8,9 @@ from .visual_dna import VisualDNAProfile
 from .production_plan import AssetReference
 
 
-from enum import Enum
-
-
-class ClaimCategory(str, Enum):
-    PRODUCT_FEATURE = "product_feature"
-    PERFORMANCE_METRIC = "performance_metric"
-    FINANCIAL_OUTCOME = "financial_outcome"
-    SECURITY_COMPLIANCE = "security_compliance"
-    CUSTOMER_EVIDENCE = "customer_evidence"
-    CREATIVE_METAPHOR = "creative_metaphor"
-    HYPOTHETICAL_EXAMPLE = "hypothetical_example"
-    CONCEPTUAL_EXPLANATION = "conceptual_explanation"
-    GENERAL_STATEMENT = "general_statement"
-
-
-class ClaimSourceType(str, Enum):
-    USER_BRIEF_EXPLICIT = "user_brief_explicit"
-    USER_BRIEF_INFERRED = "user_brief_inferred"
-    VERIFIED_EVIDENCE = "verified_evidence"
-    CREATIVE_INTERPRETATION = "creative_interpretation"
-    HYPOTHETICAL_EXAMPLE = "hypothetical_example"
-    UNVERIFIED_ASSUMPTION = "unverified_assumption"
-
-
-class ClaimVerificationStatus(str, Enum):
-    VERIFIED = "verified"
-    USER_SUPPLIED = "user_supplied"
-    CREATIVE_LICENSE = "creative_license"
-    UNVERIFIED = "unverified"
-    FLAGGED_UNSUPPORTED = "flagged_unsupported"
-
-
-class ClaimMetadata(BaseModel):
-    """Structured claim provenance tracking the source, category, and verification status of assertions."""
-    claim_text: str = Field(..., description="Verbatim text of the factual or illustrative claim")
-    claim_category: str = Field(default="conceptual_explanation", description="Domain category of the claim")
-    source_type: str = Field(default="user_brief_inferred", description="Traceable origin of this claim")
-    supporting_reference: Optional[str] = Field(default=None, description="Pointer to brief field, prompt excerpt, or evidence")
-    verification_status: str = Field(default="user_supplied", description="Verification or grounding status")
-    confidence: float = Field(default=1.0, ge=0.0, le=1.0, description="Confidence level in claim validity")
-    warning_notes: Optional[str] = Field(default=None, description="Auditor warning if claim is unsupported or risky")
+from .claims import (  # noqa: F401  (re-exported for existing imports)
+    ClaimCategory, ClaimSourceType, ClaimVerificationStatus, ClaimMetadata, MATERIAL_CATEGORIES,
+)
 
 
 class VisualMetaphorDetail(BaseModel):
@@ -138,7 +100,7 @@ class PlanQualityScore(BaseModel):
     structural_validity: bool = Field(default=True, description="Whether the plan meets all structural schema and timing constraints")
     creative_quality_score: float = Field(default=85.0, ge=0.0, le=100.0, description="Creative excellence score (hook, progression, metaphor, visual)")
     factual_reliability_score: float = Field(default=100.0, ge=0.0, le=100.0, description="Factual integrity score penalizing unsupported claims")
-    evidence_coverage_score: float = Field(default=100.0, ge=0.0, le=100.0, description="Percentage of claims backed by supplied brief evidence")
+    evidence_coverage_score: float = Field(default=100.0, ge=0.0, le=100.0, description="Percentage of material factual claims with traceable user-supplied evidence (100 when the plan makes no material claims)")
     scores: Dict[str, float] = Field(
         ...,
         description="Component scores: narrative_coherence, hook_strength, scene_progression, visual_relevance, metaphor_quality, brand_consistency, timing_accuracy, cta_relevance"

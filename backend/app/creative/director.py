@@ -100,24 +100,28 @@ class CreativeDirector:
         directions = await provider.generate_directions(brief, dna=dna)
         recommended_id = directions[0].direction_id if directions else "dir_minimalist_edutainment_vector"
 
-        is_external_llm = hasattr(provider, "has_active_llm") and provider.has_active_llm
-        provider_name = "deterministic_creative_provider" if not is_external_llm else "llm_creative_adapter"
+        provenance = {
+            "provider": "deterministic_creative_provider",
+            "actual_provider_used": "deterministic_creative_provider",
+            "is_deterministic": True,
+            "external_model_called": False,
+            "fallback_occurred": False,
+            "mode": brief.creation_mode.value,
+            "directions_count": len(directions),
+            "notes": "Generated deterministically using brief-aware taxonomy without external model calls."
+        }
+        # An adapter reports what actually executed; never assume an external call.
+        adapter_prov = getattr(provider, "last_directions_provenance", None)
+        if adapter_prov:
+            provenance.update(adapter_prov)
+            provenance["provider"] = adapter_prov.get("adapter", provenance["provider"])
 
         return CreativeDirectionsResponse(
             brief_topic=brief.topic,
             creation_mode=brief.creation_mode.value,
             directions=directions,
             recommended_direction_id=recommended_id,
-            provenance={
-                "provider": provider_name,
-                "actual_provider_used": "deterministic_creative_provider",
-                "is_deterministic": True,
-                "external_model_called": False,
-                "fallback_occurred": False,
-                "mode": brief.creation_mode.value,
-                "directions_count": len(directions),
-                "notes": "Generated deterministically using brief-aware taxonomy without external model calls."
-            }
+            provenance=provenance
         )
 
     @classmethod

@@ -54,7 +54,11 @@ async def test_product_commercial_limited_product_info():
     assert len(plan.claims) > 0
     categories = {c.claim_category for c in plan.claims}
     assert "creative_metaphor" in categories
-    assert "hypothetical_example" in categories
+    # Task 03.2.1: hook/problem narration is classified by its text, not its scene role.
+    # Factual narration without hypothetical framing must never be labelled hypothetical.
+    hook_claims = [c for c in plan.storyboard[0].claims if c.location == "narration"]
+    assert hook_claims and all(c.claim_category != "hypothetical_example" for c in hook_claims)
+    assert all(c.verification_status == "unverified" for c in hook_claims)
 
     quality = CreativeDirector.evaluate_plan(plan, brief=brief)
     assert quality.factual_reliability_score >= 90.0
@@ -323,7 +327,8 @@ async def test_deterministic_provider_provenance():
 async def test_external_provider_fallback_provenance():
     """
     Verifies that when an external LLM call is simulated or fails, the adapter
-    accurately documents fallback occurrence, actual provider, and fallback reason.
+    accurately documents fallback occurrence, actual provider, and fallback reason,
+    without claiming a real external call was made.
     """
     adapter = LLMCreativeProvider(simulate_external_failure=True)
     brief = CreativeBrief(topic="Realtime Data Streaming")
@@ -334,9 +339,13 @@ async def test_external_provider_fallback_provenance():
     assert plan.provenance["adapter"] == "llm_creative_adapter"
     assert plan.provenance["actual_provider_used"] == "deterministic_creative_provider"
     assert plan.provenance["is_deterministic"] is True
-    assert plan.provenance["external_model_called"] is True
+    # Task 03.2.1: a simulated failure never initiates a request, so it must not
+    # report an external model call.
+    assert plan.provenance["external_model_called"] is False
+    assert plan.provenance["failure_simulated"] is True
     assert plan.provenance["fallback_occurred"] is True
-    assert "timed out" in plan.provenance["fallback_reason"].lower()
+    assert "simulated" in plan.provenance["fallback_reason"].lower()
+    assert "no external request was initiated" in plan.provenance["fallback_reason"].lower()
 
 
 # ---------------------------------------------------------------------------

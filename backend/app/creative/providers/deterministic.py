@@ -19,6 +19,7 @@ from ...schemas.visual_dna import VisualDNAProfile
 from ...schemas.common import ProductionMode
 from ..metaphor_engine import MetaphorEngine
 from ...planning.validator import CreativePlanValidator
+from ...planning.claims import ClaimAuditor
 
 
 class DeterministicCreativeProvider(CreativeGenerationProvider):
@@ -42,10 +43,15 @@ class DeterministicCreativeProvider(CreativeGenerationProvider):
             "design_creative_media": ["video", "motion", "graphic", "design", "branding", "studio", "typography", "animation", "render", "creative"],
             "health_wellness_fitness": ["ergonomic", "posture", "workout", "fitness", "health", "wellness", "sleep", "strain", "muscle", "physical"]
         }
+        # Pick the domain with the most distinct keyword hits (ties keep the order
+        # above) so one incidental word, e.g. "infrastructure" in a security brief,
+        # cannot override the actual subject.
+        best_domain, best_hits = "general_technology", 0
         for domain, kws in domain_keywords.items():
-            if any(re.search(r'\b' + re.escape(kw) + r'\b', combined) for kw in kws):
-                return domain
-        return "general_technology"
+            hits = sum(1 for kw in kws if re.search(r'\b' + re.escape(kw) + r'\b', combined))
+            if hits > best_hits:
+                best_domain, best_hits = domain, hits
+        return best_domain
 
     @staticmethod
     def _extract_prompt_features(prompt: Optional[str]) -> List[str]:
@@ -53,6 +59,111 @@ class DeterministicCreativeProvider(CreativeGenerationProvider):
             return []
         parts = [p.strip() for p in re.split(r'[,;.]', prompt) if p.strip()]
         return [p for p in parts if len(p) > 5]
+
+    @staticmethod
+    def _humanize(text: str) -> str:
+        return re.sub(r"[_]+", " ", text or "").strip()
+
+    @staticmethod
+    def _feature_phrase(feature: str) -> str:
+        f = feature.strip().rstrip(".")
+        if f[:1].isupper() and not f[:2].isupper():
+            f = f[0].lower() + f[1:]
+        return f
+
+    _DESCRIPTION_NOUNS = (r"\b(app|application|tool|platform|product|device|service|software|hardware|keyboard|"
+                          r"camera|engine|suite|solution|brand|network|api|sdk|algorithm|marketplace|plugin|extension|"
+                          r"gear|wearable|monitor|bot|assistant|studio|agency|course|community)s?\b")
+
+    @classmethod
+    def _product_description(cls, prompt: Optional[str]) -> Optional[str]:
+        """First prompt sentence when it describes the subject itself (user-supplied)."""
+        if not prompt:
+            return None
+        first = re.split(r"(?<=[.!?])\s+", prompt.strip())[0].strip().rstrip(".!?").strip()
+        if not first or len(first.split()) > 18:
+            return None
+        if re.match(r"^(explaining|explain|why|how|what|a\s+manifesto|an?\s+(guide|overview|tutorial|explainer))\b", first, re.IGNORECASE):
+            return None
+        if re.search(cls._DESCRIPTION_NOUNS, first, re.IGNORECASE):
+            return first
+        return None
+
+    @staticmethod
+    def _domain_narrative(domain: str, topic: str, audience: str, is_product: bool) -> Dict[str, tuple]:
+        """Each entry: (narration, badge, title). No entry asserts a product capability."""
+        hook_title = f"Why {topic}" if is_product else f"Understanding {topic}"
+        n = {
+            "billing_fintech_saas": {
+                "hook": (f"For {audience}, tracking who has paid and who still owes quietly eats into real work.", "MONEY ON THE MIND", hook_title),
+                "problem": ("Payment details scattered across messages and spreadsheets make it easy to lose track of what is outstanding.", "LOST IN THE THREAD", "Scattered Payment Details"),
+                "concept": ("Every payment moves through clear states: requested, pending, settled. Seeing them clearly keeps cash flow predictable.", "PAYMENT STATES", "How Payments Flow"),
+                "proof": ("When payment status is easy to see, following up and planning ahead get easier.", "CLEAR STATUS", "Clarity You Can Plan Around"),
+            },
+            "database_storage_systems": {
+                "hook": (f"As workloads grow, a single database node runs short of capacity, and {audience} feel it first.", "SYSTEM CAPACITY", f"Scaling {topic}" if not is_product else hook_title),
+                "problem": ("When reads and writes compete for one fixed connection pool, latency climbs and queues form.", "CONCURRENCY CEILING", "Connection Pool Saturation"),
+                "concept": ("Horizontal partitioning splits data across independent nodes, so load spreads out instead of piling up.", "DATA ARCHITECTURE", "Horizontal Partitioning"),
+                "proof": ("Spreading data this way isolates hotspots and gives a growing system room to expand.", "SYSTEM BALANCE", "Balanced Workload"),
+            },
+            "finance_investing_trading": {
+                "hook": ("Over time, shifting market prices can quietly pull a portfolio away from its intended balance.", "PORTFOLIO DRIFT", f"Managing {topic}" if not is_product else hook_title),
+                "problem": ("Without consistent oversight, reactive trades and emotional timing drift portfolios away from their targets.", "EMOTIONAL DRAG", "The Cost of Reactive Timing"),
+                "concept": ("A rules-based approach sets allocations and risk limits in advance, then measures against them, not headlines.", "DISCIPLINED APPROACH", "Rules-Based Allocation"),
+                "proof": ("Discipline means applying the same rules in every market. It does not remove market risk.", "PORTFOLIO DISCIPLINE", "Disciplined Oversight"),
+            },
+            "devops_infrastructure_cloud": {
+                "hook": (f"For {audience}, shipping services through ad-hoc manual steps invites configuration drift.", "RELEASE FRICTION", hook_title),
+                "problem": ("When every release follows different steps, environments drift apart and preventable issues reach production.", "PIPELINE FRICTION", "Environment Drift"),
+                "concept": ("The core idea is repeatability: define release steps once, then run them identically everywhere.", "REPEATABILITY", "Repeatable Releases"),
+                "proof": ("Repeatable releases make deployments calmer and easier to troubleshoot when something goes wrong.", "RELEASE CONSISTENCY", "Calmer Deployments"),
+            },
+            "security_auth_privacy": {
+                "hook": (f"For {audience}, a perimeter-only defense leaves internal systems exposed once one credential leaks.", "PERIMETER RISK", hook_title),
+                "problem": ("Broad, unsegmented permissions can turn one compromised account into a much wider exposure.", "ACCESS EXPOSURE", "Excessive Permissions"),
+                "concept": ("The principle is least privilege: every request is checked, and every identity gets only what it needs.", "LEAST PRIVILEGE", "Verify Every Request"),
+                "proof": ("Narrow, explicit access rules limit how far one mistake can spread.", "CONTAINED RISK", "Smaller Blast Radius"),
+            },
+            "ai_ml_automation": {
+                "hook": (f"For {audience}, machine learning work often stalls between a promising experiment and dependable production.", "WORKFLOW BOTTLENECK", hook_title),
+                "problem": ("Scattered scripts and unversioned prompts make results hard to reproduce and harder to monitor.", "REPRODUCIBILITY GAP", "Unversioned Iteration"),
+                "concept": ("The core idea is structure: versioned inputs, repeatable evaluations, and a clear path to production.", "STRUCTURE", "From Experiment to Production"),
+                "proof": ("With clear structure, teams can see what changed, why results moved, and what to try next.", "CLARITY", "See What Changed"),
+            },
+            "design_creative_media": {
+                "hook": (f"For {audience}, producing strong visuals consistently across every format stretches production time thin.", "CREATIVE BANDWIDTH", hook_title),
+                "problem": ("Repetitive resizing and scattered revisions slow creative work and wear away brand consistency.", "PRODUCTION DRAG", "Repetitive Production"),
+                "concept": ("Systematic design defines type, colour and layout once, so every new format starts consistent.", "DESIGN SYSTEMS", "Define It Once"),
+                "proof": ("With a consistent system, more time goes to the story and less to repetitive production.", "CREATIVE FOCUS", "Focus on Storytelling"),
+            },
+            "health_wellness_fitness": {
+                "hook": (f"For {audience}, demanding schedules can make healthy routines hard to keep consistent.", "WELLNESS FRICTION", hook_title),
+                "problem": ("Ambitious plans that ignore real schedules tend to break down within a few busy weeks.", "CONSISTENCY GAP", "Plans That Break"),
+                "concept": ("Sustainable routines start small: a few realistic steps that fit the day you actually have.", "START SMALL", "Sustainable Habits"),
+                "proof": ("Small, repeatable habits are easier to keep, and consistency lets them add up.", "STEADY PROGRESS", "Habits That Add Up"),
+            },
+            "general_technology": {
+                "hook": (f"For {audience}, understanding {topic} starts with separating core principles from surface-level noise.", "CORE QUESTION", hook_title),
+                "problem": ("Fragmented tools and unclear processes add friction and slow down the work that matters.", "FRICTION", "Where Work Slows Down"),
+                "concept": (f"At its core, {topic} comes down to a few principles that make the details easier to reason about.", "FIRST PRINCIPLES", "The Core Idea"),
+                "proof": ("A clear mental model makes good decisions easier to make, explain, and adjust.", "CLEAR THINKING", "A Clearer Mental Model"),
+            },
+        }
+        if domain == "hardware_electronics_physical":
+            if "keyboard" in topic.lower() or "typing" in topic.lower():
+                return {
+                    "hook": (f"For {audience}, long hours on a flat keyboard can push wrists into awkward angles.", "WORKSPACE ERGONOMICS", hook_title),
+                    "problem": ("Fixed, flat layouts leave little room to adjust posture across a long working session.", "FIXED ANGLES", "Fixed-Angle Friction"),
+                    "concept": ("Ergonomic design starts from the body, keeping wrists and shoulders closer to neutral.", "ERGONOMIC DESIGN", "Designed Around the Body"),
+                    "proof": ("A more neutral posture can make long working sessions feel more comfortable.", "DAILY COMFORT", "Comfort Over Long Sessions"),
+                }
+            return {
+                "hook": (f"For {audience}, the hardware you use every day shapes how comfortably you stay focused.", "EVERYDAY HARDWARE", hook_title),
+                "problem": ("Gear that ignores how people actually work adds small frustrations across a long day.", "SMALL FRUSTRATIONS", "Gear That Gets in the Way"),
+                "concept": ("Good hardware design starts with how people actually hold, see and use a device.", "HUMAN-CENTRED DESIGN", "Built Around People"),
+                "proof": ("When a tool fits the way you work, it fades into the background.", "FITS THE WORK", "Out of the Way"),
+            }
+        return n.get(domain, n["general_technology"])
 
     async def generate_directions(
         self,
@@ -180,7 +291,7 @@ class DeterministicCreativeProvider(CreativeGenerationProvider):
                 concept=f"Visual breakdown of automated rules-based systems removing emotional bias from '{topic}'.",
                 main_visual_approach=f"Clean modular logic pathways and automated threshold triggers highlighted in {accent_hex}.",
                 narrative_approach=f"Contrasting emotional ad-hoc trading decisions with systematic rule-based execution for {audience}.",
-                hook_strategy="Highlighting the measurable performance gap between emotional human timing and systematic rebalancing.",
+                hook_strategy="Contrasting emotional human timing with systematic, rules-based rebalancing.",
                 tone="analytical_deep_dive",
                 color_and_typography_direction=f"Dark slate canvas with high-contrast emerald or gold execution signals.",
                 motion_language="Synchronized circuit pulses unlocking sequential validation milestones.",
@@ -300,7 +411,7 @@ class DeterministicCreativeProvider(CreativeGenerationProvider):
                 concept=f"High-velocity tutorial delivering actionable execution takeaways for '{topic}' in under 30 seconds.",
                 main_visual_approach=f"Fast-paced kinetic cards, progressive checkmarks, and dynamic progress meters in {primary_hex}.",
                 narrative_approach=f"Numbered key principles stripped of fluff, delivering pure actionable value directly to {audience}.",
-                hook_strategy="Direct bold assertion exposing the exact mistake causing 90% of implementation failures.",
+                hook_strategy="Direct bold assertion exposing a common implementation mistake.",
                 tone="urgent_high_energy",
                 color_and_typography_direction=f"Monochrome contrast canvas with energetic {accent_hex} focal highlights.",
                 motion_language="Rapid snap-zooms and continuous forward motion keeping viewer eyes locked on screen.",
@@ -413,116 +524,83 @@ class DeterministicCreativeProvider(CreativeGenerationProvider):
         topic = brief.topic
         prompt_text = brief.prompt or ""
         obj = (brief.objective or "educational").lower()
-        audience = brief.target_audience or "teams and creators"
         cta_text = brief.call_to_action or "Learn more"
 
         domain = self._detect_domain(topic, prompt_text)
-        explicit_feats = list(getattr(brief, "explicit_features", []) or [])
-        extracted_feats = self._extract_prompt_features(prompt_text)
-        all_features = explicit_feats + [f for f in extracted_feats if f not in explicit_feats]
-        feature_note = f" with {all_features[0]}" if all_features else ""
-        feature_note_2 = f" Built with {all_features[1]}." if len(all_features) > 1 else ""
+        raw_audience = brief.target_audience or "teams and creators"
+        audience = "tech teams" if raw_audience == "general_tech" else self._humanize(raw_audience)
+        explicit_feats = [f.strip() for f in (getattr(brief, "explicit_features", []) or []) if f and f.strip()]
+        description = self._product_description(prompt_text)
+        is_product = bool(description or explicit_feats) or any(
+            w in obj for w in ["commercial", "product", "conversion", "launch", "lead", "sales", "advert"]
+        )
 
-        # Compose domain-specific, brief-aware narrative beats
-        domain_narratives = {
-            "billing_fintech_saas": {
-                "hook": (f"For {audience}, tracking irregular payments and managing invoices manually steals hours that belong in product development.", "REVENUE WORKFLOW", f"Managing {topic}"),
-                "problem": ("Disconnected billing workflows and manual spreadsheet tracking make it easy for receivables to slip through the cracks.", "WORKFLOW FRICTION", "Invoicing Friction"),
-                "mechanism": (f"{topic} organizes the billing lifecycle{feature_note}, consolidating invoice tracking and payment requests into a unified workspace.", "CORE ENGINE", "Centralized Invoicing Pipeline"),
-                "proof": ("Centralizing your invoicing workflow helps reduce manual reconciliation friction and clarify receivables status.", "CLEAR STATUS", "Operational Predictability"),
-                "cta": (f"{cta_text}. Organize your billing workflow today.", "GET STARTED", "Start Today")
-            },
-            "database_storage_systems": {
-                "hook": (f"When database workloads expand, central database storage nodes can experience severe connection saturation for {audience}.", "SYSTEM CAPACITY", f"Scaling {topic}"),
-                "problem": ("Single-node database architectures struggle when concurrent read and write operations compete for fixed connection pools.", "CONCURRENCY CEILING", "Connection Pool Saturation"),
-                "mechanism": (f"{topic} partitions data across independent storage nodes{feature_note}, distributing read and write operations across the cluster.", "DATA ARCHITECTURE", "Horizontal Partitioning"),
-                "proof": ("Horizontal data distribution isolates query hotspots and helps distributed clusters handle expanding data volumes.", "SYSTEM BALANCE", "Balanced Workload"),
-                "cta": (f"{cta_text}. Explore horizontal data architecture patterns today.", "SYSTEM GUIDE", "Architecture Guide")
-            },
-            "hardware_electronics_physical": {
-                "hook": (f"For {audience}, sustained typing on flat keyboards forces unnatural wrist pronation, leading to forearm strain during daily work.", "WORKPLACE ERGONOMICS", f"The Design of {topic}"),
-                "problem": ("Fixed, unnatural physical angles force repetitive tendon stress during long daily work sessions.", "PHYSICAL STRAIN", "Repetitive Strain Friction"),
-                "mechanism": (f"{topic} is built around supportive physical ergonomics{feature_note}, encouraging neutral joint alignment during extended use.", "ERGONOMIC DESIGN", "Neutral Geometry"),
-                "proof": ("Working in a neutral posture helps minimize physical fatigue and supports comfortable, sustained daily focus.", "DAILY COMFORT", "Sustained Typing Ease"),
-                "cta": (f"{cta_text}. Upgrade your daily workspace setup with {topic} today.", "UPGRADE SETUP", "Order Setup")
-            },
-            "finance_investing_trading": {
-                "hook": (f"Over time, shifting market prices distort portfolio balances, exposing asset allocations to uncalculated drift for {audience}.", "PORTFOLIO DRIFT", f"Managing {topic}"),
-                "problem": ("Without consistent oversight, emotional market timing and manual trades often drift portfolios away from strategic targets.", "EMOTIONAL DRAG", "The Cost of Manual Timing"),
-                "mechanism": (f"{topic} provides structured portfolio analysis tools{feature_note}, tracking asset allocation against defined risk parameters.", "DISCIPLINED ENGINE", "Rules-Based Allocation"),
-                "proof": ("Adopting a disciplined rules-based framework helps maintain consistency across market cycles without emotional guesswork.", "PORTFOLIO DISCIPLINE", "Disciplined Oversight"),
-                "cta": (f"{cta_text}. Review structured portfolio allocation frameworks today.", "PORTFOLIO REVIEW", "Review Strategy")
-            },
-            "devops_infrastructure_cloud": {
-                "hook": (f"For engineering teams, deploying complex distributed services through ad-hoc procedures introduces configuration drift for {audience}.", "RELEASE FRICTION", f"Modernizing {topic}"),
-                "problem": ("Unstandardized deployment steps make releases stressful and leave teams troubleshooting preventable environment inconsistencies.", "PIPELINE FRICTION", "Environment Drift"),
-                "mechanism": (f"{topic} structures deployment workflows{feature_note}, coordinating release sequences into a consistent automated pipeline.", "DEPLOYMENT ENGINE", "Automated Release Pipeline"),
-                "proof": ("Standardizing routine release sequences reduces deployment friction and helps engineering teams ship updates with greater consistency.", "RELEASE CONSISTENCY", "Repeatable Releases"),
-                "cta": (f"{cta_text}. Standardize your deployment workflows today.", "DEPLOY TODAY", "Automate Releases")
-            },
-            "security_auth_privacy": {
-                "hook": (f"For {audience}, static perimeter defenses leave internal security boundaries vulnerable once credentials are inadvertently exposed.", "PERIMETER RISK", f"The Security of {topic}"),
-                "problem": ("Broad, unsegmented permissions turn single compromised credentials into wide lateral security exposures.", "ACCESS EXPOSURE", "Excessive Permissions"),
-                "mechanism": (f"{topic} establishes structured access controls{feature_note}, enforcing explicit verification boundaries across services.", "ACCESS ENGINE", "Verification Boundaries"),
-                "proof": ("Enforcing fine-grained access policies helps restrict unauthorized lateral movement and provides clear audit visibility.", "AUDIT VISIBILITY", "Verified Access Boundaries"),
-                "cta": (f"{cta_text}. Strengthen your identity and access controls today.", "SECURE PLATFORM", "Strengthen Security")
-            },
-            "ai_ml_automation": {
-                "hook": (f"For {audience}, operationalizing modern machine learning workflows often stalls when models lack structured deployment frameworks.", "WORKFLOW BOTTLENECK", f"Deploying {topic}"),
-                "problem": ("Fragmented experiment scripts and unversioned prompts make machine learning results difficult to reproduce and monitor in production.", "REPRODUCIBILITY GAP", "Unversioned Iteration"),
-                "mechanism": (f"{topic} provides workflow tooling{feature_note}, coordinating evaluation routines and production pipeline execution.", "WORKFLOW ENGINE", "Structured Pipeline"),
-                "proof": ("Coordinating inference pipelines in a structured workflow enables teams to iterate with clearer operational visibility.", "PIPELINE CLARITY", "Operational Clarity"),
-                "cta": (f"{cta_text}. Explore machine learning workflow tools today.", "EXPLORE AI", "Learn More")
-            },
-            "design_creative_media": {
-                "hook": (f"For {audience}, producing high-impact visual creative consistently across multiple formats strains production bandwidth.", "CREATIVE BANDWIDTH", f"Producing {topic}"),
-                "problem": ("Repetitive manual resizing and disjointed asset revisions slow down creative teams and dilute brand consistency.", "PRODUCTION DRAG", "Manual Asset Friction"),
-                "mechanism": (f"{topic} provides design automation tools{feature_note}, coordinating visual systems into unified production templates.", "DESIGN ENGINE", "Systematic Design Pipeline"),
-                "proof": ("Automating layout variations frees creative teams to focus on core visual storytelling and brand direction.", "CREATIVE CLARITY", "Focus on Storytelling"),
-                "cta": (f"{cta_text}. Elevate your creative production workflow today.", "ELEVATE DESIGN", "Start Creating")
-            },
-            "health_wellness_fitness": {
-                "hook": (f"For {audience}, balancing demanding daily schedules often leads to inconsistent habits and gradual physical fatigue.", "WELLNESS FRICTION", f"Prioritizing {topic}"),
-                "problem": ("Without realistic, structured routines, well-intentioned wellness goals often get derailed by busy daily routines.", "CONSISTENCY GAP", "Routine Fragmentation"),
-                "mechanism": (f"{topic} provides structured wellness routines{feature_note}, organizing daily physical habits into manageable steps.", "WELLNESS ENGINE", "Sustainable Habits"),
-                "proof": ("Building simple, repeatable daily habits supports sustainable physical energy without overwhelming daily schedules.", "BALANCED ENERGY", "Sustainable Vitality"),
-                "cta": (f"{cta_text}. Start your structured wellness routine today.", "START ROUTINE", "Begin Today")
-            },
-            "general_technology": {
-                "hook": (f"For {audience}, navigating the complexities of {topic} requires separating fundamental principles from surface-level misconceptions.", "CORE PROBLEM", f"Understanding {topic}"),
-                "problem": ("Traditional approaches rely on fragmented tools that increase operational friction and slow down execution.", "SYSTEM FRICTION", "Operational Friction"),
-                "mechanism": (f"{topic} establishes a unified framework{feature_note}, coordinating critical workflows into a cohesive pipeline.", "CORE ARCHITECTURE", "Structured Execution Engine"),
-                "proof": ("Applying a consistent, structured approach reduces workflow friction and provides dependable operational clarity.", "MEASURED RESULTS", "Verified Workflow Clarity"),
-                "cta": (f"{cta_text}. Take the next step with {topic} today.", "NEXT STEPS", "Explore Now")
-            }
-        }
-        narrative_source = domain_narratives.get(domain, domain_narratives["general_technology"])
+        # Neutral, persuasive narration about the subject area. These lines never
+        # state that the named product performs any capability; product facts come
+        # only from the brief (description, explicit features, verified claims).
+        narrative_source = self._domain_narrative(domain, topic, audience, is_product)
 
-        # Determine beat roles according to scene count
-        if scene_count == 3:
-            beat_roles = [
-                ("hook", narrative_source["hook"][1], narrative_source["hook"][2], narrative_source["hook"][0]),
-                ("core_mechanism", narrative_source["mechanism"][1], narrative_source["mechanism"][2], narrative_source["mechanism"][0]),
-                ("call_to_action", narrative_source["cta"][1], narrative_source["cta"][2], narrative_source["cta"][0])
-            ]
-        elif scene_count == 4:
-            beat_roles = [
-                ("hook", narrative_source["hook"][1], narrative_source["hook"][2], narrative_source["hook"][0]),
-                ("problem_statement", narrative_source["problem"][1], narrative_source["problem"][2], narrative_source["problem"][0]),
-                ("core_mechanism", narrative_source["mechanism"][1], narrative_source["mechanism"][2], narrative_source["mechanism"][0]),
-                ("call_to_action", narrative_source["cta"][1], narrative_source["cta"][2], narrative_source["cta"][0])
-            ]
+        # ---- Mechanism: only what the brief supplies about the subject ----
+        mechanism_segments: List[tuple] = []
+        if description:
+            desc = description
+            if re.match(r"^(A|An|The)\b", desc):
+                desc = desc[0].lower() + desc[1:]
+            if re.match(r"^(a|an|the)\b", desc, re.IGNORECASE):
+                mechanism_segments.append((f"{topic} is {desc}.", "prompt_description"))
+            else:
+                mechanism_segments.append((f"{topic}: {desc}.", "prompt_description"))
+        if explicit_feats:
+            lead = "It comes with" if mechanism_segments else f"{topic} comes with"
+            mechanism_segments.append((f"{lead} {self._feature_phrase(explicit_feats[0])}.", "explicit_feature"))
+            if len(explicit_feats) > 1:
+                mechanism_segments.append((f"It also offers {self._feature_phrase(explicit_feats[1])}.", "explicit_feature"))
+        for vc in (getattr(brief, "verified_claims", []) or [])[:1]:
+            if vc and vc.strip():
+                mechanism_segments.append((vc.strip().rstrip(".") + ".", "verified_claim"))
+        if not is_product:
+            concept_text, mech_badge, mech_title = narrative_source["concept"]
+            if not description and topic.lower() not in concept_text.lower():
+                concept_text = f"In {topic}, {concept_text[0].lower()}{concept_text[1:]}"
+            mechanism_segments.append((concept_text, "generated_concept"))
         else:
-            beat_roles = [
-                ("hook", narrative_source["hook"][1], narrative_source["hook"][2], narrative_source["hook"][0]),
-                ("problem_statement", narrative_source["problem"][1], narrative_source["problem"][2], narrative_source["problem"][0]),
-                ("core_mechanism", narrative_source["mechanism"][1], narrative_source["mechanism"][2], narrative_source["mechanism"][0]),
-                ("proof_point", narrative_source["proof"][1], narrative_source["proof"][2], narrative_source["proof"][0]),
-                ("call_to_action", narrative_source["cta"][1], narrative_source["cta"][2], narrative_source["cta"][0])
-            ]
+            if not mechanism_segments:
+                mechanism_segments.append((f"That is where {topic} comes in, made with {audience} in mind.", "generated_positioning"))
+            mech_badge, mech_title = "INTRODUCING", f"Meet {topic}"
+
+        cta_tail = ""
+        if topic.lower() not in cta_text.lower():
+            cta_tail = f"Discover {topic}." if is_product else f"Keep exploring {topic}."
+        cta_segments = [(cta_text.rstrip(".!") + ".", "cta")]
+        if cta_tail:
+            cta_segments.append((cta_tail, "generated_cta"))
+
+        hook = narrative_source["hook"]
+        problem = narrative_source["problem"]
+        proof = narrative_source["proof"]
+        beats = {
+            "hook": ("hook", hook[1], hook[2], [(hook[0], "generated_context")]),
+            "problem": ("problem_statement", problem[1], problem[2], [(problem[0], "generated_context")]),
+            "mechanism": ("core_mechanism", mech_badge, mech_title, mechanism_segments),
+            "proof": ("proof_point", proof[1], proof[2], [(proof[0], "generated_context")]),
+            "cta": ("call_to_action", "NEXT STEP", "Take the Next Step", cta_segments),
+        }
+        if scene_count == 3:
+            beat_roles = [beats["hook"], beats["mechanism"], beats["cta"]]
+        elif scene_count == 4:
+            beat_roles = [beats["hook"], beats["problem"], beats["mechanism"], beats["cta"]]
+        else:
+            beat_roles = [beats["hook"], beats["problem"], beats["mechanism"], beats["proof"], beats["cta"]]
             while len(beat_roles) < scene_count:
                 idx = len(beat_roles)
-                beat_roles.insert(-1, ("detail_step", f"PHASE {idx}", f"Operational Detail {idx}", f"Step {idx} refines the system parameters to ensure continuous operational consistency across workflows."))
+                beat_roles.insert(-1, ("detail_step", f"STEP {idx}", f"Step {idx}: Apply It",
+                                       [(f"Step {idx}: revisit the basics and apply them one piece at a time.", "generated_context")]))
+
+        fillers = {
+            "hook": f"Understanding this friction is the first step for {audience}.",
+            "problem_statement": "Naming the root cause is where better decisions begin.",
+            "proof_point": "That clarity makes the next decision easier.",
+        }
 
         # Generate Script & Storyboard with distinct metaphors and timing calibration
         storyboard_scenes: List[SceneSchema] = []
@@ -533,23 +611,23 @@ class DeterministicCreativeProvider(CreativeGenerationProvider):
 
         for i in range(scene_count):
             dur = durations[i]
-            role, badge, title_template, base_narration = beat_roles[i]
+            role, badge, title_template, segments = beat_roles[i]
+            segments = list(segments)
 
-            # Timing calibration: adjust words to match target pacing WPM comfortably
+            # Timing calibration: pad only with neutral context lines...
             target_word_count = max(8, int(dur * words_per_second))
-            words = base_narration.split()
+            if sum(len(t.split()) for t, _ in segments) < target_word_count - 5 and role in fillers:
+                segments.append((fillers[role], "generated_context"))
+            # ...and trim optional generated lines (never brief evidence) when over budget.
+            max_words = max(10, int(dur * 170.0 / 60.0))
+            optional = ("generated_context", "generated_concept", "generated_cta")
+            while sum(len(t.split()) for t, _ in segments) > max_words and len(segments) > 1:
+                drop_idx = next((k for k in range(len(segments) - 1, 0, -1) if segments[k][1] in optional), None)
+                if drop_idx is None:
+                    break
+                segments.pop(drop_idx)
 
-            if len(words) < target_word_count - 5:
-                # Add domain-relevant elaboration without generic filler
-                if role == "hook":
-                    base_narration += f" Understanding this friction is the first step for {audience}."
-                elif role == "problem_statement":
-                    base_narration += " Addressing this root cause prevents compound failures down the line."
-                elif role == "core_mechanism" and feature_note_2:
-                    base_narration += f"{feature_note_2}"
-                elif role == "proof_point":
-                    base_narration += " Teams adopting this workflow maintain reliable progress."
-
+            base_narration = " ".join(t for t, _ in segments)
             full_narration_parts.append(base_narration)
             script_beats.append(ScriptBeat(
                 beat_id=f"beat_{i+1:02d}",
@@ -568,7 +646,6 @@ class DeterministicCreativeProvider(CreativeGenerationProvider):
             used_metaphor_objects.append(metaphor_detail.visual_object)
             legacy_metaphor = MetaphorEngine.get_legacy_metaphor_keyword(metaphor_detail)
 
-            # Scene 3D / Metaphor Object matching SceneObject schema
             scene_objects = [
                 SceneObject(
                     object_id=f"obj_metaphor_{i+1:02d}",
@@ -588,33 +665,19 @@ class DeterministicCreativeProvider(CreativeGenerationProvider):
                 )
             ]
 
-            # Typography Overlays matching SceneTypography schema
             typography = [
                 SceneTypography(
-                    text=title_template,
-                    role="title",
-                    position_x=0.5,
-                    position_y=0.20,
-                    font_size=28 if i == 0 else 24,
-                    color_hex="#FFFFFF",
-                    anchor="center",
-                    start_time=0.0,
-                    end_time=dur
+                    text=title_template, role="title", position_x=0.5, position_y=0.20,
+                    font_size=28 if i == 0 else 24, color_hex="#FFFFFF", anchor="center",
+                    start_time=0.0, end_time=dur
                 ),
                 SceneTypography(
-                    text=badge,
-                    role="subtitle",
-                    position_x=0.5,
-                    position_y=0.12,
-                    font_size=16,
-                    color_hex=primary_color,
-                    anchor="center",
-                    start_time=0.0,
-                    end_time=dur
+                    text=badge, role="subtitle", position_x=0.5, position_y=0.12,
+                    font_size=16, color_hex=primary_color, anchor="center",
+                    start_time=0.0, end_time=dur
                 )
             ]
 
-            # Scene Audio Cues matching SceneAudioCue schema
             audio_cues = [
                 SceneAudioCue(
                     cue_id=f"cue_{i+1}_entry",
@@ -625,63 +688,16 @@ class DeterministicCreativeProvider(CreativeGenerationProvider):
                 )
             ]
 
-            # Construct structured claim provenance for this scene
-            scene_claims = [
-                ClaimMetadata(
-                    claim_text=f"Visual metaphor: {metaphor_detail.visual_object} represents {metaphor_detail.concept}",
-                    claim_category="creative_metaphor",
-                    source_type="creative_interpretation",
-                    supporting_reference="creative_license:metaphor",
-                    verification_status="creative_license",
-                    confidence=1.0
-                )
-            ]
-            if role == "hook" or role == "problem_statement":
-                scene_claims.append(ClaimMetadata(
-                    claim_text=base_narration,
-                    claim_category="hypothetical_example",
-                    source_type="hypothetical_example",
-                    supporting_reference="creative_license:narrative_context",
-                    verification_status="creative_license",
-                    confidence=0.95
+            # Claim records describe the actual text, sentence by sentence,
+            # not the scene's narrative role.
+            scene_claims = [ClaimAuditor.metaphor_claim(metaphor_detail.visual_object, metaphor_detail.concept)]
+            for seg_text, origin in segments:
+                scene_claims.extend(ClaimAuditor.classify_text(
+                    seg_text, brief, origin=origin, location="narration", is_cta=(origin == "cta")
                 ))
-            elif role == "core_mechanism":
-                if all_features:
-                    scene_claims.append(ClaimMetadata(
-                        claim_text=base_narration,
-                        claim_category="product_feature",
-                        source_type="user_brief_explicit",
-                        supporting_reference="brief.explicit_features" if explicit_feats else "brief.prompt",
-                        verification_status="user_supplied",
-                        confidence=1.0
-                    ))
-                else:
-                    scene_claims.append(ClaimMetadata(
-                        claim_text=base_narration,
-                        claim_category="conceptual_explanation",
-                        source_type="user_brief_inferred",
-                        supporting_reference="brief.topic",
-                        verification_status="user_supplied",
-                        confidence=0.90
-                    ))
-            elif role == "proof_point":
-                scene_claims.append(ClaimMetadata(
-                    claim_text=base_narration,
-                    claim_category="conceptual_explanation",
-                    source_type="user_brief_inferred",
-                    supporting_reference="brief.topic",
-                    verification_status="user_supplied",
-                    confidence=0.90
-                ))
-            elif role == "call_to_action":
-                scene_claims.append(ClaimMetadata(
-                    claim_text=base_narration,
-                    claim_category="general_statement",
-                    source_type="user_brief_explicit",
-                    supporting_reference="brief.call_to_action",
-                    verification_status="user_supplied",
-                    confidence=1.0
-                ))
+            scene_claims.extend(ClaimAuditor.claims_for_typography(
+                [(t.role, t.text) for t in typography], brief
+            ))
 
             scene_schema = SceneSchema(
                 scene_id=f"sc_{i+1:02d}",
@@ -891,6 +907,33 @@ class DeterministicCreativeProvider(CreativeGenerationProvider):
         for typo in target_scene.typography:
             if typo.role == "title":
                 typo.text = title
+
+        # Rebuild claim provenance from the scene's new text (never carry over
+        # records that described the old narration).
+        claim_brief = brief
+        if claim_brief is None and plan.creative_brief is not None:
+            try:
+                claim_brief = plan.creative_brief if isinstance(plan.creative_brief, CreativeBrief) \
+                    else CreativeBrief(**plan.creative_brief)
+            except Exception:
+                claim_brief = None
+        is_cta_scene = target_scene.narrative_beat == "call_to_action"
+        new_claims = [ClaimAuditor.metaphor_claim(metaphor_detail.visual_object, metaphor_detail.concept)]
+        new_claims.extend(ClaimAuditor.classify_text(narration, claim_brief, location="narration", is_cta=is_cta_scene))
+        new_claims.extend(ClaimAuditor.claims_for_typography(
+            [(t.role, t.text) for t in target_scene.typography], claim_brief
+        ))
+        target_scene.claims = new_claims
+        plan.claims = [c for sc in plan.storyboard for c in sc.claims]
+
+        # Keep the script consistent with the storyboard
+        if plan.script:
+            if 0 <= target_idx < len(plan.script.beats):
+                plan.script.beats[target_idx].narration = narration
+                plan.script.beats[target_idx].title = title
+            if target_idx == 0:
+                plan.script.hook = narration
+            plan.script.full_narration = " ".join(sc.narration for sc in plan.storyboard)
 
         # Re-evaluate quality of overall plan
         quality = CreativePlanValidator.evaluate_quality(plan, brief=brief)

@@ -1,7 +1,8 @@
 from typing import List, Dict, Optional, Any
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 from .version import CURRENT_SCHEMA_VERSION
 from .scene import SceneSchema
+from .claims import ClaimMetadata, coerce_legacy_claims
 
 
 class ProjectSettingsSummary(BaseModel):
@@ -89,4 +90,9 @@ class ProductionPlanSchema(BaseModel):
         default_factory=lambda: {"provider": "deterministic_fallback", "engine": "mimic_creative_director_v3"},
         description="Metadata documenting which provider and engine generated this plan"
     )
-    claims: List[Any] = Field(default_factory=list, description="Aggregated factual claim provenance across all scenes")
+    claims: List[ClaimMetadata] = Field(default_factory=list, description="Aggregated factual claim provenance across all scenes")
+
+    @field_validator("claims", mode="before")
+    @classmethod
+    def _legacy_claims(cls, v):
+        return coerce_legacy_claims(v)
