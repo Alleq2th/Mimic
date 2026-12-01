@@ -22,6 +22,7 @@ from ..audio.library import KenneyAudioAdapter
 from ..audio.music import MusicSynthesizer
 from ..audio.events import build_audio_events
 from ..audio.mixer import AudioMixer, AudioEvent
+from ..qc.inspector import QualityControlInspector
 
 logger = logging.getLogger("mimic.rendering.motion_canvas")
 
@@ -92,20 +93,16 @@ class MotionCanvasRendererAdapter(RendererInterface):
             voice_id = instructions.get("audio_settings", {}).get("voice_id", "en-US-ChristopherNeural")
 
             if full_text and settings.ENVIRONMENT != "test":
+                if progress_callback:
+                    progress_callback(0.08, "Generating voiceover...")
                 try:
-                    if progress_callback:
-                        progress_callback(0.08, "Generating neural voiceover...")
-                    cmd_tts = ["edge-tts", "--voice", voice_id, "--text", full_text, "--write-media", audio_file]
-                    proc_tts = await asyncio.create_subprocess_exec(
-                        *cmd_tts, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE
-                    )
-                    _, stderr_tts = await proc_tts.communicate()
-                    if proc_tts.returncode == 0 and os.path.exists(audio_file) and os.path.getsize(audio_file) > 0:
-                        has_audio = True
-                    else:
-                        logger.warning(f"TTS generation returned non-zero, continuing without audio: {stderr_tts.decode()}")
+                    import edge_tts
+                    await edge_tts.Communicate(text=full_text, voice=voice_id).save(audio_file)
+                    has_audio = os.path.isfile(audio_file) and os.path.getsize(audio_file) > 0
+                    if not has_audio:
+                        raise RuntimeError("The voice provider returned no audio bytes")
                 except Exception as tts_err:
-                    logger.warning(f"Audio generation skipped or failed: {tts_err}")
+                    raise RenderingError(f"Voice generation failed: {tts_err}", "VOICE_GENERATION_FAILED") from tts_err
 
             # Assemble CLI arguments
             cmd = [
@@ -201,6 +198,8 @@ class MotionCanvasRendererAdapter(RendererInterface):
                 raise RenderingError(f"Motion Canvas CLI failed with code {proc.returncode}.", "RENDER_FAILED")
 
             # Build music and deterministic scene/cue events, then mux the full bus with FFmpeg.
+            if progress_callback:
+                progress_callback(0.94, "Processing audio bus and synchronizing scene cues...")
             audio_settings = instructions.get("audio_settings", {})
             duration = sum(max(0.5, float(scene.get("duration", 5.0))) for scene in instructions.get("scenes", []))
             music_volume = float(audio_settings.get("bgm_volume", 0.18))
@@ -218,38 +217,42 @@ class MotionCanvasRendererAdapter(RendererInterface):
             else:
                 music_file = None
 
-            library = KenneyAudioAdapter().init()
-            event_result = build_audio_events(
-                instructions.get("scenes", []), library,
-                enabled=bool(audio_settings.get("sfx_enabled", True))
-            )
-            for warning in event_result.warnings:
-                logger.warning("Audio library: %s", warning)
-            if event_result.events or has_audio or music_file:
-                try:
-                    AudioMixer().mix(
-                        video_path=output_path, output_path=mixed_file, duration=duration,
-                        voice_path=audio_file if has_audio else None,
-                        music_path=music_file, events=event_result.events,
-                        music_volume=1.0,
-                        fade_in=float(audio_settings.get("music_fade_in_seconds", 0.5)),
-                        fade_out=float(audio_settings.get("music_fade_out_seconds", 0.7)),
-                        ducking_db=float(audio_settings.get("ducking_db", -14.0)),
-                        ducking_enabled=bool(audio_settings.get("voiceover_ducking_enabled", True))
-                    )
-                    # Temp storage and final output can be different mounts (e.g. Render/tests);
-                    # stage beside the destination, then atomically replace it.
-                    fd, staged_output = tempfile.mkstemp(prefix=".mimic-mixed-", suffix=".mp4", dir=os.path.dirname(os.path.abspath(output_path)))
-                    os.close(fd)
+            library = None
+            try:
+                library = KenneyAudioAdapter().init()
+                event_result = build_audio_events(
+                    instructions.get("scenes", []), library,
+                    enabled=bool(audio_settings.get("sfx_enabled", True))
+                )
+                for warning in event_result.warnings:
+                    logger.warning("Audio library: %s", warning)
+                if event_result.events or has_audio or music_file:
                     try:
-                        shutil.copyfile(mixed_file, staged_output)
-                        os.replace(staged_output, output_path)
-                    finally:
-                        if os.path.exists(staged_output):
-                            os.unlink(staged_output)
-                except Exception as mix_err:
-                    raise RenderingError(f"Audio mixing failed: {mix_err}", "AUDIO_MIX_FAILED") from mix_err
-            library.dispose()
+                        if progress_callback:
+                            progress_callback(0.97, "Encoding synchronized audio mix...")
+                        AudioMixer().mix(
+                            video_path=output_path, output_path=mixed_file, duration=duration,
+                            voice_path=audio_file if has_audio else None,
+                            music_path=music_file, events=event_result.events,
+                            music_volume=1.0,
+                            fade_in=float(audio_settings.get("music_fade_in_seconds", 0.5)),
+                            fade_out=float(audio_settings.get("music_fade_out_seconds", 0.7)),
+                            ducking_db=float(audio_settings.get("ducking_db", -14.0)),
+                            ducking_enabled=bool(audio_settings.get("voiceover_ducking_enabled", True))
+                        )
+                        fd, staged_output = tempfile.mkstemp(prefix=".mimic-mixed-", suffix=".mp4", dir=os.path.dirname(os.path.abspath(output_path)))
+                        os.close(fd)
+                        try:
+                            shutil.copyfile(mixed_file, staged_output)
+                            os.replace(staged_output, output_path)
+                        finally:
+                            if os.path.exists(staged_output):
+                                os.unlink(staged_output)
+                    except Exception as mix_err:
+                        raise RenderingError(f"Audio mixing failed: {mix_err}", "AUDIO_MIX_FAILED") from mix_err
+            finally:
+                if library is not None:
+                    library.dispose()
 
             # Validate the final muxed MP4 after the audio bus has completed.
             self._validate_output(output_path, instructions)
@@ -284,30 +287,21 @@ class MotionCanvasRendererAdapter(RendererInterface):
         if size < 1000:
             raise RenderingError(f"Output video file too small ({size} bytes).", "CORRUPT_OUTPUT")
 
-        try:
-            probe_cmd = [
-                "ffprobe", "-v", "error",
-                "-show_entries", "stream=width,height,codec_name,duration,r_frame_rate",
-                "-show_entries", "format=duration",
-                "-of", "json",
-                output_path
-            ]
-            res = subprocess.run(probe_cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, check=True)
-            probe_data = json.loads(res.stdout.decode())
-
-            streams = probe_data.get("streams", [])
-            video_stream = next((s for s in streams if s.get("codec_name") in ("h264", "hevc", "vp9")), None)
-            if not video_stream:
-                raise RenderingError("Rendered file contains no valid video stream.", "INVALID_STREAMS")
-
-            v_width = int(video_stream.get("width", 0))
-            v_height = int(video_stream.get("height", 0))
-            if v_width != instructions["width"] or v_height != instructions["height"]:
-                raise RenderingError(
-                    f"Resolution mismatch: expected {instructions['width']}x{instructions['height']}, got {v_width}x{v_height}",
-                    "RESOLUTION_MISMATCH"
-                )
-        except Exception as e:
-            if isinstance(e, RenderingError):
-                raise
-            raise RenderingError(f"Failed to inspect rendered output with ffprobe: {e}", "PROBE_FAILED")
+        expected_duration = sum(max(0.5, float(scene.get("duration", 5.0))) for scene in instructions.get("scenes", []))
+        audio_settings = instructions.get("audio_settings", {})
+        require_audio = bool(
+            any(str(scene.get("narration", "")).strip() for scene in instructions.get("scenes", []))
+            or float(audio_settings.get("bgm_volume", 0.0)) > 0
+            or bool(audio_settings.get("sfx_enabled", False))
+        )
+        qc = QualityControlInspector.inspect_video(
+            output_path,
+            expected_width=instructions["width"],
+            expected_height=instructions["height"],
+            expected_fps=instructions["fps"],
+            expected_duration=expected_duration,
+            require_audio=require_audio
+        )
+        if not qc.get("valid"):
+            errors = qc.get("errors") or [qc.get("error", "unknown ffprobe failure")]
+            raise RenderingError("Rendered output failed strict FFprobe validation: " + "; ".join(str(error) for error in errors), "OUTPUT_QC_FAILED")

@@ -90,7 +90,10 @@ class DatabaseJobManager(JobManagerInterface):
             download_url=f"/api/jobs/{job.id}/download" if job.output_ref else None,
             file_size_mb=file_size_mb,
             error_message=job.error_message,
-            error_code=job.error_code
+            error_code=job.error_code,
+            status_message=meta.get("status_message"),
+            failed_stage=meta.get("failed_stage"),
+            qc_report=meta.get("qc")
         )
 
     def create_job(

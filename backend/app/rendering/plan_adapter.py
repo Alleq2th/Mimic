@@ -92,6 +92,12 @@ class PlanToMotionInstructionAdapter:
         # 1. Project Dimensions and Framerate
         settings = plan.project_settings
         width, height = cls.resolve_dimensions(settings.aspect_ratio, settings.resolution)
+        # Explicit non-default dimensions enable small, genuine render tests and custom canvases.
+        # Keep resolution-derived dimensions for legacy plans that carry schema defaults.
+        if (settings.width, settings.height) != (720, 1280):
+            width, height = int(settings.width), int(settings.height)
+            if width < 64 or height < 64 or width > 2048 or height > 2048 or width % 2 or height % 2:
+                raise RenderingError("Custom render dimensions must be even integers between 64 and 2048 pixels.", "INVALID_DIMENSIONS")
         if settings.aspect_ratio not in SUPPORTED_ASPECT_RATIOS:
             unsupported.append(f"aspect_ratio '{settings.aspect_ratio}' defaulted to 9:16")
         if settings.resolution not in ("720p", "1080p"):

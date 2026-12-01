@@ -19,7 +19,10 @@ class JobWorkerInterface(ABC):
         scenes: Optional[List[Dict[str, Any]]] = None,
         voice: Optional[str] = None,
         accent_color: Optional[str] = None,
-        background_tasks: Optional[Any] = None
+        background_tasks: Optional[Any] = None,
+        use_saved_plan: bool = False,
+        project_id: Optional[str] = None,
+        plan_id: Optional[str] = None
     ) -> None:
         pass
 
@@ -50,7 +53,10 @@ class InProcessBackgroundWorker(JobWorkerInterface):
         scenes: Optional[List[Dict[str, Any]]] = None,
         voice: Optional[str] = None,
         accent_color: Optional[str] = None,
-        background_tasks: Optional[Any] = None
+        background_tasks: Optional[Any] = None,
+        use_saved_plan: bool = False,
+        project_id: Optional[str] = None,
+        plan_id: Optional[str] = None
     ) -> None:
         if background_tasks is None:
             raise ValueError("BackgroundTasks instance required for InProcessBackgroundWorker")
@@ -66,7 +72,10 @@ class InProcessBackgroundWorker(JobWorkerInterface):
                     topic=topic,
                     scenes=scenes,
                     voice=voice,
-                    accent_color=accent_color
+                    accent_color=accent_color,
+                    use_saved_plan=use_saved_plan,
+                    project_id=project_id,
+                    plan_id=plan_id
                 )
             finally:
                 db.close()
@@ -119,7 +128,10 @@ class CeleryJobWorker(JobWorkerInterface):
         scenes: Optional[List[Dict[str, Any]]] = None,
         voice: Optional[str] = None,
         accent_color: Optional[str] = None,
-        background_tasks: Optional[Any] = None
+        background_tasks: Optional[Any] = None,
+        use_saved_plan: bool = False,
+        project_id: Optional[str] = None,
+        plan_id: Optional[str] = None
     ) -> None:
         raise NotImplementedError(
             "Celery distributed worker is not yet configured. "

@@ -5,6 +5,7 @@ from fastapi.responses import FileResponse
 from sqlalchemy.orm import Session
 from ..db.session import get_db
 from ..services.job_service import JobService
+from ..services.project_service import ProjectService
 from ..schemas.job import JobCreate, JobResponse, JobErrorResponse
 from ..storage import get_storage
 from ..core.errors import NotFoundError
@@ -16,13 +17,22 @@ router = APIRouter(prefix="/api/jobs", tags=["Jobs"])
 @router.post("", response_model=JobResponse, status_code=status.HTTP_202_ACCEPTED)
 def create_job(req: JobCreate, background_tasks: BackgroundTasks, db: Session = Depends(get_db)):
     service = JobService(db)
-    topic = req.topic or "Autonomous Software Systems"
+    saved_plan = None
+    if req.use_saved_plan:
+        if not req.project_id:
+            raise HTTPException(status_code=422, detail="project_id is required when use_saved_plan is true")
+        saved_plan = ProjectService(db).get_production_plan(req.project_id)
+        if req.plan_id and saved_plan.plan_id != req.plan_id:
+            raise HTTPException(status_code=409, detail="The requested plan_id is not the currently saved project plan")
+    topic = req.topic or (saved_plan.creative_direction.topic if saved_plan else "Autonomous Software Systems")
     job = service.create_render_job(
         topic=topic,
         project_id=req.project_id,
         scenes=req.scenes,
         voice=req.voice,
-        accent_color=req.accent_color
+        accent_color=req.accent_color,
+        use_saved_plan=req.use_saved_plan,
+        plan_id=saved_plan.plan_id if saved_plan else req.plan_id
     )
     worker = get_job_worker()
     worker.enqueue_render_job(
@@ -31,7 +41,10 @@ def create_job(req: JobCreate, background_tasks: BackgroundTasks, db: Session = 
         scenes=req.scenes,
         voice=req.voice,
         accent_color=req.accent_color,
-        background_tasks=background_tasks
+        background_tasks=background_tasks,
+        use_saved_plan=req.use_saved_plan,
+        project_id=req.project_id,
+        plan_id=saved_plan.plan_id if saved_plan else req.plan_id
     )
     return job
 
@@ -90,6 +103,6 @@ def get_job_errors(job_id: str, db: Session = Depends(get_db)):
         job_id=job.id,
         error_code=job.error_code or "UNKNOWN_ERROR",
         error_message=job.error_message or "Unknown failure occurred during processing",
-        stage=job.stage,
+        stage=job.failed_stage or job.stage,
         timestamp=job.updated_at
     )

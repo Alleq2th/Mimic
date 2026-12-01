@@ -808,7 +808,7 @@ class DeterministicCreativeProvider(CreativeGenerationProvider):
                 ducking_db=-14.0
             ),
             rendering_settings=RenderingSettings(
-                engine_type="legacy_pillow_ffmpeg",
+                engine_type="motion_canvas",
                 pillow_render_quality="high",
                 preview_resolution="720p"
             ),

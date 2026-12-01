@@ -15,6 +15,8 @@ class JobCreate(BaseModel):
     voice: Optional[str] = "en-US-ChristopherNeural"
     accent_color: Optional[str] = "#FFB800"
     metadata: Optional[Dict[str, Any]] = None
+    use_saved_plan: bool = False
+    plan_id: Optional[str] = None
 
 
 class JobResponse(BaseModel):
@@ -32,6 +34,9 @@ class JobResponse(BaseModel):
     file_size_mb: Optional[float] = None
     error_message: Optional[str] = None
     error_code: Optional[str] = None
+    status_message: Optional[str] = None
+    failed_stage: Optional[str] = None
+    qc_report: Optional[Dict[str, Any]] = None
     schema_version: str = CURRENT_SCHEMA_VERSION
 
 

@@ -53,6 +53,8 @@ class JobType(str, Enum):
 class JobStage(str, Enum):
     queued = "queued"
     planning = "planning"
+    rendering = "rendering"
+    audio_processing = "audio_processing"
     voice_generation = "voice_generation"
     motion_generation = "motion_generation"
     audio_mixing = "audio_mixing"
