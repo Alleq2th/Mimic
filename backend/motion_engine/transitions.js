@@ -4,10 +4,10 @@
 
 const { clamp, easeInOutCubic, easeOutCubic } = require('./easing');
 
-function applySceneTransitionIn(ctx, width, height, t, transitionType = 'fade', duration = 0.4) {
+function applySceneTransitionIn(ctx, width, height, t, transitionType = 'fade', duration = 0.4, easedProgress = null) {
   if (t >= duration) return;
   const progress = clamp(t / duration, 0, 1);
-  const curved = easeInOutCubic(progress);
+  const curved = easedProgress === null ? easeInOutCubic(progress) : clamp(easedProgress, 0, 1);
 
   switch ((transitionType || '').toLowerCase()) {
     case 'slide_left':
@@ -51,10 +51,10 @@ function applySceneTransitionIn(ctx, width, height, t, transitionType = 'fade', 
   }
 }
 
-function applySceneTransitionOut(ctx, width, height, remainingTime, transitionType = 'fade', duration = 0.4) {
+function applySceneTransitionOut(ctx, width, height, remainingTime, transitionType = 'fade', duration = 0.4, easedProgress = null) {
   if (remainingTime >= duration) return;
   const progress = clamp(remainingTime / duration, 0, 1);
-  const curved = easeInOutCubic(progress);
+  const curved = easedProgress === null ? easeInOutCubic(progress) : clamp(easedProgress, 0, 1);
 
   switch ((transitionType || '').toLowerCase()) {
     case 'slide_left':

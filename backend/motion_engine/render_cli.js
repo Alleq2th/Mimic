@@ -10,6 +10,7 @@ const path = require('path');
 const { spawn } = require('child_process');
 const { createCanvas } = require('@napi-rs/canvas');
 const { renderSceneFrame } = require('./scene_renderer');
+const { createSceneTimeline } = require('./gsap_motion');
 
 function parseArgs() {
   const args = process.argv.slice(2);
@@ -66,9 +67,15 @@ async function main() {
       scene: sc,
       start,
       duration: dur,
-      end: totalDuration
+      end: totalDuration,
+      timeline: createSceneTimeline(sc, dur)
     };
   });
+  const animationWarnings = schedule.flatMap(({ index, timeline }) => timeline.warnings.map((message) => {
+    const warning = `scene ${index + 1}: ${message}`;
+    process.stderr.write(JSON.stringify({ event: 'warning', message: warning }) + '\n');
+    return warning;
+  }));
 
   const width = params.width;
   const height = params.height;
@@ -116,7 +123,8 @@ async function main() {
 
   let currentSceneIdx = 0;
 
-  for (let frame = 0; frame < totalFrames; frame++) {
+  try {
+    for (let frame = 0; frame < totalFrames; frame++) {
     const globalTime = frame / fps;
 
     // Advance to matching scene in timeline
@@ -130,6 +138,9 @@ async function main() {
     const item = schedule[currentSceneIdx];
     const sceneTime = Math.max(0, globalTime - item.start);
 
+    // Sample the paused scene-local timeline at this exact frame timestamp.
+    item.timeline.sample(sceneTime);
+
     // Render frame
     renderSceneFrame(
       ctx,
@@ -140,7 +151,8 @@ async function main() {
       item.duration,
       item.index,
       schedule.length,
-      globalTime
+      globalTime,
+      item.timeline
     );
 
     // Extract raw RGBA bytes and stream into FFmpeg
@@ -163,6 +175,13 @@ async function main() {
         sceneIndex: currentSceneIdx
       }) + '\n');
     }
+    }
+  } catch (renderError) {
+    ffmpeg.stdin.destroy();
+    ffmpeg.kill('SIGTERM');
+    throw renderError;
+  } finally {
+    schedule.forEach(({ timeline }) => timeline.dispose());
   }
 
   ffmpeg.stdin.end();
@@ -189,7 +208,8 @@ async function main() {
     scenes_count: schedule.length,
     file_size_bytes: fileSize,
     elapsed_seconds: elapsed,
-    rendering_fps: Number((totalFrames / Math.max(0.01, elapsed)).toFixed(1))
+    rendering_fps: Number((totalFrames / Math.max(0.01, elapsed)).toFixed(1)),
+    animation_warnings: animationWarnings
   };
 
   process.stdout.write(JSON.stringify(result) + '\n');

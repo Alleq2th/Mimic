@@ -51,7 +51,7 @@ function drawTextWithTracking(ctx, text, x, y, tracking = 0) {
 /**
  * Master typography layer renderer executing complete typography instructions.
  */
-function renderTypographyLayer(ctx, typo, sceneTime, sceneDuration, width, height, accentColor = '#FFB800') {
+function renderTypographyLayer(ctx, typo, sceneTime, sceneDuration, width, height, accentColor = '#FFB800', motionTimeline = null) {
   if (!typo || !typo.text) return;
 
   const startTime = Math.max(0, typo.start_time || 0);
@@ -70,7 +70,7 @@ function renderTypographyLayer(ctx, typo, sceneTime, sceneDuration, width, heigh
   const entryProg = clamp(localTime / animDur, 0, 1);
 
   // Evaluate independent animation tracks (position, scale, rotation, opacity)
-  const trackState = evaluateAnimationTracks(typo, sceneTime, sceneDuration);
+  const trackState = (motionTimeline && motionTimeline.stateFor(typo)) || evaluateAnimationTracks(typo, sceneTime, sceneDuration);
 
   // Calculate entrance animation
   let enterAlpha = 1.0;

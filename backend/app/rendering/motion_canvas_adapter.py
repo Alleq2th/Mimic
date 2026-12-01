@@ -147,6 +147,8 @@ class MotionCanvasRendererAdapter(RendererInterface):
                                     min(0.95, scaled_prog),
                                     f"Rendering scene {sc_idx + 1}/{len(instructions['scenes'])} ({int(p * 100)}%)"
                                 )
+                            elif data.get("event") == "warning":
+                                logger.warning("Motion Canvas animation: %s", data.get("message", "unsupported animation instruction"))
                         except Exception:
                             pass
 

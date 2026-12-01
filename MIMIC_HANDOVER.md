@@ -416,3 +416,23 @@ The production plan structure is renderer-independent. While the creative plan d
 - Generated demonstration: `backend/static/demos/task_05_1_audio_integration_demonstration.mp4` (6.0 seconds, 720×1280, 30 fps H.264 + 44.1 kHz AAC, 143,666 bytes). FFprobe confirmed both streams and exact 6.0-second container duration. The track contains locally generated spoken narration, procedural technology music, and the CC0 click, transition, and impact events at 0.6s, 2.8s, and 4.4s; the automated mixer tests verify audible event timing and sidechain/fade behavior.
 - Three existing real-render integration tests also passed: Motion Canvas MP4 generation, advanced composition demo, and Task 04.2.1 accuracy demo. No schema migration or new dependency is required; Render needs the same existing FFmpeg/ffprobe and Node renderer prerequisites.
 - Limits: no FreePD track is included; procedural music is intentionally simple oscillator-based underscore, not a sampled music library. Speech-aware ducking uses FFmpeg level compression (not speech recognition); it does not claim beat sync or scene-specific score composition.
+
+---
+
+## 15. Task 05.2: GSAP Motion Integration
+
+### License review
+- Reviewed the official GSAP Standard “No Charge” License on 2026-12-01: https://gsap.com/community/standard-license/.
+- GSAP is exactly pinned at `3.15.1`. It is used in the existing server-side Node.js/Canvas renderer; it is not exposed as a visual timeline/keyframe editor. The current prompt/production-plan driven video flow does not appear to be a competing Webflow-style no-code visual animation builder under the stated restriction. This is a reasoned scope assessment, **not legal advice or legal approval**; the license does not explicitly settle all AI video SaaS uses. Reassess and seek written permission/legal advice before adding a user-facing visual animation-authoring builder. See `THIRD_PARTY.md` for the fuller qualification.
+
+### Engine integration
+- Added `backend/motion_engine/gsap_motion.js`: per-scene paused GSAP timelines, sampled explicitly at the exact requested frame timestamp. Timelines are isolated per scene, disposed after rendering, and never rely on the GSAP ticker. Existing animation tracks remain the fallback for older direct renderer calls and legacy plans.
+- Integrated deterministic sampling into `render_cli.js` and `scene_renderer.js`; existing object, typography, camera, parallax, and transition rendering are preserved. `SceneAnimation.stagger` and `SceneCamera.easing`/`animations` flow through the Pydantic schema and `PlanToMotionInstructionAdapter`.
+- Supported instructions include independent position/scale/rotation/opacity tracks, from/to and keyframe tracks, overlapping sequenced tweens, ordered stagger reveals, typography tracks, GSAP easing strings (including back/elastic/bounce families), Catmull–Rom path motion, camera pan/zoom animation, and GSAP-eased scene entrance/exit timing. Unsupported properties, malformed paths, and invalid ease names produce explicit warnings and safe fallbacks.
+- `MotionCanvasRendererAdapter` logs runtime animation warnings. No Lottie or Kokoro work was started.
+
+### Demonstration and verification
+- Generated through the existing production-plan adapter and renderer: `backend/static/demos/task_05_2_gsap_motion_demonstration.mp4`.
+- The four scenes demonstrate a cinematic product reveal, kinetic typography, staggered infographic bars, camera movement with layered parallax, curved object paths, and multiple scene transitions. FFprobe reports H.264, 720×1280, 30 fps, 9.6 seconds; this visual-only demonstration has no audio stream.
+- Dedicated Node tests: `backend/motion_engine/gsap_motion.test.js`; Python integration tests: `backend/tests/test_gsap_motion_engine.py`. Final full-suite results are recorded after completion.
+- No Python dependency, database migration, external service, or new paid infrastructure is required. Render needs the existing Node.js runtime and FFmpeg/libx264 setup; npm installation uses the checked-in lockfile.

@@ -24,3 +24,10 @@ No FreePD music is bundled. On the verification date, the current FreePD homepag
 - No CC-BY-NC assets.
 - Do not infer a license from a search result or from the word “free”; inspect the source page and retained license file.
 - Update this record and the manifest's verification date whenever assets are added or their source package changes.
+
+## GSAP animation engine
+
+- **Package/version:** `gsap@3.15.1` (exactly pinned in `backend/motion_engine/package.json` and `package-lock.json`). The core GSAP runtime is used for paused, frame-sampled timelines. Motion paths are interpolated locally as Catmull–Rom paths and do not load an extra GSAP plugin.
+- **License reviewed:** GSAP Standard “No Charge” License, official source: https://gsap.com/community/standard-license/ (reviewed 2026-12-01).
+- **Scope assessment, not legal advice:** the license grants use in websites, web applications, and digital interfaces, and restricts tools that let users build visual animations without code where the tool competes with Webflow's visual animation-building capability. Mimic currently uses GSAP internally in its server-side Canvas-to-video renderer; the current product flow is prompt/production-plan driven and does not expose a Webflow-style visual animation timeline or no-code web-animation builder. On that limited description, the current rendering integration does not appear to fall within the stated competitive-builder restriction. The license does not expressly resolve every AI video-generation SaaS scenario, so this is not legal approval or a guarantee. Reassess and obtain legal advice or written permission before adding a user-facing visual timeline/keyframe animation builder or materially changing the product into a competing visual animation authoring tool.
+- The package is not redistributed as a standalone product. Preserve GSAP notices and follow the license terms when distributing the application. Do not remove proprietary notices or branding.

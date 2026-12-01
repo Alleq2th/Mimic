@@ -22,7 +22,7 @@ const { Camera2D } = require('./camera');
 const { clamp, easeOutBack, easeOutCubic, easeInCubic, lerp } = require('./easing');
 const { evaluateAnimationTracks } = require('./animation_tracks');
 
-function renderSceneFrame(ctx, width, height, scene, sceneTime, sceneDuration, sceneIndex, totalScenes, globalTime) {
+function renderSceneFrame(ctx, width, height, scene, sceneTime, sceneDuration, sceneIndex, totalScenes, globalTime, motionTimeline = null) {
   const accentColor = (scene.lighting && scene.lighting.key_light) || '#FFB800';
   const progress = clamp(sceneTime / Math.max(0.1, sceneDuration), 0, 1);
   const remainingTime = Math.max(0, sceneDuration - sceneTime);
@@ -34,18 +34,23 @@ function renderSceneFrame(ctx, width, height, scene, sceneTime, sceneDuration, s
   const transOut = (scene.transitions && scene.transitions.transition_out) || 'fade';
   const transDur = (scene.transitions && scene.transitions.duration) || 0.35;
 
-  applySceneTransitionIn(ctx, width, height, sceneTime, transIn, transDur);
-  applySceneTransitionOut(ctx, width, height, remainingTime, transOut, transDur);
+  const transitionState = motionTimeline ? motionTimeline.transitionsForRender() : null;
+  applySceneTransitionIn(ctx, width, height, sceneTime, transIn, transDur, transitionState ? transitionState.inProgress : null);
+  applySceneTransitionOut(ctx, width, height, remainingTime, transOut, transDur, transitionState ? transitionState.outProgress : null);
 
-  // 2. Camera Setup
+  // 2. Camera Setup; older plans retain their original linear camera behavior.
   const camData = scene.camera || {};
+  const sampledCamera = motionTimeline ? motionTimeline.cameraForRender() : null;
+  const startZoom = sampledCamera ? sampledCamera.zoom : (camData.zoom || 1.0);
+  const panX = sampledCamera ? sampledCamera.pan_x : (camData.pan_x || 0);
+  const panY = sampledCamera ? sampledCamera.pan_y : (camData.pan_y || 0);
   const camera = new Camera2D({
-    startZoom: camData.zoom || 1.0,
-    endZoom: camData.end_zoom !== undefined ? camData.end_zoom : (camData.zoom || 1.0) * 1.04,
-    panX: camData.pan_x || 0,
-    endPanX: camData.end_pan_x !== undefined ? camData.end_pan_x : camData.pan_x,
-    panY: camData.pan_y || 0,
-    endPanY: camData.end_pan_y !== undefined ? camData.end_pan_y : camData.pan_y,
+    startZoom,
+    endZoom: sampledCamera ? startZoom : (camData.end_zoom !== undefined ? camData.end_zoom : (camData.zoom || 1.0) * 1.04),
+    panX,
+    endPanX: sampledCamera ? panX : (camData.end_pan_x !== undefined ? camData.end_pan_x : camData.pan_x),
+    panY,
+    endPanY: sampledCamera ? panY : (camData.end_pan_y !== undefined ? camData.end_pan_y : camData.pan_y),
     parallaxEnabled: camData.parallax_enabled !== false
   });
 
@@ -118,7 +123,7 @@ function renderSceneFrame(ctx, width, height, scene, sceneTime, sceneDuration, s
 
       ctx.save();
       camera.applyTransform(ctx, width, height, progress, objDepth);
-      renderVisualObject(ctx, obj, sceneTime, sceneDuration, width, height, accentColor);
+      renderVisualObject(ctx, obj, sceneTime, sceneDuration, width, height, accentColor, motionTimeline);
       ctx.restore();
     });
 
@@ -133,7 +138,7 @@ function renderSceneFrame(ctx, width, height, scene, sceneTime, sceneDuration, s
 
       ctx.save();
       camera.applyTransform(ctx, width, height, progress, typoDepth);
-      renderTypographyLayer(ctx, typo, sceneTime, sceneDuration, width, height, accentColor);
+      renderTypographyLayer(ctx, typo, sceneTime, sceneDuration, width, height, accentColor, motionTimeline);
       ctx.restore();
     });
   });
@@ -147,7 +152,7 @@ function renderSceneFrame(ctx, width, height, scene, sceneTime, sceneDuration, s
 /**
  * Renders an individual visual object with its independent timing, easing, tracks, and transforms.
  */
-function renderVisualObject(ctx, obj, sceneTime, sceneDuration, width, height, accentColor) {
+function renderVisualObject(ctx, obj, sceneTime, sceneDuration, width, height, accentColor, motionTimeline = null) {
   const startTime = Math.max(0, obj.start_time || 0);
   if (sceneTime < startTime) return; // Not yet visible
 
@@ -162,7 +167,7 @@ function renderVisualObject(ctx, obj, sceneTime, sceneDuration, width, height, a
   const entryProg = clamp(localTime / animDur, 0, 1);
 
   // Evaluate independent animation tracks (position, scale, rotation, opacity)
-  const trackState = evaluateAnimationTracks(obj, sceneTime, sceneDuration);
+  const trackState = (motionTimeline && motionTimeline.stateFor(obj)) || evaluateAnimationTracks(obj, sceneTime, sceneDuration);
 
   // Calculate entrance animation factor
   const entryType = (obj.entry_animation || 'fade_in').toLowerCase();

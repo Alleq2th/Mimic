@@ -37,6 +37,11 @@ class SceneObject(BaseModel):
     group_id: Optional[str] = None
     animations: Optional[Dict[str, Any]] = None
     animation_tracks: Optional[Dict[str, Any]] = None
+    end_position_x: Optional[float] = None
+    end_position_y: Optional[float] = None
+    end_scale: Optional[float] = None
+    end_rotation: Optional[float] = None
+    end_opacity: Optional[float] = None
     properties: Dict[str, Any] = Field(default_factory=dict)
 
 
@@ -70,6 +75,11 @@ class SceneTypography(BaseModel):
     ignore_camera: bool = False
     animations: Optional[Dict[str, Any]] = None
     animation_tracks: Optional[Dict[str, Any]] = None
+    end_position_x: Optional[float] = None
+    end_position_y: Optional[float] = None
+    end_scale: Optional[float] = None
+    end_rotation: Optional[float] = None
+    end_opacity: Optional[float] = None
 
 
 class SceneCamera(BaseModel):
@@ -81,6 +91,8 @@ class SceneCamera(BaseModel):
     end_pan_x: Optional[float] = None
     end_pan_y: Optional[float] = None
     parallax_enabled: bool = True
+    easing: str = "power2.inOut"
+    animations: Optional[Dict[str, Any]] = None
 
 
 class SceneLighting(BaseModel):
@@ -95,6 +107,7 @@ class SceneAnimation(BaseModel):
     exit_type: str = "fade_out"
     loop_type: str = "pulse"
     duration: float = 0.5
+    stagger: float = Field(default=0.0, ge=0.0, le=5.0, description="GSAP delay between ordered object and typography reveals")
 
 
 class SceneTransition(BaseModel):

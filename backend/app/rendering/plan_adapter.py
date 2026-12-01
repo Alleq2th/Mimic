@@ -228,6 +228,11 @@ class PlanToMotionInstructionAdapter:
                     "stroke_color_hex": obj.stroke_color_hex,
                     "stroke_width": float(obj.stroke_width),
                     "group_id": obj.group_id,
+                    "end_position_x": obj.end_position_x,
+                    "end_position_y": obj.end_position_y,
+                    "end_scale": obj.end_scale,
+                    "end_rotation": obj.end_rotation,
+                    "end_opacity": obj.end_opacity,
                     "properties": obj.properties or {}
                 })
         else:
@@ -319,7 +324,12 @@ class PlanToMotionInstructionAdapter:
                     "highlight_words": typo.highlight_words or [],
                     "start_time": max(0.0, float(typo.start_time)),
                     "duration": float(typo.duration) if getattr(typo, "duration", None) is not None else None,
-                    "end_time": float(typo.end_time) if typo.end_time is not None else None
+                    "end_time": float(typo.end_time) if typo.end_time is not None else None,
+                    "end_position_x": typo.end_position_x,
+                    "end_position_y": typo.end_position_y,
+                    "end_scale": typo.end_scale,
+                    "end_rotation": typo.end_rotation,
+                    "end_opacity": typo.end_opacity
                 })
         else:
             # Backward-compatibility fallback: synthesize badge, headline, and callout
@@ -433,11 +443,14 @@ class PlanToMotionInstructionAdapter:
                 "end_zoom": scene.camera.end_zoom if scene.camera and scene.camera.end_zoom is not None else None,
                 "end_pan_x": scene.camera.end_pan_x if scene.camera and scene.camera.end_pan_x is not None else None,
                 "end_pan_y": scene.camera.end_pan_y if scene.camera and scene.camera.end_pan_y is not None else None,
-                "parallax_enabled": scene.camera.parallax_enabled if scene.camera else True
+                "parallax_enabled": scene.camera.parallax_enabled if scene.camera else True,
+                "easing": scene.camera.easing if scene.camera else "power2.inOut",
+                "animations": scene.camera.animations if scene.camera else None
             },
             "animation": {
                 "entry_type": entry_type,
-                "duration": scene.animation.duration if scene.animation else 0.5
+                "duration": scene.animation.duration if scene.animation else 0.5,
+                "stagger": scene.animation.stagger if scene.animation else 0.0
             },
             "transitions": {
                 "transition_in": trans_in,
