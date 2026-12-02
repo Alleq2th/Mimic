@@ -55,7 +55,9 @@ from ..exceptions import (
 from ..models_config import (
     DEFAULT_MAX_RETRIES,
     DEFAULT_TIMEOUT_SECONDS,
+    DEFAULT_GEMINI_MODEL,
     GEMINI_BASE_URL,
+    OBSOLETE_MODEL_IDS,
     get_default_gemini_model,
     verify_gemini_model_availability,
 )
@@ -81,7 +83,15 @@ class GeminiCreativeClient:
         transport: Optional[Any] = None,
     ):
         self.api_key = (api_key if api_key is not None else os.getenv("GEMINI_API_KEY", "")).strip()
-        self.model_id = (model_id or get_default_gemini_model()).strip()
+        chosen_model = (model_id or get_default_gemini_model()).strip()
+        if chosen_model in OBSOLETE_MODEL_IDS:
+            raise GeminiModelNotFoundError(
+                f"Model '{chosen_model}' is obsolete and has been retired from Google Gemini. "
+                f"Please use '{DEFAULT_GEMINI_MODEL}'. Silent substitution is disabled.",
+                status_code=400,
+                details={"requested_model": chosen_model, "is_obsolete": True, "provider": "gemini"},
+            )
+        self.model_id = chosen_model
         self.timeout = timeout
         self.max_retries = max_retries
         if transport is not None and http_client is None:
@@ -236,8 +246,14 @@ class GeminiCreativeClient:
 
     async def verify_model_available(self) -> str:
         res = await self.check_availability()
-        name = res.get('name') or res.get('id') or self.model_id
-        return name.replace('models/', '')
+        if not res.get("available", False):
+            raise GeminiModelNotFoundError(
+                f"Gemini model '{self.model_id}' is unavailable: {res.get('error') or res.get('reason') or 'Unsupported generation method or model not found'}",
+                status_code=400 if res.get("error") else 404,
+                details=res,
+            )
+        name = res.get("verified_model_id") or res.get("name") or res.get("id") or self.model_id
+        return name.replace("models/", "")
 
     async def _post_generate(self, prompt: str, system_instruction: Optional[str] = None) -> Dict[str, Any]:
         return await self._post_generate_content(prompt=prompt, system_instruction=system_instruction)

@@ -27,7 +27,9 @@ from ..exceptions import (
 from ..models_config import (
     DEFAULT_MAX_RETRIES,
     DEFAULT_TIMEOUT_SECONDS,
+    DEFAULT_GROK_MODEL,
     GROK_BASE_URL,
+    OBSOLETE_MODEL_IDS,
     get_default_grok_model,
     verify_grok_model_availability,
 )
@@ -127,7 +129,15 @@ class GrokReviewClient:
         transport: Optional[Any] = None,
     ):
         self.api_key = (api_key if api_key is not None else os.getenv("XAI_API_KEY", "")).strip()
-        self.model_id = (model_id or get_default_grok_model()).strip()
+        chosen_model = (model_id or get_default_grok_model()).strip()
+        if chosen_model in OBSOLETE_MODEL_IDS:
+            raise GrokModelNotFoundError(
+                f"Model '{chosen_model}' is obsolete and has been retired from xAI Grok. "
+                f"Please use '{DEFAULT_GROK_MODEL}'. Silent substitution is disabled.",
+                status_code=400,
+                details={"requested_model": chosen_model, "is_obsolete": True, "provider": "xai"},
+            )
+        self.model_id = chosen_model
         self.timeout = timeout
         self.max_retries = max_retries
         if transport is not None and http_client is None:
@@ -263,7 +273,13 @@ class GrokReviewClient:
 
     async def verify_model_available(self) -> str:
         res = await self.check_availability()
-        return res.get('id') or self.model_id
+        if not res.get("available", False):
+            raise GrokModelNotFoundError(
+                f"xAI Grok model '{self.model_id}' is unavailable: {res.get('error') or res.get('reason') or 'Unsupported modalities or model not found'}",
+                status_code=400 if res.get("error") else 404,
+                details=res,
+            )
+        return res.get("verified_model_id") or res.get("id") or self.model_id
 
     async def _post_chat(self, system_prompt: str, user_prompt: str) -> Dict[str, Any]:
         messages = [

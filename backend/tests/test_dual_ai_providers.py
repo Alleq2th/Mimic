@@ -36,7 +36,14 @@ from backend.app.creative.exceptions import (
 )
 from backend.app.creative.models_config import (
     GEMINI_INTENDED_MODEL, GROK_INTENDED_MODEL,
-    GEMINI_API_BASE, GROK_API_BASE
+    GEMINI_API_BASE, GROK_API_BASE,
+    DEFAULT_GEMINI_MODEL, DEFAULT_GROK_MODEL,
+    OBSOLETE_MODEL_IDS,
+    verify_gemini_model_availability,
+    verify_grok_model_availability,
+    clear_model_verification_cache,
+    get_default_gemini_model,
+    get_default_grok_model,
 )
 from backend.app.creative.providers.gemini_client import GeminiClient
 from backend.app.creative.providers.grok_client import (
@@ -54,8 +61,10 @@ from backend.app.creative.providers.deterministic import DeterministicCreativePr
 @pytest.fixture(autouse=True)
 def clean_provider_state():
     reset_creative_provider()
+    clear_model_verification_cache()
     yield
     reset_creative_provider()
+    clear_model_verification_cache()
 
 
 def sample_brief() -> CreativeBrief:
@@ -432,11 +441,21 @@ async def test_gemini_model_availability_check_not_found():
 @pytest.mark.asyncio
 async def test_grok_model_availability_check_success():
     def handler(request: httpx.Request):
-        assert "/v1/models" in str(request.url)
+        assert "/v1/language-models" in str(request.url)
         return httpx.Response(200, json={
-            "data": [
-                {"id": GROK_INTENDED_MODEL, "object": "model"},
-                {"id": "grok-3", "object": "model"}
+            "models": [
+                {
+                    "id": GROK_INTENDED_MODEL,
+                    "object": "model",
+                    "input_modalities": ["text", "image"],
+                    "output_modalities": ["text"]
+                },
+                {
+                    "id": "grok-4-fast",
+                    "object": "model",
+                    "input_modalities": ["text"],
+                    "output_modalities": ["text"]
+                }
             ]
         })
 
@@ -449,9 +468,15 @@ async def test_grok_model_availability_check_success():
 @pytest.mark.asyncio
 async def test_grok_model_availability_check_not_found():
     def handler(request: httpx.Request):
+        assert "/v1/language-models" in str(request.url)
         return httpx.Response(200, json={
-            "data": [
-                {"id": "grok-legacy", "object": "model"}
+            "models": [
+                {
+                    "id": "other-unrelated-model",
+                    "object": "model",
+                    "input_modalities": ["text"],
+                    "output_modalities": ["text"]
+                }
             ]
         })
 
@@ -749,3 +774,243 @@ async def test_live_dual_ai_smoke_test():
     assert plan.provenance["producer_provider"] == "gemini"
     assert plan.provenance["reviewer_provider"] == "xai_grok"
     assert plan.provenance["review_completed"] is True
+
+
+# ==============================================================================
+# 8. Task 07.1.1: AI Model Verification and Legacy Model Cleanup Tests
+# ==============================================================================
+
+@pytest.mark.asyncio
+async def test_gemini_unsupported_generation_methods():
+    """Confirms that if a Gemini model lacks 'generateContent', it returns available=False and raises on verify."""
+    def handler(request: httpx.Request):
+        assert "/v1beta/models" in str(request.url)
+        return httpx.Response(200, json={
+            "models": [
+                {
+                    "name": f"models/{GEMINI_INTENDED_MODEL}",
+                    "displayName": "Gemini 4 Hydrogen",
+                    "supportedGenerationMethods": ["embedContent", "countTokens"]
+                }
+            ]
+        })
+
+    transport = httpx.MockTransport(handler)
+    client = GeminiClient(api_key="test_key", transport=transport)
+
+    # 1. check_availability returns available=False with clear error
+    availability = await client.check_availability()
+    assert availability["available"] is False
+    assert availability["supports_generate_content"] is False
+    assert "generateContent" in availability["error"]
+    assert availability["provider"] == "gemini"
+
+    # 2. verify_model_available raises GeminiModelNotFoundError without silent substitution
+    with pytest.raises(GeminiModelNotFoundError) as exc_info:
+        await client.verify_model_available()
+    assert "generateContent" in str(exc_info.value)
+    assert GEMINI_INTENDED_MODEL in str(exc_info.value)
+
+
+@pytest.mark.asyncio
+async def test_gemini_missing_model():
+    """Confirms that if the requested Gemini model is absent from the catalogue, an explicit error is returned."""
+    def handler(request: httpx.Request):
+        return httpx.Response(200, json={
+            "models": [
+                {"name": "models/different-gemini-model", "supportedGenerationMethods": ["generateContent"]}
+            ]
+        })
+
+    transport = httpx.MockTransport(handler)
+    client = GeminiClient(api_key="test_key", transport=transport)
+    with pytest.raises(GeminiModelNotFoundError) as exc_info:
+        await client.verify_model_available()
+    assert GEMINI_INTENDED_MODEL in str(exc_info.value)
+    assert "not found in official Gemini model listing" in str(exc_info.value)
+    assert exc_info.value.details["provider"] == "gemini"
+
+
+@pytest.mark.asyncio
+async def test_grok_model_not_a_language_model():
+    """Confirms that non-language models (e.g. embedding or vision models) in xAI fail language-model verification."""
+    def handler(request: httpx.Request):
+        assert "/v1/language-models" in str(request.url)
+        return httpx.Response(200, json={
+            "models": [
+                {"id": "grok-embedding-v1", "input_modalities": ["text"], "output_modalities": ["embedding"]},
+                {"id": "grok-imagine-image", "input_modalities": ["text"], "output_modalities": ["image"]}
+            ]
+        })
+
+    transport = httpx.MockTransport(handler)
+    client = GrokClient(api_key="test_key", transport=transport)
+    with pytest.raises(GrokModelNotFoundError) as exc_info:
+        await client.verify_model_available()
+    assert GROK_INTENDED_MODEL in str(exc_info.value)
+    assert "language-models listing" in str(exc_info.value)
+    assert exc_info.value.details["provider"] == "xai"
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("input_mods,output_mods,desc", [
+    (["image"], ["image"], "image-only model"),
+    (["text"], ["image"], "text-to-image without text output"),
+    (["audio"], ["text"], "audio-to-text without text input"),
+    ([], [], "empty modalities"),
+])
+async def test_grok_unsupported_input_output_modalities(input_mods, output_mods, desc):
+    """Confirms that Grok models lacking both text input and text output are rejected."""
+    def handler(request: httpx.Request):
+        assert "/v1/language-models" in str(request.url)
+        return httpx.Response(200, json={
+            "models": [
+                {
+                    "id": GROK_INTENDED_MODEL,
+                    "input_modalities": input_mods,
+                    "output_modalities": output_mods
+                }
+            ]
+        })
+
+    transport = httpx.MockTransport(handler)
+    client = GrokClient(api_key="test_key", transport=transport)
+
+    # 1. check_availability returns available=False
+    availability = await client.check_availability()
+    assert availability["available"] is False
+    assert availability["provider"] == "xai"
+    assert "text modalities" in availability["error"]
+
+    # 2. verify_model_available raises GrokModelNotFoundError
+    with pytest.raises(GrokModelNotFoundError) as exc_info:
+        await client.verify_model_available()
+    assert "text modalities" in str(exc_info.value) or "unavailable" in str(exc_info.value)
+
+
+def test_obsolete_model_ids_never_selected(monkeypatch):
+    """Confirms that obsolete models ('gemini-1.5-pro', 'gemini-1.5-flash', 'grok-beta', 'grok-2-1212') are never selected."""
+    obsolete_ids = ["gemini-1.5-pro", "gemini-1.5-flash", "grok-beta", "grok-2-1212"]
+
+    for obs in obsolete_ids:
+        # 1. Direct instantiation must raise explicit error
+        if "gemini" in obs:
+            with pytest.raises(GeminiModelNotFoundError) as exc_info:
+                GeminiClient(api_key="test_key", model_id=obs)
+            assert "obsolete" in str(exc_info.value)
+            assert DEFAULT_GEMINI_MODEL in str(exc_info.value)
+        else:
+            with pytest.raises(GrokModelNotFoundError) as exc_info:
+                GrokClient(api_key="test_key", model_id=obs)
+            assert "obsolete" in str(exc_info.value)
+            assert DEFAULT_GROK_MODEL in str(exc_info.value)
+
+    # 2. Environment variable overrides with obsolete IDs must fail
+    monkeypatch.setenv("MIMIC_GEMINI_MODEL", "gemini-1.5-pro")
+    with pytest.raises(GeminiModelNotFoundError) as exc_info:
+        get_default_gemini_model()
+    assert "obsolete" in str(exc_info.value)
+
+    monkeypatch.setenv("MIMIC_GEMINI_MODEL", "gemini-1.5-flash")
+    with pytest.raises(GeminiModelNotFoundError) as exc_info:
+        get_default_gemini_model()
+    assert "obsolete" in str(exc_info.value)
+
+    monkeypatch.setenv("MIMIC_GROK_MODEL", "grok-beta")
+    with pytest.raises(GrokModelNotFoundError) as exc_info:
+        get_default_grok_model()
+    assert "obsolete" in str(exc_info.value)
+
+    monkeypatch.setenv("MIMIC_GROK_MODEL", "grok-2-1212")
+    with pytest.raises(GrokModelNotFoundError) as exc_info:
+        get_default_grok_model()
+    assert "obsolete" in str(exc_info.value)
+
+
+@pytest.mark.asyncio
+async def test_successful_model_verification_caching():
+    """Confirms that successful model verifications are cached and do not repeatedly query endpoints."""
+    gemini_requests = 0
+    grok_requests = 0
+
+    def gemini_handler(request: httpx.Request):
+        nonlocal gemini_requests
+        gemini_requests += 1
+        return httpx.Response(200, json={
+            "models": [
+                {
+                    "name": f"models/{GEMINI_INTENDED_MODEL}",
+                    "supportedGenerationMethods": ["generateContent"]
+                }
+            ]
+        })
+
+    def grok_handler(request: httpx.Request):
+        nonlocal grok_requests
+        grok_requests += 1
+        return httpx.Response(200, json={
+            "models": [
+                {
+                    "id": GROK_INTENDED_MODEL,
+                    "input_modalities": ["text"],
+                    "output_modalities": ["text"]
+                }
+            ]
+        })
+
+    gemini_client = GeminiClient(api_key="cache_test_key", transport=httpx.MockTransport(gemini_handler))
+    grok_client = GrokClient(api_key="cache_test_key", transport=httpx.MockTransport(grok_handler))
+
+    # Initial verifications (should trigger HTTP requests)
+    assert gemini_requests == 0
+    assert grok_requests == 0
+
+    m1 = await gemini_client.verify_model_available()
+    assert m1 == GEMINI_INTENDED_MODEL
+    assert gemini_requests == 1
+
+    g1 = await grok_client.verify_model_available()
+    assert g1 == GROK_INTENDED_MODEL
+    assert grok_requests == 1
+
+    # Repeat verifications (must use in-memory cache, no new HTTP requests)
+    m2 = await gemini_client.verify_model_available()
+    assert m2 == GEMINI_INTENDED_MODEL
+    assert gemini_requests == 1  # Still 1!
+
+    g2 = await grok_client.verify_model_available()
+    assert g2 == GROK_INTENDED_MODEL
+    assert grok_requests == 1  # Still 1!
+
+    # Clearing cache triggers fresh requests
+    clear_model_verification_cache()
+    await gemini_client.verify_model_available()
+    assert gemini_requests == 2
+
+    await grok_client.verify_model_available()
+    assert grok_requests == 2
+
+
+@pytest.mark.asyncio
+async def test_clear_errors_without_silent_model_substitution():
+    """Confirms that verification failures raise clear provider-identifying errors without silently switching models."""
+    def gemini_handler(request: httpx.Request):
+        return httpx.Response(404, json={"error": {"message": "models/gemini-4-hydrogen is not found."}})
+
+    def grok_handler(request: httpx.Request):
+        return httpx.Response(404, json={"error": "Model grok-4.7 not found"})
+
+    gemini_client = GeminiClient(api_key="test_key", transport=httpx.MockTransport(gemini_handler))
+    grok_client = GrokClient(api_key="test_key", transport=httpx.MockTransport(grok_handler))
+
+    # Gemini must report failure identifying gemini and the model, NOT switch to another model
+    with pytest.raises(GeminiModelNotFoundError) as gem_err:
+        await gemini_client.verify_model_available()
+    assert GEMINI_INTENDED_MODEL in str(gem_err.value)
+    assert gem_err.value.details.get("provider") == "gemini"
+
+    # Grok must report failure identifying xai and the model, NOT switch to another model
+    with pytest.raises(GrokModelNotFoundError) as grok_err:
+        await grok_client.verify_model_available()
+    assert GROK_INTENDED_MODEL in str(grok_err.value)
+    assert grok_err.value.details.get("provider") == "xai"
