@@ -64,12 +64,41 @@ function validateDotLottieArchive(buffer) {
   return true;
 }
 
+
+function findRepoRoot(startDir) {
+  if (process.env.MIMIC_REPO_ROOT) {
+    const override = path.resolve(process.env.MIMIC_REPO_ROOT);
+    if (fs.existsSync(path.join(override, "assets", "manifest.json"))) {
+      return override;
+    }
+  }
+  let current = path.resolve(startDir || __dirname);
+  while (current && current !== path.dirname(current)) {
+    if (fs.existsSync(path.join(current, "assets", "manifest.json"))) {
+      return current;
+    }
+    current = path.dirname(current);
+  }
+  let cwd = path.resolve(process.cwd());
+  while (cwd && cwd !== path.dirname(cwd)) {
+    if (fs.existsSync(path.join(cwd, "assets", "manifest.json"))) {
+      return cwd;
+    }
+    cwd = path.dirname(cwd);
+  }
+  if (fs.existsSync("/app/assets/manifest.json")) {
+    return "/app";
+  }
+  return path.resolve(__dirname, "..", "..");
+}
+
 function resolveAssetPath(sourceOrId, repoRoot) {
   if (!sourceOrId || typeof sourceOrId !== 'string') return null;
   if (/^https?:\/\//i.test(sourceOrId)) {
     throw new Error(`Remote Lottie URLs are not supported for offline rendering security: '${sourceOrId}'`);
   }
-  const manifestPath = path.join(repoRoot, 'assets', 'manifest.json');
+  const root = repoRoot || findRepoRoot();
+  const manifestPath = path.join(root, 'assets', 'manifest.json');
   let manifest;
   try { manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8')); }
   catch (err) { throw new Error(`Unable to read asset license manifest: ${err.message}`); }
@@ -88,8 +117,8 @@ function resolveAssetPath(sourceOrId, repoRoot) {
   if (!String(record.author || '').trim() || !String(record.source_url || '').startsWith('https://') || typeof record.attribution_required !== 'boolean') {
     throw new Error(`Lottie asset '${sourceOrId}' is missing author, HTTPS source, or attribution metadata.`);
   }
-  const candidate = path.resolve(repoRoot, record.file_location);
-  const lottieRoot = path.resolve(repoRoot, 'assets', 'lottie');
+  const candidate = path.resolve(root, record.file_location);
+  const lottieRoot = path.resolve(root, 'assets', 'lottie');
   const rel = path.relative(lottieRoot, candidate);
   if (rel === '..' || rel.startsWith(`..${path.sep}`) || path.isAbsolute(rel)) {
     throw new Error(`Manifest path escapes assets/lottie for '${sourceOrId}'.`);
@@ -107,7 +136,8 @@ function resolveAssetPath(sourceOrId, repoRoot) {
 
 class LottieEngine {
   constructor(options = {}) {
-    this.repoRoot = options.repoRoot || path.resolve(__dirname, '..', '..');
+    this.repoRoot = options.repoRoot || findRepoRoot();
+    this.manifestPath = options.manifestPath || path.join(this.repoRoot, 'assets', 'manifest.json');
     this.maxCachedAssets = Math.min(24, Math.max(1, Number(options.maxCachedAssets) || DEFAULT_CACHE_LIMIT));
     this.cache = new Map(); // key -> { instance, canvas, ctx, totalFrames, duration, width, height, fps }
     this.warnings = [];
@@ -179,7 +209,7 @@ class LottieEngine {
       }
 
       const fileBuf = fs.readFileSync(filePath);
-      const manifestPath = path.join(this.repoRoot, 'assets', 'manifest.json');
+      const manifestPath = this.manifestPath || path.join(this.repoRoot, 'assets', 'manifest.json');
       try {
         const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
         const normalizedSource = String(sourceOrId || '').replace(/\\/g, '/');
@@ -442,5 +472,6 @@ class LottieEngine {
 module.exports = {
   LottieEngine,
   resolveAssetPath,
-  validateDotLottieArchive
+  validateDotLottieArchive,
+  findRepoRoot
 };

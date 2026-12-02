@@ -103,9 +103,37 @@ const SUPPORTED_MATERIALS = new Set([
   'standard', 'physical', 'phong', 'basic'
 ]);
 
+
+function findRepoRoot(startDir) {
+  if (process.env.MIMIC_REPO_ROOT) {
+    const override = path.resolve(process.env.MIMIC_REPO_ROOT);
+    if (fs.existsSync(path.join(override, "assets", "manifest.json"))) {
+      return override;
+    }
+  }
+  let current = path.resolve(startDir || __dirname);
+  while (current && current !== path.dirname(current)) {
+    if (fs.existsSync(path.join(current, "assets", "manifest.json"))) {
+      return current;
+    }
+    current = path.dirname(current);
+  }
+  let cwd = path.resolve(process.cwd());
+  while (cwd && cwd !== path.dirname(cwd)) {
+    if (fs.existsSync(path.join(cwd, "assets", "manifest.json"))) {
+      return cwd;
+    }
+    cwd = path.dirname(cwd);
+  }
+  if (fs.existsSync("/app/assets/manifest.json")) {
+    return "/app";
+  }
+  return path.resolve(__dirname, "../..");
+}
+
 class ThreeEngine {
   constructor(options = {}) {
-    this.repoRoot = options.repoRoot || path.resolve(__dirname, '../..');
+    this.repoRoot = options.repoRoot || findRepoRoot();
     this.manifestPath = options.manifestPath || path.join(this.repoRoot, 'assets', 'manifest.json');
     this.approvedModelsDir = options.approvedModelsDir || path.join(this.repoRoot, 'assets', 'models');
     this.cacheLimit = options.cacheLimit || DEFAULT_CACHE_LIMIT;
@@ -874,6 +902,7 @@ class ThreeEngine {
 
 module.exports = {
   ThreeEngine,
+  findRepoRoot,
   setupVulkanEnvironment,
   SUPPORTED_PRIMITIVES,
   SUPPORTED_MATERIALS,

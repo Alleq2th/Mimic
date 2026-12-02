@@ -3,13 +3,80 @@ from __future__ import annotations
 
 import json
 import hashlib
+import os
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Iterable
 
 
-REPO_ROOT = Path(__file__).resolve().parents[3]
-DEFAULT_MANIFEST = REPO_ROOT / "assets" / "manifest.json"
+def find_repo_root(start_path: Path | None = None) -> Path:
+    """Locate the root directory containing the 'assets/manifest.json' catalog.
+
+    Resolution strategy:
+    1. MIMIC_REPO_ROOT environment variable (if pointing to a directory with assets/manifest.json).
+    2. MIMIC_ASSET_MANIFEST environment variable (resolving its parent root).
+    3. Ascending ancestor search from `start_path` (defaults to this file location).
+    4. Ascending ancestor search from current working directory.
+    5. Standard container layout fallback (/app/assets/manifest.json).
+    6. Relative parent fallback (parents[2] for /app/app/... or parents[3] for repo/backend/app/...).
+    """
+    if os.environ.get("MIMIC_REPO_ROOT"):
+        candidate = Path(os.environ["MIMIC_REPO_ROOT"]).resolve()
+        if (candidate / "assets" / "manifest.json").is_file():
+            return candidate
+
+    if os.environ.get("MIMIC_ASSET_MANIFEST"):
+        manifest_candidate = Path(os.environ["MIMIC_ASSET_MANIFEST"]).resolve()
+        if manifest_candidate.is_file():
+            if manifest_candidate.parent.name == "assets":
+                return manifest_candidate.parent.parent
+            return manifest_candidate.parent
+
+    current = (start_path or Path(__file__)).resolve()
+    for candidate in [current] + list(current.parents):
+        if (candidate / "assets" / "manifest.json").is_file():
+            return candidate
+
+    cwd = Path.cwd().resolve()
+    for candidate in [cwd] + list(cwd.parents):
+        if (candidate / "assets" / "manifest.json").is_file():
+            return candidate
+
+    container_app = Path("/app")
+    if (container_app / "assets" / "manifest.json").is_file():
+        return container_app
+
+    if len(current.parents) >= 3 and (current.parents[2] / "assets" / "manifest.json").is_file():
+        return current.parents[2]
+    if len(current.parents) >= 4 and (current.parents[3] / "assets" / "manifest.json").is_file():
+        return current.parents[3]
+
+    return current.parents[min(len(current.parents) - 1, 3)]
+
+
+def find_asset_manifest(start_path: Path | None = None) -> Path:
+    """Locate the assets/manifest.json file robustly."""
+    if os.environ.get("MIMIC_ASSET_MANIFEST"):
+        manifest_candidate = Path(os.environ["MIMIC_ASSET_MANIFEST"]).resolve()
+        if manifest_candidate.is_file():
+            return manifest_candidate
+
+    root = find_repo_root(start_path)
+    manifest = root / "assets" / "manifest.json"
+    if manifest.is_file():
+        return manifest
+
+    current = (start_path or Path(__file__)).resolve()
+    for candidate in [current] + list(current.parents):
+        direct = candidate / "assets" / "manifest.json"
+        if direct.is_file():
+            return direct
+
+    return manifest
+
+
+REPO_ROOT = find_repo_root()
+DEFAULT_MANIFEST = find_asset_manifest()
 APPROVED_COMMERCIAL_LICENSES = {"CC0-1.0", "CC-BY-4.0", "CC-BY-3.0", "CC-BY-2.0", "MIT", "Apache-2.0", "BSD-3-Clause", "Public-Domain"}
 
 
@@ -66,9 +133,14 @@ class ScheduledSound:
 class KenneyAudioAdapter:
     """CC0 audio adapter: init loads the catalog, play(t) emits due scheduled sounds."""
 
-    def __init__(self, manifest_path: str | Path = DEFAULT_MANIFEST, *, attribution_path: str | Path | None = None):
-        self.manifest_path = Path(manifest_path)
-        self.root = self.manifest_path.parent.parent
+    def __init__(self, manifest_path: str | Path | None = None, *, attribution_path: str | Path | None = None):
+        self.manifest_path = Path(manifest_path).resolve() if manifest_path is not None else find_asset_manifest()
+        if self.manifest_path.parent.name == "assets":
+            self.root = self.manifest_path.parent.parent
+        elif (self.manifest_path.parent / "assets").is_dir():
+            self.root = self.manifest_path.parent
+        else:
+            self.root = self.manifest_path.parent
         self.attribution_path = Path(attribution_path) if attribution_path else self.root / "attribution.txt"
         self.assets: dict[str, AudioAsset] = {}
         self._events: list[ScheduledSound] = []

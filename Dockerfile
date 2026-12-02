@@ -42,6 +42,7 @@ ENV STATIC_DIR=/app/static
 ENV STORAGE_LOCAL_DIR=/app/outputs
 ENV TEMP_DIR=/app/temp
 ENV VK_ICD_FILENAMES=/usr/share/vulkan/icd.d/lvp_icd.json
+ENV MIMIC_REPO_ROOT=/app
 
 EXPOSE 10000
 
