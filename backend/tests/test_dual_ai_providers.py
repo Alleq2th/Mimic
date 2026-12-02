@@ -1014,3 +1014,92 @@ async def test_clear_errors_without_silent_model_substitution():
         await grok_client.verify_model_available()
     assert GROK_INTENDED_MODEL in str(grok_err.value)
     assert grok_err.value.details.get("provider") == "xai"
+
+
+@pytest.mark.asyncio
+async def test_gemini_regenerate_scene_concept_title_fallback():
+    """Confirms regenerate_scene safely derives concept/title (concept -> title -> Video) and formats prompt without f-string errors."""
+    def plan_handler(request: httpx.Request):
+        return httpx.Response(200, json=mock_gemini_api_response(sample_gemini_plan_payload()))
+
+    plan_client = GeminiClient(api_key="test_key", transport=httpx.MockTransport(plan_handler))
+    plan = await plan_client.generate_production_plan(
+        brief=sample_brief(),
+        direction=CreativeDirection(**sample_gemini_directions_payload()["directions"][0]),
+        project_id="proj_123"
+    )
+
+    captured_prompts = []
+    def regen_handler(request: httpx.Request):
+        data = json.loads(request.content)
+        captured_prompts.append(data["contents"][0]["parts"][0]["text"])
+        return httpx.Response(200, json=mock_gemini_api_response({
+            "title": "Scene 1",
+            "narration": "Narration",
+            "metaphor": "Metaphor",
+            "visual_instructions": "Visual",
+            "camera_zoom": 1.0,
+            "camera_easing": "linear",
+            "transition_type": "cut",
+            "background_color": "#000000"
+        }))
+
+    client = GeminiClient(api_key="test_key", transport=httpx.MockTransport(regen_handler))
+
+    # Case 1: concept available -> used in prompt
+    plan.creative_direction.concept = "Parallel Delivery Core"
+    plan.creative_direction.title = "Core Title"
+    await client.regenerate_scene("sc_01", plan, SceneRegenerateRequest())
+    assert "for 'Parallel Delivery Core'" in captured_prompts[-1]
+
+    # Case 2: concept is None, title available -> title used
+    plan.creative_direction.concept = None
+    plan.creative_direction.title = "Fallback Title"
+    await client.regenerate_scene("sc_01", plan, SceneRegenerateRequest())
+    assert "for 'Fallback Title'" in captured_prompts[-1]
+
+    # Case 3: both concept and title are None -> "Video" used
+    plan.creative_direction.concept = None
+    plan.creative_direction.title = None
+    await client.regenerate_scene("sc_01", plan, SceneRegenerateRequest())
+    assert "for 'Video'" in captured_prompts[-1]
+
+
+def test_creative_modules_python311_fstring_syntax_compatibility():
+    """Tokenizes all creative modules to ensure strict syntax compatibility with Python 3.11 (no nested quotes in f-strings)."""
+    import tokenize
+    from pathlib import Path
+
+    creative_dir = Path(__file__).resolve().parent.parent / "app" / "creative"
+    py_files = list(creative_dir.rglob("*.py"))
+    assert len(py_files) > 0
+
+    violations = []
+    for py_file in py_files:
+        with open(py_file, "rb") as f:
+            tokens = list(tokenize.tokenize(f.readline))
+
+        fstring_stack = []
+        brace_depths = []
+
+        for t in tokens:
+            if t.type == tokenize.FSTRING_START:
+                s = t.string.lower()
+                quote_type = '"' if '"' in s else "'"
+                fstring_stack.append(quote_type)
+                brace_depths.append(0)
+            elif t.type == tokenize.FSTRING_END:
+                if fstring_stack:
+                    fstring_stack.pop()
+                    brace_depths.pop()
+            elif fstring_stack:
+                curr_quote = fstring_stack[-1]
+                if t.type == tokenize.OP and t.string == "{":
+                    brace_depths[-1] += 1
+                elif t.type == tokenize.OP and t.string == "}":
+                    brace_depths[-1] = max(0, brace_depths[-1] - 1)
+                elif brace_depths[-1] > 0 and t.type == tokenize.STRING:
+                    if curr_quote in t.string:
+                        violations.append(f"{py_file.name}:{t.start[0]} quote collision: {t.string}")
+
+    assert not violations, f"Found Python 3.11 f-string quote collisions: {violations}"

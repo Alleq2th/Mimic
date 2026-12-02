@@ -329,11 +329,24 @@ class GrokReviewClient:
                 "style_instructions": s.style_instructions,
             })
 
+        creative_dir = getattr(plan, "creative_direction", None)
+        topic = (
+            getattr(creative_dir, "concept", None)
+            or getattr(creative_dir, "title", None)
+            or "Video Plan"
+        )
+        visual_style = (
+            getattr(creative_dir, "main_visual_approach", None)
+            or getattr(creative_dir, "visual_style", None)
+            or "Dynamic"
+        )
+        hook_strategy = getattr(creative_dir, "hook_strategy", "Hook")
+
         user_prompt = (
             f"Review this video production plan independently.\n\n"
-            f"Topic: {getattr(plan.creative_direction, "concept", getattr(plan.creative_direction, "title", "Video Plan"))}\n"
-            f"Visual Style: {getattr(plan.creative_direction, "main_visual_approach", getattr(plan.creative_direction, "visual_style", "Dynamic"))}\n"
-            f"Hook Strategy: {getattr(plan.creative_direction, "hook_strategy", "Hook")}\n"
+            f"Topic: {topic}\n"
+            f"Visual Style: {visual_style}\n"
+            f"Hook Strategy: {hook_strategy}\n"
             f"Storyboard Scenes:\n{json.dumps(scenes_summary, indent=2)}\n\n"
             f"Audit tasks:\n"
             f"1. Detect repetitive scenes (e.g. repeated static camera zooms, same transitions, identical layouts).\n"

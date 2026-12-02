@@ -671,8 +671,15 @@ class GeminiCreativeClient:
             "Return the complete updated scene as a single JSON object matching the SceneSchema."
         )
 
+        creative_dir = getattr(plan, "creative_direction", None)
+        concept_title = (
+            getattr(creative_dir, "concept", None)
+            or getattr(creative_dir, "title", None)
+            or "Video"
+        )
+
         prompt = (
-            f"Update scene '{scene_id}' in the video plan for '{getattr(plan.creative_direction, "concept", getattr(plan.creative_direction, "title", "Video"))}'.\n\n"
+            f"Update scene '{scene_id}' in the video plan for '{concept_title}'.\n\n"
             f"Current Scene Details:\n"
             f"- Title: {target_scene.title}\n"
             f"- Narration: {target_scene.narration}\n"
