@@ -1,9 +1,11 @@
+import logging
 from typing import Optional, List, Dict, Any
 from fastapi import APIRouter, Depends, status, HTTPException
 from sqlalchemy.orm import Session
 from ..db.session import get_db
 from ..services.project_service import ProjectService
 from ..creative.director import CreativeDirector
+from ..creative.exceptions import CreativeAIError
 from ..schemas.creative import (
     CreativeBrief, CreativeDirection, CreativeDirectionsResponse,
     PlanQualityScore, SceneRegenerateRequest
@@ -13,6 +15,8 @@ from ..schemas.scene import SceneSchema
 from ..schemas.visual_dna import VisualDNAProfile
 from ..schemas.project import BrandConfig
 from ..core.errors import NotFoundError, ValidationError
+
+logger = logging.getLogger("mimic.api.creative")
 
 router = APIRouter(tags=["Creative Director"])
 
@@ -28,7 +32,10 @@ async def generate_directions(brief: CreativeBrief):
     try:
         dna = brief.reference_dna
         return await CreativeDirector.generate_creative_directions(brief=brief, dna=dna)
+    except CreativeAIError:
+        raise
     except Exception as e:
+        logger.exception("Unexpected error in generate_directions: %s", e)
         raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(e))
 
 
@@ -48,7 +55,10 @@ async def generate_plan(
             direction=direction,
             dna=dna
         )
+    except CreativeAIError:
+        raise
     except Exception as e:
+        logger.exception("Unexpected error in generate_plan: %s", e)
         raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(e))
 
 
@@ -70,10 +80,12 @@ def evaluate_plan(
 async def generate_project_directions(
     project_id: str,
     brief: CreativeBrief,
+    fallback: bool = False,
     db: Session = Depends(get_db)
 ):
     """
     Generates creative directions informed by project configuration and stored Visual DNA.
+    Supports fallback=true for instant local deterministic generation if external AI is experiencing high demand.
     """
     project_service = ProjectService(db)
     project = project_service.get_project_model(project_id)
@@ -87,10 +99,41 @@ async def generate_project_directions(
     if not dna and project.visual_dna:
         try:
             dna = VisualDNAProfile(**project.visual_dna)
-        except Exception:
-            pass
+        except Exception as e:
+            logger.warning("Failed to parse project visual_dna for %s: %s", project_id, e)
 
-    return await CreativeDirector.generate_creative_directions(brief=brief, dna=dna)
+    if fallback:
+        from ..creative.providers.deterministic import DeterministicCreativeProvider
+        directions = await DeterministicCreativeProvider().generate_directions(brief=brief, dna=dna)
+        recommended_id = directions[0].direction_id if directions else None
+        provenance = {
+            "provider": "deterministic_creative_provider",
+            "actual_provider_used": "deterministic_creative_provider",
+            "is_deterministic": True,
+            "external_model_called": False,
+            "fallback_occurred": True,
+            "mode": brief.creation_mode.value,
+            "directions_count": len(directions),
+            "notes": "Generated deterministically via explicit fallback."
+        }
+        return CreativeDirectionsResponse(
+            brief_topic=brief.topic,
+            creation_mode=brief.creation_mode.value,
+            directions=directions,
+            recommended_direction_id=recommended_id,
+            provenance=provenance
+        )
+
+    try:
+        return await CreativeDirector.generate_creative_directions(brief=brief, dna=dna)
+    except CreativeAIError:
+        raise
+    except Exception as e:
+        logger.exception("Unexpected error generating creative directions for project %s: %s", project_id, e)
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"Failed to generate creative directions: {str(e)}"
+        )
 
 
 @router.post("/api/projects/{project_id}/creative/plan", response_model=ProductionPlanSchema, status_code=status.HTTP_201_CREATED)
@@ -98,10 +141,12 @@ async def create_and_save_project_plan(
     project_id: str,
     brief: CreativeBrief,
     direction: Optional[CreativeDirection] = None,
+    fallback: bool = False,
     db: Session = Depends(get_db)
 ):
     """
     Generates a full production plan and persists it directly into the project's database record.
+    Supports fallback=true for instant local deterministic generation if external AI is experiencing high demand.
     """
     project_service = ProjectService(db)
     project = project_service.get_project_model(project_id)
@@ -114,18 +159,41 @@ async def create_and_save_project_plan(
     if not dna and project.visual_dna:
         try:
             dna = VisualDNAProfile(**project.visual_dna)
-        except Exception:
-            pass
+        except Exception as e:
+            logger.warning("Failed to parse project visual_dna for %s: %s", project_id, e)
 
-    plan = await CreativeDirector.create_production_plan(
-        brief=brief,
-        direction=direction,
-        dna=dna,
-        project_id=project_id
-    )
+    if fallback:
+        from ..creative.providers.deterministic import DeterministicCreativeProvider
+        det_provider = DeterministicCreativeProvider()
+        if not direction:
+            directions = await det_provider.generate_directions(brief=brief, dna=dna)
+            direction = directions[0]
+        plan = await det_provider.generate_production_plan(
+            brief=brief,
+            direction=direction,
+            dna=dna,
+            project_id=project_id
+        )
+        project_service.save_production_plan(project_id, plan)
+        return plan
 
-    project_service.save_production_plan(project_id, plan)
-    return plan
+    try:
+        plan = await CreativeDirector.create_production_plan(
+            brief=brief,
+            direction=direction,
+            dna=dna,
+            project_id=project_id
+        )
+        project_service.save_production_plan(project_id, plan)
+        return plan
+    except CreativeAIError:
+        raise
+    except Exception as e:
+        logger.exception("Unexpected error creating production plan for project %s: %s", project_id, e)
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"Failed to generate production plan: {str(e)}"
+        )
 
 
 @router.get("/api/projects/{project_id}/creative/plan", response_model=ProductionPlanSchema)
@@ -166,16 +234,23 @@ async def regenerate_project_scene(
     project_service = ProjectService(db)
     plan = project_service.get_production_plan(project_id)
 
-    updated_scene = await CreativeDirector.regenerate_individual_scene(
-        scene_id=scene_id,
-        plan=plan,
-        request=req,
-        brief=plan.creative_brief
-    )
-
-    # Persist updated plan
-    project_service.save_production_plan(project_id, plan)
-    return updated_scene
+    try:
+        updated_scene = await CreativeDirector.regenerate_individual_scene(
+            scene_id=scene_id,
+            plan=plan,
+            request=req,
+            brief=plan.creative_brief
+        )
+        project_service.save_production_plan(project_id, plan)
+        return updated_scene
+    except CreativeAIError:
+        raise
+    except Exception as e:
+        logger.exception("Unexpected error regenerating scene %s for project %s: %s", scene_id, project_id, e)
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"Failed to regenerate scene: {str(e)}"
+        )
 
 
 @router.post("/api/projects/{project_id}/creative/plan/evaluate", response_model=PlanQualityScore)

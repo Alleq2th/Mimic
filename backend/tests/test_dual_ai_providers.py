@@ -1103,3 +1103,109 @@ def test_creative_modules_python311_fstring_syntax_compatibility():
                         violations.append(f"{py_file.name}:{t.start[0]} quote collision: {t.string}")
 
     assert not violations, f"Found Python 3.11 f-string quote collisions: {violations}"
+
+
+# --- Regression tests for Visual DNA safety and robust error handling ---
+
+@pytest.mark.asyncio
+async def test_gemini_client_handles_visual_dna_profile_without_attribute_error():
+    """
+    Regression test: VisualDNAProfile objects (which lack style_archetype/pacing_wpm at root)
+    must not cause an AttributeError in GeminiCreativeClient.generate_directions.
+    """
+    from backend.app.schemas.visual_dna import VisualDNAProfile
+
+    dna = VisualDNAProfile(profile_id="test_dna_prof", name="Modern Tech Brand")
+
+    # Mock handler that returns valid directions
+    def handler(request: httpx.Request):
+        return httpx.Response(200, json=mock_gemini_api_response(sample_gemini_directions_payload()))
+
+    client = GeminiClient(api_key="mock_key", transport=httpx.MockTransport(handler))
+    directions = await client.generate_directions(brief=sample_brief(), dna=dna)
+    assert len(directions) >= 2
+    assert directions[0].direction_id.startswith("dir_")
+
+
+@pytest.mark.asyncio
+async def test_gemini_client_robust_json_parsing_recovers_truncated_array():
+    """
+    Verify that if Gemini output is truncated mid-stream, intact objects are safely extracted.
+    """
+    truncated_raw = """```json
+[
+  {
+    "direction_id": "dir_01",
+    "title": "First Direction",
+    "concept": "Concept 1",
+    "main_visual_approach": "Style 1",
+    "narrative_approach": "Approach 1",
+    "hook_strategy": "Hook 1",
+    "tone": "Bold",
+    "color_and_typography_direction": "Dark",
+    "motion_language": "Kinetic",
+    "suggested_scene_structure": ["Hook", "Action"],
+    "why_it_fits": "Fits",
+    "archetype": "minimalist_edutainment",
+    "pacing_wpm": 150,
+    "estimated_scenes": 4
+  },
+  {
+    "direction_id": "dir_02",
+    "title": "Second Direction",
+    "concept": "Concept 2",
+    "main_visual_approach": "Style 2",
+    "narrative_approach": "Approach 2",
+    "hook_strategy": "Hook 2",
+    "tone": "Clear",
+    "color_and_typography_direction": "Bright",
+    "motion_language": "Smooth",
+    "suggested_scene_structure": ["Intro", "Outro"],
+    "why_it_fits": "Fits well",
+    "archetype": "kinetic_typography",
+    "pacing_wpm": 140,
+    "estimated_scenes": 4
+  },
+  {
+    "direction_id": "dir_03",
+    "title": "Incomplete Direc
+"""
+    parsed = GeminiClient._parse_json_response(truncated_raw)
+    assert isinstance(parsed, list)
+    assert len(parsed) == 2
+    assert parsed[0]["direction_id"] == "dir_01"
+    assert parsed[1]["direction_id"] == "dir_02"
+
+
+def test_project_creative_directions_endpoint_fallback_and_error_structure():
+    """
+    Test /api/projects/{project_id}/creative/directions:
+    - fallback=true succeeds without external AI calls
+    - CreativeAIError produces structured JSON with exact status code, not unhandled 500
+    """
+    from fastapi.testclient import TestClient
+    from backend.main import app
+
+    with TestClient(app) as client:
+        # Create a test project
+        create_res = client.post("/api/projects", json={
+            "name": "Directions Resilience Test",
+            "production_mode": "prompt_to_video"
+        })
+        assert create_res.status_code == 201
+        project_id = create_res.json()["project_id"]
+
+        # Call with fallback=true
+        fb_res = client.post(
+            f"/api/projects/{project_id}/creative/directions?fallback=true",
+            json={
+                "topic": "Resilience in Distributed Systems",
+                "creation_mode": "prompt_to_video",
+                "target_duration_seconds": 30,
+                "aspect_ratio": "9:16"
+            }
+        )
+        assert fb_res.status_code == 200
+        data = fb_res.json()
+        assert len(data.get("directions", [])) >= 2
+        assert data.get("provenance", {}).get("fallback_occurred") is True

@@ -2,9 +2,10 @@
 Exceptions for external AI creative and review providers.
 """
 from typing import Any, Dict, Optional
+from ..core.errors import MimicError
 
 
-class CreativeAIError(Exception):
+class CreativeAIError(MimicError):
     """Base exception for external creative AI provider failures."""
 
     def __init__(
@@ -14,11 +15,14 @@ class CreativeAIError(Exception):
         status_code: Optional[int] = None,
         details: Optional[Dict[str, Any]] = None,
     ):
-        super().__init__(message)
-        self.message = message
+        code = status_code if (status_code and 400 <= status_code < 600) else 502
+        super().__init__(
+            message=message,
+            error_code=f"{provider.upper()}_ERROR",
+            status_code=code,
+            details=details or {},
+        )
         self.provider = provider
-        self.status_code = status_code
-        self.details = details or {}
 
     def __str__(self) -> str:
         code_str = f" [HTTP {self.status_code}]" if self.status_code else ""

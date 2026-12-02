@@ -2298,7 +2298,7 @@
             let errMsg = `Status ${dirRes.status}`;
             try {
               const errPayload = await dirRes.json();
-              errMsg = errPayload.detail || errMsg;
+              errMsg = errPayload.detail || (errPayload.error && errPayload.error.message) || errMsg;
             } catch (e) {}
             throw new Error(errMsg);
           }
@@ -2313,22 +2313,58 @@
           guideFooterBtnNext.disabled = false;
         } catch (err) {
           console.error('Project creative directions error:', err);
+          const isOverloaded = err.message && (err.message.includes('503') || err.message.includes('demand') || err.message.includes('unavailable') || err.message.includes('GEMINI'));
           directionsContainer.innerHTML = `
             <div style="background: var(--surface-elevated); border: 1px solid var(--border); border-radius: var(--radius-md); padding: 18px; text-align: left;">
               <div style="font-weight: 700; color: var(--error); font-family: var(--font-display);">Creative Directions Failed</div>
               <div style="font-size: 13px; color: var(--text-secondary); margin-top: 6px;">
-                Could not retrieve creative directions: ${escapeHtml(err.message)}.
+                ${escapeHtml(err.message)}
               </div>
-              <div style="margin-top: 12px; display: flex; gap: 8px;">
-                <button type="button" class="btn btn-sm btn-outline" id="btn-retry-directions">Try Again</button>
+              ${isOverloaded ? `
+                <div style="font-size: 12px; color: var(--accent); margin-top: 8px; background: rgba(118, 87, 255, 0.08); padding: 8px 12px; border-radius: 4px;">
+                  💡 External AI is temporarily overloaded or unavailable. You can retry with Gemini or proceed instantly using Mimic's built-in creative engine.
+                </div>
+              ` : ''}
+              <div style="margin-top: 12px; display: flex; gap: 8px; flex-wrap: wrap;">
+                <button type="button" class="btn btn-sm btn-outline" id="btn-retry-directions">🔄 Try Again</button>
+                <button type="button" class="btn btn-sm btn-primary" id="btn-fallback-directions">⚡ Generate with Built-in Engine</button>
                 <button type="button" class="btn btn-sm btn-ghost" id="btn-cancel-directions">Cancel</button>
               </div>
             </div>
           `;
           const retryDirBtn = document.getElementById('btn-retry-directions');
+          const fallbackDirBtn = document.getElementById('btn-fallback-directions');
           const cancelDirBtn = document.getElementById('btn-cancel-directions');
           if (retryDirBtn) {
             retryDirBtn.addEventListener('click', () => startGuidedCreationFlow(promptText));
+          }
+          if (fallbackDirBtn) {
+            fallbackDirBtn.addEventListener('click', async () => {
+              directionsContainer.innerHTML = `
+                <div style="text-align: center; padding: 30px; color: var(--text-muted);">
+                  <div class="spinner" style="margin: 0 auto 12px auto;"></div>
+                  <div>Generating directions with Mimic built-in engine...</div>
+                </div>
+              `;
+              try {
+                const fbRes = await fetch(`${directionsUrl}?fallback=true`, {
+                  method: 'POST',
+                  headers: { 'Content-Type': 'application/json' },
+                  body: JSON.stringify(activeBrief)
+                });
+                if (!fbRes.ok) throw new Error(`Built-in generation failed (${fbRes.status})`);
+                const fbData = await fbRes.json();
+                activeDirections = fbData.directions || [];
+                renderCreativeDirections(activeDirections);
+                if (currentCreationMode === 'quick' && activeDirections.length > 0) {
+                  selectedDirection = activeDirections[0];
+                  activeBrief.selected_direction_id = selectedDirection.direction_id;
+                }
+                guideFooterBtnNext.disabled = false;
+              } catch (fbErr) {
+                alert('Fallback generation failed: ' + fbErr.message);
+              }
+            });
           }
           if (cancelDirBtn) cancelDirBtn.addEventListener('click', closeGuidedModal);
           guideFooterBtnNext.disabled = true;
@@ -2396,7 +2432,7 @@
           direction: selectedDirection || undefined
         };
 
-        const planRes = await fetch(planUrl, {
+        let planRes = await fetch(planUrl, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(payload)
@@ -2406,9 +2442,24 @@
           let errMsg = `Plan creation failed (${planRes.status})`;
           try {
             const errPayload = await planRes.json();
-            errMsg = errPayload.detail || errMsg;
+            errMsg = errPayload.detail || (errPayload.error && errPayload.error.message) || errMsg;
           } catch (e) {}
-          throw new Error(errMsg);
+
+          if (planRes.status === 503 || planRes.status === 502 || (errMsg && errMsg.includes('GEMINI'))) {
+            console.warn('External AI plan creation failed, attempting built-in fallback:', errMsg);
+            const fbPlanRes = await fetch(`${planUrl}?fallback=true`, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify(payload)
+            });
+            if (fbPlanRes.ok) {
+              planRes = fbPlanRes;
+            } else {
+              throw new Error(errMsg);
+            }
+          } else {
+            throw new Error(errMsg);
+          }
         }
         currentPlan = await planRes.json();
         if (!currentPlan || !currentPlan.plan_id) {

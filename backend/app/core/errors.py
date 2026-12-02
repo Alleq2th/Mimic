@@ -88,6 +88,7 @@ def create_error_response(status_code: int, message: str, error_code: str, detai
     content = {
         "success": False,
         "status_code": status_code,
+        "detail": message,
         "error": {
             "code": error_code,
             "message": message,

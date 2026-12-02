@@ -119,6 +119,45 @@ class GeminiCreativeClient:
             if should_close:
                 await client.aclose()
 
+    @staticmethod
+    def _parse_json_response(raw_text: str) -> Any:
+        raw_clean = re.sub(r"^```(?:json)?\s*", "", raw_text.strip(), flags=re.IGNORECASE)
+        raw_clean = re.sub(r"```$", "", raw_clean.strip())
+
+        try:
+            return json.loads(raw_clean)
+        except json.JSONDecodeError:
+            pass
+
+        match = re.search(r"```json\s*(.*?)\s*```", raw_text, re.DOTALL)
+        if match:
+            try:
+                return json.loads(match.group(1))
+            except json.JSONDecodeError:
+                pass
+
+        decoder = json.JSONDecoder()
+        objs = []
+        pos = 0
+        while pos < len(raw_clean):
+            m = re.search(r"\{", raw_clean[pos:])
+            if not m:
+                break
+            start = pos + m.start()
+            try:
+                obj, end = decoder.raw_decode(raw_clean[start:])
+                objs.append(obj)
+                pos = start + end
+            except json.JSONDecodeError:
+                pos = start + 1
+
+        if objs:
+            return objs
+
+        raise GeminiResponseValidationError(
+            f"Failed to parse JSON from Gemini response. Raw text snippet: {raw_text[:200]}"
+        )
+
     async def _post_generate_content(
         self,
         prompt: str,
@@ -185,6 +224,16 @@ class GeminiCreativeClient:
                             "Gemini rate limit exceeded after retries.",
                             status_code=429,
                         )
+                    if response.status_code == 503:
+                        if attempt <= self.max_retries:
+                            retry_after = response.headers.get("retry-after")
+                            delay = float(retry_after) if retry_after and retry_after.isdigit() else (2.0 * attempt)
+                            await asyncio.sleep(min(delay, 10.0))
+                            continue
+                        raise GeminiAPIError(
+                            f"Gemini service unavailable (503): High demand. {response.text}",
+                            status_code=503,
+                        )
                     if response.status_code >= 500:
                         if attempt <= self.max_retries:
                             await asyncio.sleep(1.0 * attempt)
@@ -211,16 +260,7 @@ class GeminiCreativeClient:
                         raise GeminiResponseValidationError("Gemini candidate has no text content.")
 
                     raw_text = parts[0]["text"]
-                    try:
-                        return json.loads(raw_text)
-                    except json.JSONDecodeError as jde:
-                        # Attempt to extract json block if wrapped in markdown
-                        match = re.search(r"```json\s*(.*?)\s*```", raw_text, re.DOTALL)
-                        if match:
-                            return json.loads(match.group(1))
-                        raise GeminiResponseValidationError(
-                            f"Failed to parse JSON from Gemini response: {jde}. Raw text: {raw_text[:200]}"
-                        ) from jde
+                    return self._parse_json_response(raw_text)
 
                 except (GeminiAuthenticationError, GeminiModelNotFoundError, GeminiRateLimitError, GeminiResponseValidationError, GeminiTimeoutError, GeminiAPIError):
                     raise
@@ -278,7 +318,16 @@ class GeminiCreativeClient:
 
         dna_summary = ""
         if dna:
-            dna_summary = f"\nReference Visual DNA:\n- Style: {dna.style_archetype}\n- Dominant color: {dna.color_palette.dominant}\n- Pacing: {dna.pacing_wpm} WPM"
+            color_pal = getattr(dna, "color_palette", None)
+            dom_color = getattr(color_pal, "primary", None) or getattr(color_pal, "dominant", "#FFB800")
+            audio_char = getattr(dna, "audio_characteristics", None)
+            pacing = getattr(audio_char, "pacing_wpm", None) or getattr(dna, "pacing_wpm", 150)
+            style_desc = (
+                getattr(dna, "style_archetype", None)
+                or getattr(dna, "name", None)
+                or "Brand DNA"
+            )
+            dna_summary = f"\nReference Visual DNA:\n- Style: {style_desc}\n- Dominant color: {dom_color}\n- Pacing: {pacing} WPM"
 
         prompt = (
             f"Analyze this creative brief and generate exactly 3 genuinely distinct creative directions.\n"
