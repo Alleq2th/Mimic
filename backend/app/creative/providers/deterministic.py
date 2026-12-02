@@ -1138,8 +1138,16 @@ class DeterministicCreativeProvider(CreativeGenerationProvider):
             except Exception:
                 claim_brief = None
         is_cta_scene = target_scene.narrative_beat == "call_to_action"
-        meta_obj = getattr(target_scene.metaphor_detail, "visual_object", target_scene.metaphor or "object")
-        meta_concept = getattr(target_scene.metaphor_detail, "concept", "Visual Metaphor")
+        md = target_scene.metaphor_detail
+        if isinstance(md, dict):
+            meta_obj = md.get("visual_object") or target_scene.metaphor or "object"
+            meta_concept = md.get("concept") or "Visual Metaphor"
+        elif md is not None:
+            meta_obj = getattr(md, "visual_object", None) or target_scene.metaphor or "object"
+            meta_concept = getattr(md, "concept", None) or "Visual Metaphor"
+        else:
+            meta_obj = target_scene.metaphor or "object"
+            meta_concept = "Visual Metaphor"
         new_claims = [ClaimAuditor.metaphor_claim(meta_obj, meta_concept)]
         new_claims.extend(ClaimAuditor.classify_text(target_scene.narration, claim_brief, location="narration", is_cta=is_cta_scene))
         new_claims.extend(ClaimAuditor.claims_for_typography(

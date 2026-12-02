@@ -1,0 +1,751 @@
+"""
+Task 07.1: Dual AI Provider Tests (Google Gemini + xAI Grok)
+
+Comprehensive mocked tests covering:
+- Both API clients (GeminiClient, GrokClient)
+- Authentication and missing/invalid keys
+- Model availability and invalid model handling
+- Creative directions generation
+- Script and storyboard generation
+- Production plan validation
+- Scene regeneration
+- Independent Grok review & applying validated recommendations
+- Rate limits, timeouts, and invalid JSON
+- Provider provenance and transparency
+- Strict no-silent-fallback enforcement
+- Optional live smoke tests (skipped when keys are absent)
+"""
+
+import os
+import json
+import pytest
+import httpx
+from typing import Dict, Any
+
+from backend.app.schemas.creative import (
+    CreativeBrief, CreativeDirection, SceneRegenerateRequest
+)
+from backend.app.schemas.production_plan import ProductionPlanSchema
+from backend.app.creative.exceptions import (
+    GeminiAuthenticationError, GrokAuthenticationError,
+    GeminiRateLimitError, GrokRateLimitError,
+    GeminiTimeoutError, GrokTimeoutError,
+    GeminiModelNotFoundError, GrokModelNotFoundError,
+    GeminiResponseValidationError, GrokResponseValidationError,
+    GeminiAPIError, GrokAPIError
+)
+from backend.app.creative.models_config import (
+    GEMINI_INTENDED_MODEL, GROK_INTENDED_MODEL,
+    GEMINI_API_BASE, GROK_API_BASE
+)
+from backend.app.creative.providers.gemini_client import GeminiClient
+from backend.app.creative.providers.grok_client import (
+    GrokClient, GrokPlanReview, GrokSceneRecommendation
+)
+from backend.app.creative.providers.dual_ai import DualAICreativeProvider
+from backend.app.creative.providers.factory import (
+    get_creative_provider, set_creative_provider, reset_creative_provider
+)
+from backend.app.creative.providers.deterministic import DeterministicCreativeProvider
+
+
+# --- Fixtures & Sample Payloads ---
+
+@pytest.fixture(autouse=True)
+def clean_provider_state():
+    reset_creative_provider()
+    yield
+    reset_creative_provider()
+
+
+def sample_brief() -> CreativeBrief:
+    return CreativeBrief(
+        topic="Modular Micro-Frontend Architecture",
+        target_duration_seconds=15.0,
+        call_to_action="Explore GitHub Repo",
+        tone_profile="Technical, dynamic, clear",
+        audience="Senior Software Engineers"
+    )
+
+
+def sample_gemini_directions_payload() -> Dict[str, Any]:
+    return {
+        "directions": [
+            {
+                "direction_id": "dir_01",
+                "title": "The Decoupled Monolith",
+                "concept": "Deconstructing monolithic pipelines into distributed modules.",
+                "main_visual_approach": "Clean blueprints deconstructing into floating nodes.",
+                "narrative_approach": "Problem-solution journey from slow builds to instant deployments.",
+                "hook_strategy": "Why are single builds still holding back distributed teams?",
+                "tone": "Technical and authoritative",
+                "color_and_typography_direction": "Space Grotesk Bold with Inter Regular in violet #7657FF",
+                "motion_language": "Geometric, high-precision snaps",
+                "suggested_scene_structure": ["The Friction", "Independent Deployments", "Scale Instantly"],
+                "why_it_fits": "High relevance to technical engineering audience",
+                "archetype": "technical_blueprint",
+                "pacing_wpm": 150,
+                "estimated_scenes": 3
+            },
+            {
+                "direction_id": "dir_02",
+                "title": "Speed of Micro",
+                "concept": "Visualizing execution speed through parallel delivery tracks.",
+                "main_visual_approach": "Laser tracks running side-by-side without interference.",
+                "narrative_approach": "High-energy speed comparison.",
+                "hook_strategy": "Ship features in seconds, not sprint cycles.",
+                "tone": "Energetic and punchy",
+                "color_and_typography_direction": "Space Grotesk with high contrast #FF5E7E and #7657FF",
+                "motion_language": "Rapid momentum cuts",
+                "suggested_scene_structure": ["Velocity Gap", "Independent Paths", "Try It Today"],
+                "why_it_fits": "Appeals to developers seeking immediate velocity",
+                "archetype": "high_octane_commercial",
+                "pacing_wpm": 165,
+                "estimated_scenes": 3
+            },
+            {
+                "direction_id": "dir_03",
+                "title": "Architectural Harmony",
+                "concept": "Orchestrating disparate frontend frameworks seamlessly.",
+                "main_visual_approach": "Isometric nodes interlocking like puzzle tiles.",
+                "narrative_approach": "Team independence without system chaos.",
+                "hook_strategy": "Give every squad the freedom to choose their stack.",
+                "tone": "Inspiring and modern",
+                "color_and_typography_direction": "Space Grotesk Light in cyan #00BBF9 and yellow #FEE440",
+                "motion_language": "Fluid isometric reveals",
+                "suggested_scene_structure": ["Squad Autonomy", "Unified Shell", "Star on GitHub"],
+                "why_it_fits": "Focuses on architectural cohesion and multi-team scale",
+                "archetype": "minimalist_edutainment",
+                "pacing_wpm": 145,
+                "estimated_scenes": 3
+            }
+        ]
+    }
+
+
+def sample_gemini_plan_payload() -> Dict[str, Any]:
+    return {
+        "title": "Modular Micro-Frontend Architecture",
+        "concept_summary": "Transforming monolithic frontend bottlenecks into agile modular releases.",
+        "script": {
+            "title": "Micro-Frontend Delivery",
+            "hook": "Why are single builds still holding back distributed teams?",
+            "beats": [
+                {"beat_id": "beat_01", "title": "The Friction", "narration": "Why are single builds still holding back distributed teams?", "estimated_seconds": 5.0},
+                {"beat_id": "beat_02", "title": "Independent Deployments", "narration": "Micro-frontends isolate dependencies and deploy independently.", "estimated_seconds": 5.0},
+                {"beat_id": "beat_03", "title": "Scale Instantly", "narration": "Explore GitHub Repo to start building modular frontends.", "estimated_seconds": 5.0}
+            ],
+            "cta": "Explore GitHub Repo to start building modular frontends.",
+            "full_narration": "Why are single builds still holding back distributed teams? Micro-frontends isolate dependencies and deploy independently. Explore GitHub Repo to start building modular frontends."
+        },
+        "storyboard": [
+            {
+                "scene_id": "sc_01",
+                "index": 0,
+                "duration": 5.0,
+                "purpose": "Establish the monolith friction",
+                "narrative_beat": "hook",
+                "badge": "THE FRICTION",
+                "title": "The Friction",
+                "narration": "Why are single builds still holding back distributed teams?",
+                "keyphrase": "MONOLITHIC BOTTLENECKS",
+                "metaphor": "server",
+                "camera": {"zoom": 1.0, "end_zoom": 1.15, "pan_x": 0.0, "pan_y": 0.0, "easing": "power2.inOut"},
+                "transitions": {"transition_in": "cut", "transition_out": "fade_through_dark", "duration": 0.3},
+                "background": {"type": "solid", "color_hex": "#0B0D14", "grid_overlay": True},
+                "typography": [{"text": "The Friction", "role": "title", "position_x": 0.5, "position_y": 0.2, "font_size": 28, "reveal_type": "spring_in"}],
+                "objects": [{"object_id": "obj_01_1", "type": "metaphor", "metaphor": "server", "position_x": 0.5, "position_y": 0.5, "scale": 1.0, "entry_animation": "spring_in"}],
+                "style_instructions": "Center server cube breaks into separate glowing nodes."
+            },
+            {
+                "scene_id": "sc_02",
+                "index": 1,
+                "duration": 5.0,
+                "purpose": "Introduce independent deployments",
+                "narrative_beat": "mechanism",
+                "badge": "INDEPENDENCE",
+                "title": "Independent Deployments",
+                "narration": "Micro-frontends isolate dependencies and deploy independently.",
+                "keyphrase": "ISOLATED RELEASES",
+                "metaphor": "network",
+                "camera": {"zoom": 1.1, "end_zoom": 1.25, "pan_x": 0.1, "pan_y": 0.0, "easing": "power2.out"},
+                "transitions": {"transition_in": "fade_through_dark", "transition_out": "cut", "duration": 0.3},
+                "background": {"type": "solid", "color_hex": "#0B0D14", "grid_overlay": False},
+                "typography": [{"text": "Independent Deployments", "role": "title", "position_x": 0.5, "position_y": 0.2, "font_size": 28, "reveal_type": "spring_in"}],
+                "objects": [{"object_id": "obj_02_1", "type": "metaphor", "metaphor": "network", "position_x": 0.5, "position_y": 0.5, "scale": 1.0, "entry_animation": "spring_in"}],
+                "style_instructions": "Three modular cards slide in from alternating sides."
+            },
+            {
+                "scene_id": "sc_03",
+                "index": 2,
+                "duration": 5.0,
+                "purpose": "Closing call to action",
+                "narrative_beat": "cta",
+                "badge": "SCALE",
+                "title": "Scale Instantly",
+                "narration": "Explore GitHub Repo to start building modular frontends.",
+                "keyphrase": "START SHIPPING",
+                "metaphor": "vault",
+                "camera": {"zoom": 1.0, "end_zoom": 1.05, "pan_x": 0.0, "pan_y": 0.0, "easing": "linear"},
+                "transitions": {"transition_in": "cut", "transition_out": "cut", "duration": 0.3},
+                "background": {"type": "solid", "color_hex": "#0B0D14", "grid_overlay": True},
+                "typography": [{"text": "Scale Instantly", "role": "title", "position_x": 0.5, "position_y": 0.2, "font_size": 28, "reveal_type": "spring_in"}],
+                "objects": [{"object_id": "obj_03_1", "type": "metaphor", "metaphor": "vault", "position_x": 0.5, "position_y": 0.5, "scale": 1.0, "entry_animation": "spring_in"}],
+                "style_instructions": "Prominent glowing star badge pulses with celebratory particles."
+            }
+        ]
+    }
+
+
+def sample_grok_review_payload() -> Dict[str, Any]:
+    return {
+        "critique": "Solid technical narrative structure with clean hook-mechanism-cta pacing. Visual progression in scene 2 benefits from tighter focal framing.",
+        "narrative_progression_assessment": "15.0s runtime split into three clean 5.0s beats provides excellent comprehension rate for senior engineers.",
+        "narration_visual_alignment_score": 92.0,
+        "pacing_evaluation": "Balanced 5s beats",
+        "repetitive_scenes": [],
+        "alignment_issues": [],
+        "vague_instructions": [],
+        "scene_recommendations": [
+            {
+                "scene_id": "sc_02",
+                "issue_detected": "Enhance spatial depth during modular deployment demonstration by punching in camera zoom to 1.25.",
+                "suggested_camera_zoom": 1.25,
+                "suggested_camera_end_zoom": 1.35,
+                "suggested_camera_pan_x": 0.15,
+                "suggested_camera_easing": "power2.out",
+                "suggested_transition_in": "zoom_wipe",
+                "suggested_visual_instructions": "Parallel deployment pipelines with illuminated packets"
+            }
+        ]
+    }
+
+
+def mock_gemini_api_response(content_json: Dict[str, Any]) -> Dict[str, Any]:
+    return {
+        "candidates": [
+            {
+                "content": {
+                    "parts": [
+                        {"text": "```json\n" + json.dumps(content_json) + "\n```"}
+                    ]
+                },
+                "finishReason": "STOP"
+            }
+        ]
+    }
+
+
+def mock_grok_api_response(content_json: Dict[str, Any]) -> Dict[str, Any]:
+    return {
+        "id": "chatcmpl-test-grok",
+        "object": "chat.completion",
+        "created": 1733140000,
+        "model": GROK_INTENDED_MODEL,
+        "choices": [
+            {
+                "index": 0,
+                "message": {
+                    "role": "assistant",
+                    "content": "```json\n" + json.dumps(content_json) + "\n```"
+                },
+                "finish_reason": "stop"
+            }
+        ]
+    }
+
+
+# ==============================================================================
+# 1. API Client Authentication, Keys, and Failure Handling Tests
+# ==============================================================================
+
+def test_gemini_client_missing_key_error():
+    client = GeminiClient(api_key="")
+    with pytest.raises(GeminiAuthenticationError) as exc_info:
+        client._ensure_api_key()
+    assert "GEMINI_API_KEY is not set" in str(exc_info.value)
+
+
+def test_grok_client_missing_key_error():
+    client = GrokClient(api_key="")
+    with pytest.raises(GrokAuthenticationError) as exc_info:
+        client._ensure_api_key()
+    assert "XAI_API_KEY is not set" in str(exc_info.value)
+
+
+@pytest.mark.asyncio
+async def test_gemini_client_auth_failure_401():
+    def handler(request: httpx.Request):
+        return httpx.Response(401, json={"error": {"message": "API key not valid. Please pass a valid API key."}})
+
+    transport = httpx.MockTransport(handler)
+    client = GeminiClient(api_key="invalid_test_key", transport=transport)
+    with pytest.raises(GeminiAuthenticationError) as exc_info:
+        await client._post_generate("test prompt")
+    assert "Gemini API authentication failed" in str(exc_info.value)
+    assert exc_info.value.status_code == 401
+
+
+@pytest.mark.asyncio
+async def test_grok_client_auth_failure_401():
+    def handler(request: httpx.Request):
+        return httpx.Response(401, json={"error": "Incorrect API key provided"})
+
+    transport = httpx.MockTransport(handler)
+    client = GrokClient(api_key="invalid_test_key", transport=transport)
+    with pytest.raises(GrokAuthenticationError) as exc_info:
+        await client._post_chat("system prompt", "user prompt")
+    assert "xAI Grok authentication failed" in str(exc_info.value)
+    assert exc_info.value.status_code == 401
+
+
+@pytest.mark.asyncio
+async def test_gemini_client_rate_limit_429():
+    def handler(request: httpx.Request):
+        return httpx.Response(429, json={"error": {"message": "Resource has been exhausted (e.g. check quota)."}})
+
+    transport = httpx.MockTransport(handler)
+    client = GeminiClient(api_key="valid_key", transport=transport)
+    with pytest.raises(GeminiRateLimitError) as exc_info:
+        await client._post_generate("test prompt")
+    assert "Gemini rate limit exceeded" in str(exc_info.value)
+    assert exc_info.value.status_code == 429
+
+
+@pytest.mark.asyncio
+async def test_grok_client_rate_limit_429():
+    def handler(request: httpx.Request):
+        return httpx.Response(429, json={"error": "Rate limit reached for requests"})
+
+    transport = httpx.MockTransport(handler)
+    client = GrokClient(api_key="valid_key", transport=transport)
+    with pytest.raises(GrokRateLimitError) as exc_info:
+        await client._post_chat("system prompt", "user prompt")
+    assert "xAI Grok rate limit exceeded" in str(exc_info.value)
+    assert exc_info.value.status_code == 429
+
+
+@pytest.mark.asyncio
+async def test_gemini_client_timeout():
+    def handler(request: httpx.Request):
+        raise httpx.ReadTimeout("Request read timed out after 45 seconds")
+
+    transport = httpx.MockTransport(handler)
+    client = GeminiClient(api_key="valid_key", transport=transport)
+    with pytest.raises(GeminiTimeoutError) as exc_info:
+        await client._post_generate("test prompt")
+    assert "Gemini API request timed out" in str(exc_info.value)
+
+
+@pytest.mark.asyncio
+async def test_grok_client_timeout():
+    def handler(request: httpx.Request):
+        raise httpx.ReadTimeout("Grok connection timed out")
+
+    transport = httpx.MockTransport(handler)
+    client = GrokClient(api_key="valid_key", transport=transport)
+    with pytest.raises(GrokTimeoutError) as exc_info:
+        await client._post_chat("system prompt", "user prompt")
+    assert "timed out" in str(exc_info.value).lower()
+
+
+@pytest.mark.asyncio
+async def test_gemini_invalid_json():
+    def handler(request: httpx.Request):
+        return httpx.Response(200, json={
+            "candidates": [{"content": {"parts": [{"text": "Sorry, I cannot return JSON right now."}]}}]
+        })
+
+    transport = httpx.MockTransport(handler)
+    client = GeminiClient(api_key="valid_key", transport=transport)
+    with pytest.raises(GeminiResponseValidationError) as exc_info:
+        await client.generate_creative_directions(sample_brief())
+    assert "json" in str(exc_info.value).lower()
+
+
+@pytest.mark.asyncio
+async def test_grok_invalid_json():
+    def gemini_handler(request: httpx.Request):
+        return httpx.Response(200, json=mock_gemini_api_response(sample_gemini_plan_payload()))
+
+    gemini_client = GeminiClient(api_key="gemini_key", transport=httpx.MockTransport(gemini_handler))
+    plan = await gemini_client.generate_production_plan(
+        brief=sample_brief(),
+        direction=CreativeDirection(**sample_gemini_directions_payload()["directions"][0]),
+        project_id="proj_test"
+    )
+
+    def grok_handler(request: httpx.Request):
+        return httpx.Response(200, json={
+            "choices": [{"message": {"content": "This response contains no JSON formatting."}}]
+        })
+
+    transport = httpx.MockTransport(grok_handler)
+    client = GrokClient(api_key="valid_key", transport=transport)
+    with pytest.raises(GrokResponseValidationError):
+        await client.review_production_plan(plan)
+
+
+# ==============================================================================
+# 2. Model Availability Checks (Official Endpoint Verification)
+# ==============================================================================
+
+@pytest.mark.asyncio
+async def test_gemini_model_availability_check_success():
+    def handler(request: httpx.Request):
+        assert f"/v1beta/models" in str(request.url)
+        return httpx.Response(200, json={
+            "models": [
+                {
+                    "name": f"models/{GEMINI_INTENDED_MODEL}",
+                    "supportedGenerationMethods": ["generateContent"]
+                },
+                {
+                    "name": "models/gemini-2.5-pro",
+                    "supportedGenerationMethods": ["generateContent"]
+                }
+            ]
+        })
+
+    transport = httpx.MockTransport(handler)
+    client = GeminiClient(api_key="test_key", transport=transport)
+    model_id = await client.verify_model_available()
+    assert model_id == GEMINI_INTENDED_MODEL
+
+
+@pytest.mark.asyncio
+async def test_gemini_model_availability_check_not_found():
+    def handler(request: httpx.Request):
+        return httpx.Response(200, json={
+            "models": [
+                {"name": "models/legacy-model-1", "supportedGenerationMethods": ["generateContent"]}
+            ]
+        })
+
+    transport = httpx.MockTransport(handler)
+    client = GeminiClient(api_key="test_key", transport=transport)
+    with pytest.raises(GeminiModelNotFoundError) as exc_info:
+        await client.verify_model_available()
+    assert GEMINI_INTENDED_MODEL in str(exc_info.value)
+
+
+@pytest.mark.asyncio
+async def test_grok_model_availability_check_success():
+    def handler(request: httpx.Request):
+        assert "/v1/models" in str(request.url)
+        return httpx.Response(200, json={
+            "data": [
+                {"id": GROK_INTENDED_MODEL, "object": "model"},
+                {"id": "grok-3", "object": "model"}
+            ]
+        })
+
+    transport = httpx.MockTransport(handler)
+    client = GrokClient(api_key="test_key", transport=transport)
+    model_id = await client.verify_model_available()
+    assert model_id == GROK_INTENDED_MODEL
+
+
+@pytest.mark.asyncio
+async def test_grok_model_availability_check_not_found():
+    def handler(request: httpx.Request):
+        return httpx.Response(200, json={
+            "data": [
+                {"id": "grok-legacy", "object": "model"}
+            ]
+        })
+
+    transport = httpx.MockTransport(handler)
+    client = GrokClient(api_key="test_key", transport=transport)
+    with pytest.raises(GrokModelNotFoundError) as exc_info:
+        await client.verify_model_available()
+    assert GROK_INTENDED_MODEL in str(exc_info.value)
+
+
+# ==============================================================================
+# 3. Gemini Creative Generation (Directions, Plan, Scene Regeneration)
+# ==============================================================================
+
+@pytest.mark.asyncio
+async def test_gemini_generate_creative_directions():
+    def handler(request: httpx.Request):
+        return httpx.Response(200, json=mock_gemini_api_response(sample_gemini_directions_payload()))
+
+    transport = httpx.MockTransport(handler)
+    client = GeminiClient(api_key="test_key", transport=transport)
+    directions = await client.generate_creative_directions(sample_brief())
+
+    assert len(directions) == 3
+    assert directions[0].direction_id == "dir_01"
+    assert directions[0].title == "The Decoupled Monolith"
+    assert len(directions[0].suggested_scene_structure) == 3
+    assert client.last_directions_provenance["provider"] == "gemini"
+    assert client.last_directions_provenance["model"] == GEMINI_INTENDED_MODEL
+
+
+@pytest.mark.asyncio
+async def test_gemini_generate_production_plan_with_structural_validation():
+    def handler(request: httpx.Request):
+        return httpx.Response(200, json=mock_gemini_api_response(sample_gemini_plan_payload()))
+
+    transport = httpx.MockTransport(handler)
+    client = GeminiClient(api_key="test_key", transport=transport)
+    brief = sample_brief()
+    direction = CreativeDirection(**sample_gemini_directions_payload()["directions"][0])
+
+    plan = await client.generate_production_plan(brief=brief, direction=direction, project_id="proj_123")
+
+    assert plan.project_id == "proj_123"
+    assert len(plan.storyboard) == 3
+    assert plan.script is not None
+    assert plan.quality_report is not None
+    assert plan.target_duration_seconds == 15.0
+    assert plan.provenance["provider"] == "gemini"
+    assert plan.provenance["model"] == GEMINI_INTENDED_MODEL
+
+
+@pytest.mark.asyncio
+async def test_gemini_regenerate_scene_preserves_other_scenes():
+    # First generate a plan
+    def plan_handler(request: httpx.Request):
+        return httpx.Response(200, json=mock_gemini_api_response(sample_gemini_plan_payload()))
+
+    plan_client = GeminiClient(api_key="test_key", transport=httpx.MockTransport(plan_handler))
+    plan = await plan_client.generate_production_plan(
+        brief=sample_brief(),
+        direction=CreativeDirection(**sample_gemini_directions_payload()["directions"][0]),
+        project_id="proj_123"
+    )
+
+    # Now regenerate scene 1 with specific camera instruction
+    regen_payload = {
+        "title": "The Decoupled Core",
+        "narration": "Why are single builds still holding back distributed teams?",
+        "visual_metaphor": "Separated orbiting cores",
+        "visual_instructions": "Make camera push in dramatically with slow cinematic easing.",
+        "camera_zoom": 1.4,
+        "camera_easing": "ease_in_out",
+        "transition_type": "zoom_in",
+        "background_color": "#05060A"
+    }
+
+    def regen_handler(request: httpx.Request):
+        return httpx.Response(200, json=mock_gemini_api_response(regen_payload))
+
+    regen_client = GeminiClient(api_key="test_key", transport=httpx.MockTransport(regen_handler))
+    updated_scene = await regen_client.regenerate_scene(
+        scene_id="sc_01",
+        plan=plan,
+        request=SceneRegenerateRequest(instructions="Make camera push in dramatically with slow cinematic easing.")
+    )
+
+    assert updated_scene.scene_id == "sc_01"
+    assert updated_scene.camera.zoom == 1.4
+    assert updated_scene.camera.easing == "ease_in_out"
+    assert updated_scene.transitions.transition_in == "zoom_in"
+    # Ensure scene 2 and 3 remained untouched
+    assert plan.storyboard[1].scene_id == "sc_02"
+    assert plan.storyboard[1].camera.zoom == 1.1
+    assert plan.storyboard[2].scene_id == "sc_03"
+
+
+# ==============================================================================
+# 4. Grok Independent Review & Recommendation Application
+# ==============================================================================
+
+@pytest.mark.asyncio
+async def test_grok_review_and_apply_recommendations():
+    def grok_handler(request: httpx.Request):
+        return httpx.Response(200, json=mock_grok_api_response(sample_grok_review_payload()))
+
+    # Build base plan
+    def gemini_handler(request: httpx.Request):
+        return httpx.Response(200, json=mock_gemini_api_response(sample_gemini_plan_payload()))
+
+    gemini_client = GeminiClient(api_key="gemini_key", transport=httpx.MockTransport(gemini_handler))
+    plan = await gemini_client.generate_production_plan(
+        brief=sample_brief(),
+        direction=CreativeDirection(**sample_gemini_directions_payload()["directions"][0]),
+        project_id="proj_123"
+    )
+
+    # Initial state of sc_02
+    assert plan.storyboard[1].camera.zoom == 1.1
+
+    # Run Grok Review
+    grok_client = GrokClient(api_key="xai_key", transport=httpx.MockTransport(grok_handler))
+    review = await grok_client.review_production_plan(plan)
+
+    assert review.narration_visual_alignment_score == 92.0
+    assert len(review.recommendations) == 1
+    assert review.recommendations[0].scene_id == "sc_02"
+    assert review.recommendations[0].camera_zoom == 1.25
+
+    # Apply recommendations to plan
+    modified_plan = grok_client.apply_recommendations(plan, review)
+
+    # Scene 2 should now have Grok's zoom recommendation applied
+    assert modified_plan.storyboard[1].camera.zoom == 1.25
+    assert modified_plan.storyboard[1].camera.pan_x == 0.15
+    assert modified_plan.storyboard[1].camera.easing == "power2.out"
+    assert modified_plan.storyboard[1].transitions.transition_in == "zoom_wipe"
+    assert modified_plan.storyboard[1].style_instructions == "Parallel deployment pipelines with illuminated packets"
+
+
+# ==============================================================================
+# 5. DualAIProvider Orchestration, Provenance & No Silent Fallback
+# ==============================================================================
+
+@pytest.mark.asyncio
+async def test_dual_ai_orchestration_with_both_providers():
+    def gemini_handler(request: httpx.Request):
+        if ":generateContent" in str(request.url):
+            return httpx.Response(200, json=mock_gemini_api_response(sample_gemini_plan_payload()))
+        if "/models" in str(request.url):
+            return httpx.Response(200, json={"models": [{"name": f"models/{GEMINI_INTENDED_MODEL}", "supportedGenerationMethods": ["generateContent"]}]})
+        return httpx.Response(200, json=mock_gemini_api_response(sample_gemini_plan_payload()))
+
+    def grok_handler(request: httpx.Request):
+        if "/models" in str(request.url):
+            return httpx.Response(200, json={"data": [{"id": GROK_INTENDED_MODEL}]})
+        return httpx.Response(200, json=mock_grok_api_response(sample_grok_review_payload()))
+
+    gemini_client = GeminiClient(api_key="mock_gemini", transport=httpx.MockTransport(gemini_handler))
+    grok_client = GrokClient(api_key="mock_grok", transport=httpx.MockTransport(grok_handler))
+
+    provider = DualAICreativeProvider(gemini_client=gemini_client, grok_client=grok_client)
+
+    plan = await provider.generate_production_plan(
+        brief=sample_brief(),
+        direction=CreativeDirection(**sample_gemini_directions_payload()["directions"][0]),
+        project_id="proj_dual"
+    )
+
+    # Provenance must record Gemini as producer and Grok as reviewer
+    prov = plan.provenance
+    assert prov["producer_provider"] == "gemini"
+    assert prov["producer_model"] == GEMINI_INTENDED_MODEL
+    assert prov["reviewer_provider"] == "xai_grok"
+    assert prov["reviewer_model"] == GROK_INTENDED_MODEL
+    assert prov["review_completed"] is True
+    assert prov["recommendations_applied"] == 1
+
+    # Grok recommendation applied
+    assert plan.storyboard[1].camera.zoom == 1.25
+
+
+@pytest.mark.asyncio
+async def test_dual_ai_provider_gemini_failure_no_silent_fallback():
+    """
+    CRITICAL: If Gemini fails, do NOT silently fall back to deterministic provider.
+    Report the production failure clearly.
+    """
+    def gemini_failing_handler(request: httpx.Request):
+        return httpx.Response(500, json={"error": {"message": "Internal server error"}})
+
+    gemini_client = GeminiClient(api_key="mock_gemini", transport=httpx.MockTransport(gemini_failing_handler))
+    grok_client = GrokClient(api_key="mock_grok")
+
+    provider = DualAICreativeProvider(gemini_client=gemini_client, grok_client=grok_client)
+
+    with pytest.raises(GeminiAPIError) as exc_info:
+        await provider.generate_production_plan(
+            brief=sample_brief(),
+            direction=CreativeDirection(**sample_gemini_directions_payload()["directions"][0]),
+            project_id="proj_dual"
+        )
+    assert "Gemini" in str(exc_info.value)
+    assert exc_info.value.status_code == 500
+
+
+@pytest.mark.asyncio
+async def test_dual_ai_grok_failure_does_not_crash_but_records_failure():
+    """
+    If Grok fails, report that independent review was not completed.
+    Do not pretend the review succeeded. Return the Gemini plan with review failure recorded.
+    """
+    def gemini_handler(request: httpx.Request):
+        return httpx.Response(200, json=mock_gemini_api_response(sample_gemini_plan_payload()))
+
+    def grok_failing_handler(request: httpx.Request):
+        return httpx.Response(429, json={"error": "Grok rate limit reached"})
+
+    gemini_client = GeminiClient(api_key="mock_gemini", transport=httpx.MockTransport(gemini_handler))
+    grok_client = GrokClient(api_key="mock_grok", transport=httpx.MockTransport(grok_failing_handler))
+
+    provider = DualAICreativeProvider(gemini_client=gemini_client, grok_client=grok_client)
+
+    plan = await provider.generate_production_plan(
+        brief=sample_brief(),
+        direction=CreativeDirection(**sample_gemini_directions_payload()["directions"][0]),
+        project_id="proj_dual"
+    )
+
+    prov = plan.provenance
+    assert prov["producer_provider"] == "gemini"
+    assert prov["review_completed"] is False
+    assert "Grok rate limit" in str(prov.get("review_error"))
+
+
+# ==============================================================================
+# 6. Factory Provider Routing & Environment Selection
+# ==============================================================================
+
+def test_factory_returns_deterministic_when_no_api_keys(monkeypatch):
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+    monkeypatch.delenv("XAI_API_KEY", raising=False)
+    reset_creative_provider()
+
+    provider = get_creative_provider()
+    assert isinstance(provider, DeterministicCreativeProvider)
+
+
+def test_factory_returns_dual_ai_when_gemini_key_configured(monkeypatch):
+    monkeypatch.setenv("GEMINI_API_KEY", "real_or_test_gemini_key")
+    monkeypatch.setenv("XAI_API_KEY", "real_or_test_xai_key")
+    reset_creative_provider()
+
+    provider = get_creative_provider()
+    assert isinstance(provider, DualAICreativeProvider)
+    assert provider.gemini.api_key == "real_or_test_gemini_key"
+    assert provider.grok is not None
+    assert provider.grok.api_key == "real_or_test_xai_key"
+
+
+# ==============================================================================
+# 7. Optional Live Smoke Tests (Runs only when live API keys are provided)
+# ==============================================================================
+
+@pytest.mark.skipif(
+    not os.getenv("GEMINI_API_KEY") or not os.getenv("XAI_API_KEY"),
+    reason="Live GEMINI_API_KEY and XAI_API_KEY not configured in environment"
+)
+@pytest.mark.asyncio
+async def test_live_dual_ai_smoke_test():
+    gemini_key = os.getenv("GEMINI_API_KEY")
+    xai_key = os.getenv("XAI_API_KEY")
+
+    gemini = GeminiClient(api_key=gemini_key)
+    grok = GrokClient(api_key=xai_key)
+
+    # 1. Verify models against live endpoints
+    live_gemini_model = await gemini.verify_model_available()
+    live_grok_model = await grok.verify_model_available()
+    assert live_gemini_model
+    assert live_grok_model
+
+    # 2. Test live directions generation
+    provider = DualAICreativeProvider(gemini_client=gemini, grok_client=grok)
+    brief = sample_brief()
+    directions = await provider.generate_directions(brief)
+    assert len(directions) >= 2
+
+    # 3. Test live plan generation with Grok review
+    plan = await provider.generate_production_plan(
+        brief=brief,
+        direction=directions[0],
+        project_id="live_smoke_proj"
+    )
+    assert plan.provenance["producer_provider"] == "gemini"
+    assert plan.provenance["reviewer_provider"] == "xai_grok"
+    assert plan.provenance["review_completed"] is True

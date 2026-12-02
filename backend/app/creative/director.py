@@ -114,7 +114,7 @@ class CreativeDirector:
         adapter_prov = getattr(provider, "last_directions_provenance", None)
         if adapter_prov:
             provenance.update(adapter_prov)
-            provenance["provider"] = adapter_prov.get("adapter", provenance["provider"])
+            provenance["provider"] = adapter_prov.get("adapter") or adapter_prov.get("provider", provenance["provider"])
 
         return CreativeDirectionsResponse(
             brief_topic=brief.topic,
