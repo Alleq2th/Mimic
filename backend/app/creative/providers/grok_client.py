@@ -9,6 +9,7 @@ can be validated and incorporated into production plans before rendering.
 import asyncio
 import json
 import logging
+import os
 import re
 from typing import Any, Dict, List, Optional
 import httpx
@@ -249,7 +250,7 @@ class GrokReviewClient:
                             f"Failed to parse JSON from Grok response: {jde}. Raw content: {content[:200]}"
                         ) from jde
 
-                except (GrokAuthenticationError, GrokModelNotFoundError, GrokRateLimitError, GrokResponseValidationError, GrokTimeoutError):
+                except (GrokAuthenticationError, GrokModelNotFoundError, GrokRateLimitError, GrokResponseValidationError, GrokTimeoutError, GrokAPIError):
                     raise
                 except httpx.TimeoutException as te:
                     last_error = te

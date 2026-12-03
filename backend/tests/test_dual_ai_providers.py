@@ -726,6 +726,7 @@ def test_factory_returns_deterministic_when_no_api_keys(monkeypatch):
 
 
 def test_factory_returns_dual_ai_when_gemini_key_configured(monkeypatch):
+    monkeypatch.setenv("MIMIC_CREATIVE_PROVIDER", "dual")
     monkeypatch.setenv("GEMINI_API_KEY", "real_or_test_gemini_key")
     monkeypatch.setenv("XAI_API_KEY", "real_or_test_xai_key")
     reset_creative_provider()

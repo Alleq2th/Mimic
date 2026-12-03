@@ -2313,16 +2313,30 @@
           guideFooterBtnNext.disabled = false;
         } catch (err) {
           console.error('Project creative directions error:', err);
-          const isOverloaded = err.message && (err.message.includes('503') || err.message.includes('demand') || err.message.includes('unavailable') || err.message.includes('GEMINI'));
+          const rawDirMsg = String((err && err.message) || '');
+          const lowDirMsg = rawDirMsg.toLowerCase();
+          const isOverloaded = /503|502|504|demand|unavailable|overloaded|timed out|timeout|rate limit|429/.test(lowDirMsg);
+          let friendlyDirMsg = 'The AI creative engine could not create directions right now.';
+          if (/401|403|authentication|api_key|api key/.test(lowDirMsg)) {
+            friendlyDirMsg = 'The AI key on the server was rejected or is missing. Check XAI_API_KEY in Render.';
+          } else if (/not found|unavailable: |obsolete|404/.test(lowDirMsg) && !/demand/.test(lowDirMsg)) {
+            friendlyDirMsg = 'The configured AI model is not available on this API key.';
+          } else if (/429|rate limit/.test(lowDirMsg)) {
+            friendlyDirMsg = 'The AI provider is rate-limiting requests. Wait a moment and try again.';
+          } else if (/timed out|timeout|504/.test(lowDirMsg)) {
+            friendlyDirMsg = 'The AI took too long to answer. Try again.';
+          } else if (isOverloaded) {
+            friendlyDirMsg = 'The AI provider is busy right now.';
+          }
           directionsContainer.innerHTML = `
             <div style="background: var(--surface-elevated); border: 1px solid var(--border); border-radius: var(--radius-md); padding: 18px; text-align: left;">
               <div style="font-weight: 700; color: var(--error); font-family: var(--font-display);">Creative Directions Failed</div>
               <div style="font-size: 13px; color: var(--text-secondary); margin-top: 6px;">
-                ${escapeHtml(err.message)}
+                ${escapeHtml(friendlyDirMsg)}
               </div>
               ${isOverloaded ? `
                 <div style="font-size: 12px; color: var(--accent); margin-top: 8px; background: rgba(118, 87, 255, 0.08); padding: 8px 12px; border-radius: 4px;">
-                  💡 External AI is temporarily overloaded or unavailable. You can retry with Gemini or proceed instantly using Mimic's built-in creative engine.
+                  💡 External AI is temporarily overloaded or unavailable. You can try again or proceed instantly using Mimic's built-in creative engine.
                 </div>
               ` : ''}
               <div style="margin-top: 12px; display: flex; gap: 8px; flex-wrap: wrap;">

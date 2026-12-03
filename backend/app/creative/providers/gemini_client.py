@@ -8,6 +8,7 @@ natural-language scene regenerations with schema validation and factual claim tr
 import asyncio
 import json
 import logging
+import os
 import re
 import uuid
 from typing import Any, Dict, List, Optional
