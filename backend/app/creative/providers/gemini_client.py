@@ -83,7 +83,7 @@ class GeminiCreativeClient:
         http_client: Optional[httpx.AsyncClient] = None,
         transport: Optional[Any] = None,
     ):
-        self.api_key = (api_key if api_key is not None else os.getenv("GEMINI_API_KEY", "")).strip()
+        self.api_key = (api_key if api_key is not None else os.getenv("GEMINI_API_KEY", "")).strip().strip('"').strip("'").strip()
         chosen_model = (model_id or get_default_gemini_model()).strip()
         if chosen_model in OBSOLETE_MODEL_IDS:
             raise GeminiModelNotFoundError(

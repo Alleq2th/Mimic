@@ -1630,6 +1630,8 @@
       let activeBrief = null;
       let activeDirections = [];
       let selectedDirection = null;
+      // True once the built-in engine produced the directions; the plan step then stays on it too.
+      let useBuiltInEngine = false;
       let currentProjectId = null;
       let currentPlan = null;
       let currentJobId = null;
@@ -1906,6 +1908,7 @@
         activeBrief = null;
         activeDirections = [];
         selectedDirection = null;
+        useBuiltInEngine = false;
         if (activeJobPollInterval) {
           clearInterval(activeJobPollInterval);
           activeJobPollInterval = null;
@@ -2162,6 +2165,7 @@
         activeBrief = null;
         activeDirections = [];
         selectedDirection = null;
+        useBuiltInEngine = false;
         if (activeJobPollInterval) {
           clearInterval(activeJobPollInterval);
           activeJobPollInterval = null;
@@ -2305,6 +2309,10 @@
           const data = await dirRes.json();
           activeDirections = data.directions || [];
           renderCreativeDirections(activeDirections);
+          if (dirRes.headers.get('X-Mimic-Engine') === 'builtin') {
+            useBuiltInEngine = true;
+            showBuiltInNotice(dirRes.headers.get('X-Mimic-Fallback-Reason'));
+          }
 
           if (currentCreationMode === 'quick' && activeDirections.length > 0) {
             selectedDirection = activeDirections[0];
@@ -2369,7 +2377,9 @@
                 if (!fbRes.ok) throw new Error(`Built-in generation failed (${fbRes.status})`);
                 const fbData = await fbRes.json();
                 activeDirections = fbData.directions || [];
+                useBuiltInEngine = true;
                 renderCreativeDirections(activeDirections);
+                showBuiltInNotice('Using Mimic\'s built-in engine.');
                 if (currentCreationMode === 'quick' && activeDirections.length > 0) {
                   selectedDirection = activeDirections[0];
                   activeBrief.selected_direction_id = selectedDirection.direction_id;
@@ -2384,6 +2394,13 @@
           guideFooterBtnNext.disabled = true;
           selectedDirection = null;
         }
+      }
+
+      function showBuiltInNotice(reason) {
+        const note = document.createElement('div');
+        note.style.cssText = 'font-size:12px;color:var(--accent);background:rgba(118,87,255,0.08);padding:8px 12px;border-radius:4px;margin-bottom:10px;';
+        note.textContent = '⚡ ' + (reason || 'Made with Mimic\'s built-in engine.');
+        directionsContainer.prepend(note);
       }
 
       function renderCreativeDirections(directions) {
@@ -2446,7 +2463,7 @@
           direction: selectedDirection || undefined
         };
 
-        let planRes = await fetch(planUrl, {
+        let planRes = await fetch(useBuiltInEngine ? `${planUrl}?fallback=true` : planUrl, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(payload)
@@ -2459,7 +2476,8 @@
             errMsg = errPayload.detail || (errPayload.error && errPayload.error.message) || errMsg;
           } catch (e) {}
 
-          if (planRes.status === 503 || planRes.status === 502 || (errMsg && errMsg.includes('GEMINI'))) {
+          // Any AI failure: retry once on the built-in engine instead of stopping the user.
+          if (!useBuiltInEngine) {
             console.warn('External AI plan creation failed, attempting built-in fallback:', errMsg);
             const fbPlanRes = await fetch(`${planUrl}?fallback=true`, {
               method: 'POST',
@@ -3610,6 +3628,7 @@
         activeBrief = null;
         activeDirections = [];
         selectedDirection = null;
+        useBuiltInEngine = false;
         if (activeJobPollInterval) {
           clearInterval(activeJobPollInterval);
           activeJobPollInterval = null;
