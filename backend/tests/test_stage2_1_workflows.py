@@ -3,7 +3,7 @@ import pytest
 from fastapi.testclient import TestClient
 from backend.main import app
 
-DEMO_VIDEO_PATH = "backend/static/demos/task_05_1_audio_integration_demonstration.mp4"
+DEMO_VIDEO_PATH = "backend/tests/fixtures/sample_render.mp4"
 
 
 def test_workflow_a_normal_prompt_to_video():

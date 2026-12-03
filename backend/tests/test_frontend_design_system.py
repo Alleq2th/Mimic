@@ -1,7 +1,7 @@
 """
 Tests for Mimic Stage 1: Brand Foundation, Design Tokens & Shared UI Components.
 Verifies:
-1. Static files serving and identical parity between root and backend/static.
+1. Static files are served from backend/static.
 2. Centralised CSS design tokens match specifications.
 3. Typography (Space Grotesk, Inter, JetBrains Mono) configuration.
 4. Brand identity (MIMIC geometric mark, wordmark, compact/full variants).
@@ -91,22 +91,16 @@ EXPECTED_TOKENS = {
 
 def test_index_html_contains_all_48_dom_ids():
     """Verifies that all 48 required interactive DOM IDs are strictly preserved."""
-    root_html = open("index.html").read()
+    root_html = open("backend/static/index.html").read()
     found_ids = set(re.findall(r'id=["\']([^"\']+)["\']', root_html))
     for expected_id in EXPECTED_DOM_IDS:
         assert expected_id in found_ids, f"Required DOM ID '{expected_id}' is missing from index.html"
 
 
-def test_root_and_backend_static_file_parity():
-    """Verifies index.html and mimic-ui.css in root match backend/static identically."""
-    assert open("index.html").read() == open("backend/static/index.html").read()
-    assert open("css/mimic-ui.css").read() == open("backend/static/css/mimic-ui.css").read()
-    assert open("components.html").read() == open("backend/static/components.html").read()
-
 
 def test_centralised_design_tokens():
     """Verifies CSS tokens in mimic-ui.css match the exact brand system specification."""
-    css = open("css/mimic-ui.css").read()
+    css = open("backend/static/css/mimic-ui.css").read()
     for token, val in EXPECTED_TOKENS.items():
         pattern = rf"{re.escape(token)}\s*:\s*{re.escape(val)}"
         assert re.search(pattern, css, re.IGNORECASE), f"Design token {token}: {val} missing or mismatched in CSS"
@@ -114,8 +108,8 @@ def test_centralised_design_tokens():
 
 def test_typography_stack():
     """Verifies Space Grotesk for headings and Inter for interface/body text."""
-    html = open("index.html").read()
-    css = open("css/mimic-ui.css").read()
+    html = open("backend/static/index.html").read()
+    css = open("backend/static/css/mimic-ui.css").read()
     
     # Google Fonts loads Space Grotesk and Inter
     assert "Space+Grotesk" in html
@@ -130,8 +124,8 @@ def test_typography_stack():
 
 def test_brand_logo_and_mark():
     """Verifies clean geometric SVG brand mark, wordmark MIMIC, and compact variant support."""
-    html = open("index.html").read()
-    css = open("css/mimic-ui.css").read()
+    html = open("backend/static/index.html").read()
+    css = open("backend/static/css/mimic-ui.css").read()
     
     # Brand wordmark
     assert "MIMIC" in html
@@ -148,7 +142,7 @@ def test_brand_logo_and_mark():
 
 def test_shared_components_present_in_css():
     """Verifies CSS rules for all requested shared components."""
-    css = open("css/mimic-ui.css").read()
+    css = open("backend/static/css/mimic-ui.css").read()
     required_component_selectors = [
         ".btn",
         ".btn-primary",

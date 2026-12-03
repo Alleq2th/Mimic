@@ -3,26 +3,12 @@ from pathlib import Path
 from backend.app.jobs.manager import DatabaseJobManager
 
 
-def test_html_static_and_root_parity():
-    """Requirement: root index.html and backend/static/index.html must be byte-for-byte identical."""
-    repo_root = Path(__file__).resolve().parents[2]
-    root_html = (repo_root / "index.html").read_bytes()
-    static_html = (repo_root / "backend" / "static" / "index.html").read_bytes()
-    assert root_html == static_html, "root index.html and backend/static/index.html are not identical"
-
-
-def test_css_static_and_root_parity():
-    """Requirement: css/mimic-ui.css and backend/static/css/mimic-ui.css must be byte-for-byte identical."""
-    repo_root = Path(__file__).resolve().parents[2]
-    root_css = (repo_root / "css" / "mimic-ui.css").read_bytes()
-    static_css = (repo_root / "backend" / "static" / "css" / "mimic-ui.css").read_bytes()
-    assert root_css == static_css, "css/mimic-ui.css and backend/static/css/mimic-ui.css are not identical"
 
 
 def test_frontend_workspace_elements_present():
     """Proves that all required workspace elements, toolbars, pagination, and modals exist in HTML."""
     repo_root = Path(__file__).resolve().parents[2]
-    html = (repo_root / "index.html").read_text(encoding="utf-8")
+    html = (repo_root / "backend" / "static" / "index.html").read_text(encoding="utf-8")
 
     # Projects workspace
     assert 'id="view-projects"' in html

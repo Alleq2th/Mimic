@@ -3,7 +3,6 @@
 ## What runs
 
 - `assets/manifest.json` is the versioned catalog. Every included file has a stable asset ID, type, tags, path, license, author, source, attribution flag, SHA-256, source-pack SHA-256, and verification date.
-- `libs/registry.json` pins the library adapter interfaces.
 - `backend/app/audio/library.py` validates catalog records, refuses unknown/non-commercial licenses, confines paths to the repository, verifies file hashes, supports tag search, and emits due events once through `play(t)`.
 - `backend/app/audio/events.py` schedules explicit per-scene `audio_cues` or deterministic scene-start effects. There is no random asset choice. Unknown/missing sound names are skipped with a warning.
 - `backend/app/audio/music.py` generates original deterministic instrumental loops locally for cinematic, technology, documentary, corporate, suspense, and lo-fi moods. It uses existing NumPy and standard-library WAV output.

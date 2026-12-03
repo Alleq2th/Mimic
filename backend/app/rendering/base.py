@@ -6,7 +6,7 @@ from ..schemas.production_plan import ProductionPlanSchema
 
 class RendererInterface(ABC):
     """Abstract rendering engine interface.
-    Allows Remotion, Blender, pure FFmpeg or legacy renderers to render individual scenes or full plans."""
+    Allows the motion engine, pure FFmpeg or legacy renderers to render individual scenes or full plans."""
 
     @property
     @abstractmethod
@@ -15,7 +15,7 @@ class RendererInterface(ABC):
 
     @abstractmethod
     def is_available(self) -> bool:
-        """Checks if the required system binaries/dependencies (e.g. ffmpeg, node, blender) are present."""
+        """Checks if the required system binaries/dependencies (e.g. ffmpeg, node) are present."""
         pass
 
     @abstractmethod

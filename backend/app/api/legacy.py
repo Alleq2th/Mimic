@@ -8,12 +8,16 @@ from ..db.session import get_db
 from ..services.job_service import JobService
 from ..schemas.job import LegacyGenerateRequest, LegacyPreviewVoiceRequest
 from ..integrations.voice_provider import VoiceProvider, VOICES, DEFAULT_VOICE
-from ..motion.vector_scenes import MetaphorCatalog
 from ..core.config import settings
 from ..storage import get_storage
 from ..jobs.worker import get_job_worker
 
 router = APIRouter(tags=["Legacy Studio Compatibility"])
+
+AVAILABLE_METAPHORS = [
+    "network", "door", "ports", "shield", "firewall",
+    "terminal", "target", "server", "packets", "coins", "chains",
+]
 
 
 @router.get("/api/voices")
@@ -23,7 +27,7 @@ def get_voices():
 
 @router.get("/api/metaphors")
 def get_metaphors():
-    return {"metaphors": MetaphorCatalog.list_metaphors()}
+    return {"metaphors": AVAILABLE_METAPHORS}
 
 
 @router.post("/api/preview-voice")

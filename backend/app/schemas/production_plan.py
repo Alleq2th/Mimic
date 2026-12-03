@@ -61,7 +61,7 @@ class AudioInstructions(BaseModel):
 
 
 class RenderingSettings(BaseModel):
-    engine_type: str = "legacy_pillow_ffmpeg"
+    engine_type: str = "motion_canvas"
     codec: str = "libx264"
     audio_codec: str = "aac"
     crf: int = 22
