@@ -20,6 +20,9 @@ from ...schemas.common import ProductionMode
 from ..metaphor_engine import MetaphorEngine
 from ...planning.validator import CreativePlanValidator
 from ...planning.claims import ClaimAuditor
+from ..prompt_interpreter import PromptInterpreter, is_instruction_like_topic, _INSTRUCTION_START
+from ..story_engine import StoryEngine, should_use_story_engine
+from ..themes import detect_theme
 
 
 class DeterministicCreativeProvider(CreativeGenerationProvider):
@@ -85,6 +88,8 @@ class DeterministicCreativeProvider(CreativeGenerationProvider):
             return None
         if re.match(r"^(explaining|explain|why|how|what|a\s+manifesto|an?\s+(guide|overview|tutorial|explainer))\b", first, re.IGNORECASE):
             return None
+        if _INSTRUCTION_START.match(first) or re.search(r"\b(video|film|reel|clip|commercial|trailer)\b", first, re.IGNORECASE):
+            return None  # an instruction to the tool, not a description of the subject
         if re.search(cls._DESCRIPTION_NOUNS, first, re.IGNORECASE):
             return first
         return None
@@ -485,6 +490,15 @@ class DeterministicCreativeProvider(CreativeGenerationProvider):
         """
         Generates a complete, brief-aware, validated ProductionPlanSchema matching the brief and direction.
         """
+        # Creative prompts: interpret the prompt (subject vs. script vs. visual/audio directions)
+        # and build a scene-matched story. Factual product/explainer briefs keep the domain engine below.
+        interp = PromptInterpreter.interpret(brief.topic, brief.prompt)
+        theme_name = detect_theme(interp.subject, interp.title or "", brief.topic if not is_instruction_like_topic(brief.topic, brief.prompt) else "", brief.prompt or "")
+        if should_use_story_engine(brief, interp, theme_name, self._detect_domain(brief.topic, brief.prompt)):
+            return StoryEngine.build(brief, direction, interp, theme_name, project_id=project_id)
+        if is_instruction_like_topic(brief.topic, brief.prompt) and interp.subject:
+            # The UI sends the first 100 prompt characters as the topic; use the parsed subject instead.
+            brief = brief.model_copy(update={"topic": re.sub(r"^(?:our|my|your|the|a|an)\s+", "", interp.subject, flags=re.IGNORECASE)})
         target_duration = brief.target_duration_seconds or 30.0
         pacing_wpm = direction.pacing_wpm or 150
         words_per_second = pacing_wpm / 60.0

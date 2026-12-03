@@ -152,6 +152,8 @@ class SceneSchema(BaseModel):
     animation: SceneAnimation = Field(default_factory=SceneAnimation)
     transitions: SceneTransition = Field(default_factory=SceneTransition)
     audio_cues: List[SceneAudioCue] = Field(default_factory=list)
+    visual_prompt: Optional[str] = Field(default=None, description="What this scene shows, as an image-generation-ready description tied to its narration")
+    sound_design: Optional[str] = Field(default=None, description="Sound effects chosen for this scene's beat")
     music_instructions: Optional[Any] = Field(default=None, description="Scene-specific musical direction or ducking parameters")
     required_assets: List[str] = Field(default_factory=list, description="IDs or URLs of required external media assets")
     visual_references: List[str] = Field(default_factory=list, description="Descriptive visual reference notes or style prompts")

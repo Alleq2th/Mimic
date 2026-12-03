@@ -333,6 +333,22 @@ class ClaimAuditor:
             s = s.rstrip(".!?").strip()
             if s:
                 items.append(Evidence("prompt", "brief.prompt", s))
+        # The user's own words for the video (quoted voiceover lines, on-screen text,
+        # per-scene narration), extracted exactly from the prompt by the interpreter.
+        try:
+            from ..creative.prompt_interpreter import PromptInterpreter
+            interp = PromptInterpreter.interpret(getattr(brief, "topic", "") or "", getattr(brief, "prompt", None) or "")
+            own = list(interp.script_lines) + list(interp.on_screen_text) + [interp.title or ""]
+            own += [sd.narration for sd in interp.scenes] + [sd.on_screen_text for sd in interp.scenes]
+            seen = {e.text.lower() for e in items}
+            for line in own:
+                for s in split_sentences(line or ""):
+                    s = s.rstrip(".!?").strip()
+                    if s and s.lower() not in seen:
+                        seen.add(s.lower())
+                        items.append(Evidence("prompt", "brief.prompt", s))
+        except Exception:  # evidence extraction must never break auditing
+            pass
         cta = getattr(brief, "call_to_action", None)
         if cta and cta.strip():
             items.append(Evidence("cta", "brief.call_to_action", cta.strip().rstrip(".!")))

@@ -15,6 +15,15 @@ ALIASES = {
     "impact": "kenney-impact-sounds-impactgeneric-light-000", "metal": "kenney-sci-fi-sounds-impactmetal-000",
     "mechanical": "kenney-sci-fi-sounds-dooropen-000", "digital": "kenney-sci-fi-sounds-laserlarge-000",
     "laser": "kenney-sci-fi-sounds-laserlarge-000",
+    # Story-engine cue names, mapped to the closest real file in the local library.
+    "whoosh_snap": "kenney-digital-audio-phasejump1", "swoosh": "kenney-digital-audio-phasejump1",
+    "sub_boom": "kenney-impact-sounds-impactmetal-heavy-000", "boom": "kenney-impact-sounds-impactmetal-heavy-000",
+    "hit": "kenney-impact-sounds-impactmetal-heavy-000", "bass_hit": "kenney-impact-sounds-impactmetal-heavy-000",
+    "heartbeat": "kenney-impact-sounds-impactgeneric-light-000", "thud": "kenney-impact-sounds-impactgeneric-light-000",
+    "shimmer": "kenney-digital-audio-threetone1", "chime": "kenney-digital-audio-threetone1",
+    "sparkle": "kenney-ui-audio-rollover1", "tick": "kenney-ui-audio-switch1",
+    "glass": "kenney-impact-sounds-impactglass-medium-000", "drop": "kenney-digital-audio-lowdown",
+    "rise": "kenney-digital-audio-highup",
 }
 
 METAPHOR_ASSET = {

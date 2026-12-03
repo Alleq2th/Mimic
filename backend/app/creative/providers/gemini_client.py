@@ -11,6 +11,11 @@ import logging
 import os
 import re
 import uuid
+from ..prompt_interpreter import PromptInterpreter, is_instruction_like_topic
+from ..story_engine import (
+    model_prompt_block, align_ai_scene, sfx_cues, choose_voice, ALLOWED_MOODS, ALLOWED_SFX,
+)
+from ..themes import THEMES
 from typing import Any, Dict, List, Optional
 import httpx
 
@@ -424,22 +429,33 @@ class GeminiCreativeClient:
     ) -> ProductionPlanSchema:
         """Generates a complete, structured video production plan using Gemini."""
         system_instruction = (
-            "You are Mimic's Primary Creative Producer. You convert briefs and directions into exhaustive, "
-            "executable production plans. You ensure meaningful visual progression across scenes: vary camera zooms, "
-            "pans, transitions, and concrete visual metaphors across every scene. Do not repeat the same composition."
+            "You are Mimic's Primary Creative Producer. You turn a user's request, however rough, into a cinematic, "
+            "emotionally specific short video plan. You separate what is SAID (narration) from what is SHOWN "
+            "(visual_prompt, on-screen text) and what is HEARD (music mood, sound effects). Instructions to you are never "
+            "spoken. Every scene's picture and sound illustrate that scene's own narration, and scenes progress visually."
         )
 
+        interp, theme_name, request_block = model_prompt_block(brief)
+        if is_instruction_like_topic(brief.topic, brief.prompt) and interp.subject:
+            brief = brief.model_copy(update={"topic": interp.subject})
+        if interp.duration_seconds and abs(float(brief.target_duration_seconds) - 30.0) < 0.01 and 6 <= interp.duration_seconds <= 180:
+            brief = brief.model_copy(update={"target_duration_seconds": float(interp.duration_seconds)})
+        if (brief.call_to_action or "").strip() == "Follow for Part 2" and not interp.cta:
+            brief = brief.model_copy(update={"call_to_action": None})
+        elif interp.cta:
+            brief = brief.model_copy(update={"call_to_action": interp.cta})
         target_duration = float(brief.target_duration_seconds)
 
         prompt = (
             f"Generate a full video production plan for the following brief and chosen direction.\n"
+            f"{request_block}\n"
+            f"User's raw request (reference only; these are instructions, NOT narration):\n<<<\n{brief.prompt or brief.topic}\n>>>\n\n"
             f"Brief:\n"
-            f"- Topic: {brief.topic}\n"
-            f"- Prompt: {brief.prompt or 'None'}\n"
+            f"- Subject: {brief.topic}\n"
             f"- Objective: {brief.objective}\n"
             f"- Target Duration: {target_duration}s\n"
             f"- Platform: {brief.platform}\n"
-            f"- CTA: {brief.call_to_action or 'Follow for Part 2'}\n\n"
+            f"- CTA: {brief.call_to_action or 'none requested; end on an emotional closing line'}\n\n"
             f"Chosen Direction:\n"
             f"- Title: {direction.title}\n"
             f"- Archetype: {direction.archetype}\n"
@@ -449,22 +465,25 @@ class GeminiCreativeClient:
             f"Create a JSON object containing:\n"
             f"1. 'script':\n"
             f"   - title: string\n"
-            f"   - hook: string (opening 3-second hook)\n"
+            f"   - hook: string (opening 3-second hook, spoken)\n"
             f"   - beats: list of objects {{'beat_id': string, 'title': string, 'narration': string, 'estimated_seconds': float}}\n"
             f"   - cta: string\n"
-            f"   - full_narration: string (combined voiceover)\n"
-            f"2. 'storyboard': list of 4-6 scene objects. Each scene must include:\n"
+            f"   - full_narration: string (exactly the scene narrations joined; spoken words only)\n"
+            f"2. 'audio': {{'music_mood': one of {ALLOWED_MOODS}, 'voice': 'male'|'female'}}\n"
+            f"3. 'storyboard': list of {len(interp.scenes) if interp.scenes else '4-6'} scene objects. Each scene must include:\n"
             f"   - scene_id: string ('sc_01', 'sc_02', ...)\n"
             f"   - index: integer\n"
-            f"   - duration: float (sum of all scene durations MUST equal approximately {target_duration}s)\n"
+            f"   - duration: float (sum of all scene durations MUST equal approximately {target_duration}s; longer lines get longer scenes)\n"
             f"   - purpose: string\n"
             f"   - narrative_beat: string ('hook', 'problem', 'mechanism', 'proof', or 'cta')\n"
-            f"   - badge: string (e.g. 'THE HOOK', 'THE CORE FLAW', 'THE ENGINE', 'NEXT STEP')\n"
-            f"   - title: string (on-screen headline)\n"
-            f"   - narration: string (voiceover line for this scene)\n"
+            f"   - badge: string (short uppercase label)\n"
+            f"   - title: string (on-screen headline that matches this scene's narration)\n"
+            f"   - narration: string (spoken words only for this scene)\n"
+            f"   - visual_prompt: string (a vivid, specific description of what this scene SHOWS: subject, setting, lighting, camera, mood; matches the narration)\n"
+            f"   - sfx: list of 1-2 names from {ALLOWED_SFX}, chosen to fit this scene's moment\n"
             f"   - keyphrase: string (punchy uppercase keyphrase)\n"
-            f"   - metaphor: string (concrete physical object, e.g. 'vault', 'radar', 'split_path', 'shield', 'server')\n"
-            f"   - background: {{'type': 'solid', 'color_hex': '#080B10', 'grid_overlay': true}}\n"
+            f"   - metaphor: string (see rule 6)\n"
+            f"   - background: {{'type': 'gradient', 'color_hex': '#hex', 'gradient_to_hex': '#hex', 'grid_overlay': false}} (colours that suit the subject)\n"
             f"   - camera: {{'zoom': float, 'end_zoom': float, 'pan_x': float, 'pan_y': float, 'easing': 'power2.inOut'}}\n"
             f"     * IMPORTANT: Create dynamic visual progression! Vary zooms (e.g. 1.0 to 1.15 in scene 1, 1.25 in scene 2, 0.95 in scene 3).\n"
             f"   - typography: list of {{'text': string, 'role': 'title'|'callout'|'badge', 'position_x': float, 'position_y': float, 'font_size': int, 'reveal_type': string}}\n"
@@ -514,8 +533,16 @@ class GeminiCreativeClient:
 
         scenes: List[SceneSchema] = []
         accumulated_time = 0.0
+        leak_replacements = 0
+        from ...rendering.plan_adapter import SUPPORTED_METAPHORS
 
         for idx, s in enumerate(storyboard_raw):
+            aligned = align_ai_scene(s, idx, len(storyboard_raw), interp, theme_name, brief, SUPPORTED_METAPHORS)
+            leak_replacements += int(aligned["leak_replaced"])
+            s = {**s, "narration": aligned["narration"], "title": aligned["title"], "metaphor": aligned["metaphor"]}
+            for _o in s.get("objects", []) or []:
+                if isinstance(_o, dict) and str(_o.get("metaphor", "")).lower() not in SUPPORTED_METAPHORS:
+                    _o["metaphor"] = aligned["metaphor"]
             sc_id = s.get("scene_id") or f"sc_{idx+1:02d}"
             dur = max(1.0, min(60.0, float(s.get("duration", target_duration / max(1, len(storyboard_raw))))))
             start_t = accumulated_time
@@ -544,15 +571,19 @@ class GeminiCreativeClient:
             bg_data = s.get("background", {})
             background = SceneBackground(
                 type=bg_data.get("type", "solid"),
-                color_hex=bg_data.get("color_hex", "#080B10"),
-                grid_overlay=bg_data.get("grid_overlay", True),
+                color_hex=bg_data.get("color_hex", THEMES[theme_name]["palette"][0]),
+                gradient_to_hex=bg_data.get("gradient_to_hex"),
+                grid_overlay=bg_data.get("grid_overlay", False),
             )
 
             # Typography
             typography: List[SceneTypography] = []
-            for t in s.get("typography", []):
+            for t_i, t in enumerate(s.get("typography", [])):
+                t_text = t.get("text", s.get("title", ""))
+                if t_i == 0 or PromptInterpreter.echoes_instructions(t_text, interp, brief.prompt):
+                    t_text = aligned["title"] if t_i == 0 else s.get("keyphrase", "") or aligned["title"]
                 typography.append(SceneTypography(
-                    text=t.get("text", s.get("title", "")),
+                    text=t_text,
                     role=t.get("role", "title"),
                     position_x=float(t.get("position_x", 0.5)),
                     position_y=float(t.get("position_y", 0.2)),
@@ -625,6 +656,9 @@ class GeminiCreativeClient:
                 camera=camera,
                 transitions=transitions,
                 style_instructions=s.get("style_instructions"),
+                audio_cues=sfx_cues(aligned["sfx"], dur, idx),
+                visual_prompt=aligned["visual_prompt"],
+                sound_design=", ".join(aligned["sfx"]),
                 claims=scene_claims,
             )
             scenes.append(scene)
@@ -640,6 +674,19 @@ class GeminiCreativeClient:
                 cur_time += sc.duration
                 sc.end_time = round(cur_time, 2)
             actual_total = sum(sc.duration for sc in scenes)
+
+        # The spoken script is exactly what the scenes say (no instruction text can hide in it).
+        production_script.full_narration = " ".join(sc.narration for sc in scenes)
+        production_script.hook = scenes[0].narration
+        production_script.beats = [ScriptBeat(beat_id=f"beat_{i+1:02d}", title=sc.title, narration=sc.narration,
+                                              estimated_seconds=sc.duration) for i, sc in enumerate(scenes)]
+        if PromptInterpreter.echoes_instructions(production_script.title, interp, brief.prompt):
+            production_script.title = interp.title or interp.subject or brief.topic
+        audio_raw = raw.get("audio", {}) if isinstance(raw.get("audio"), dict) else {}
+        music_mood = audio_raw.get("music_mood") if audio_raw.get("music_mood") in ALLOWED_MOODS else (interp.music_mood or THEMES[theme_name]["music"])
+        if audio_raw.get("voice") in ("male", "female") and not interp.voice_gender:
+            interp.voice_gender = audio_raw["voice"]
+        voice_id = choose_voice(interp, THEMES[theme_name]["voice"])
 
         plan_claims = [c for sc in scenes for c in sc.claims]
 
@@ -670,10 +717,11 @@ class GeminiCreativeClient:
             actual_duration_seconds=round(actual_total, 2),
             asset_references=brief.asset_references,
             audio_instructions=AudioInstructions(
-                voice_id="en-US-ChristopherNeural",
+                voice_id=voice_id,
                 voice_provider="edge",
-                bgm_track="procedural_synth_pulse",
+                bgm_track=f"procedural_{music_mood}",
                 bgm_volume=0.18,
+                music_mood=music_mood,
                 sfx_enabled=True,
                 ducking_db=-14.0,
             ),
@@ -692,6 +740,10 @@ class GeminiCreativeClient:
                 "fallback_occurred": False,
                 "creation_mode": brief.creation_mode.value,
                 "notes": f"Generated using Google Gemini ({self.model_id}) with dynamic scene progression.",
+                "theme": theme_name,
+                "prompt_interpretation": {"subject": interp.subject, "title": interp.title, "music_mood": music_mood,
+                                          "user_script_lines": len(interp.script_lines), "user_scenes": len(interp.scenes)},
+                "instruction_leaks_replaced": leak_replacements,
             },
         )
 
